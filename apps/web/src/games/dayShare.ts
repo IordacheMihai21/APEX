@@ -20,6 +20,7 @@ const DONE_MARK: Partial<Record<GameId, string>> = {
   "speed-trap": "📸",
   "line-up": "🧩",
   aerial: "🛰️",
+  "deep-cut": "🔎",
 };
 
 /** Whether the day is worth sharing as a whole: two games or more done. */

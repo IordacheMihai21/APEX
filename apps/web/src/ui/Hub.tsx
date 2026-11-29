@@ -322,6 +322,7 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
   const trapToday = game("speed-trap").today();
   const lineupToday = game("line-up").today();
   const aerialToday = game("aerial").today();
+  const deepToday = game("deep-cut").today();
   const reaction = loadReaction();
   const pit = loadPitStop();
   const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
@@ -447,6 +448,21 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
           <span className="absolute -right-3 -bottom-3 h-9 w-11 rounded-[45%]" style={{ background: "#24465c" }} />
           <span className="absolute top-5 left-0 h-[3px] w-full -rotate-12" style={{ background: "#6a6d70" }} />
           <span className="absolute top-2 left-9 h-2.5 w-3" style={{ background: "#8a8378" }} />
+        </span>
+      ),
+    },
+    {
+      game: "deep-cut" as const,
+      title: game("deep-cut").name,
+      blurb: game("deep-cut").blurb,
+      status: deepToday.state === "done" ? t("Today {result}. Back tomorrow.", { result: deepToday.label }) : deepToday.state === "playing" ? deepToday.label : t("New today"),
+      cta: deepToday.state === "done" ? t("See today's answers") : t("Go deep"),
+      art: (
+        <span className="flex flex-col gap-1 text-[15px] leading-none" aria-hidden="true">
+          <span className="text-steel line-through decoration-kerb">Hamilton</span>
+          <span className="wide text-paint">
+            Jochen Rindt <span className="text-purple">+96</span>
+          </span>
         </span>
       ),
     },

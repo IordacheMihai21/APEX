@@ -382,6 +382,20 @@ export async function recordGame(day: string, game: string): Promise<void> {
   await rpc<null>("record_game", { p_day: day, p_device: id, p_game: game });
 }
 
+/** How a Deep cut answer compares with the other players' (null: offline or unreachable). */
+export interface AnswerCount {
+  same: number;
+  total: number;
+  top: string | null;
+  topCount: number;
+}
+export async function deepCutAnswer(day: string, q: number, answer: string): Promise<AnswerCount | null> {
+  if (import.meta.env.DEV) return null; // test answers from a development build never count
+  const rows = await rpc<{ same: number; total: number; top_answer: string | null; top_count: number }[]>("deep_cut_answer", { p_day: day, p_device: deviceId(), p_q: q, p_answer: answer });
+  const r = rows?.[0];
+  return r ? { same: r.same, total: r.total, top: r.top_answer, topCount: r.top_count } : null;
+}
+
 // ---- the leader's ghost ----------------------------------------------------------------------------------------------
 
 export interface LeaderLap {

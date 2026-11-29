@@ -6,6 +6,14 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-11-29",
+    title: "New game: Deep cut",
+    body: [
+      "Five Formula 1 questions a day, 25 seconds each: a driver who won at Monaco, a team someone raced for, a circuit in a country. Any right answer scores, but the fewer players gave the same one, the more it's worth, up to 100 points a question.",
+    ],
+    links: [["Play Deep cut", "/deep-cut"]],
+  },
+  {
     date: "2026-11-24",
     title: "One Lights out button",
     body: ["The home page button now says Set your line. It opens the circuit, and Lights out there starts your lap with one tap, so the start no longer looks like it needs two taps."],
