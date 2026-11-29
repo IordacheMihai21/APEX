@@ -23,8 +23,9 @@ import { AERIAL_TRIES, aerialDoneDays, aerialGuesses, aerialOver, aerialSolved }
 import { MAX_POINTS as CORNER_MAX, RUNS_PER_DAY, cornerDoneDays, cornerDone, cornerScore, dayRuns } from "../modes/makeCornerDay";
 import { ORDER_TRIES, orderDoneDays, orderOver, orderSolved, orderTries } from "../modes/order";
 import { ROUNDS as DEEP_ROUNDS, deepDone, deepDoneDays, deepRounds, deepScore } from "../modes/deepcut";
+import { contextoDay, contextoDoneDays, contextoOver } from "../modes/contexto";
 
-export type GameId = "quali" | "mystery" | "pit-stop" | "higher-lower" | "make-the-corner" | "corner-order" | "speed-trap" | "line-up" | "aerial" | "deep-cut" | "reaction";
+export type GameId = "quali" | "mystery" | "pit-stop" | "higher-lower" | "make-the-corner" | "corner-order" | "speed-trap" | "line-up" | "aerial" | "deep-cut" | "grid-contexto" | "reaction";
 
 /** Where a game stands today, for the "Today" bar and the hub. */
 export interface TodayStatus {
@@ -414,6 +415,41 @@ export const GAMES: GameDef[] = [
       return r.length ? { state: "playing", label: tn(DEEP_ROUNDS - r.length, "{n} question left", "{n} questions left") } : { state: "new", label: t("New today") };
     },
     doneDays: deepDoneDays,
+  },
+  {
+    id: "grid-contexto",
+    name: "Grid Contexto",
+    short: "Contexto",
+    route: "/grid-contexto",
+    cadence: "daily",
+    inDailySet: false,
+    tagline: "Find the secret F1 driver: every guess shows how close you are",
+    blurb: "Guess the secret driver. Every guess gets a place, from P1 down, by how much that driver shares with the secret one.",
+    title: "Grid Contexto: find the secret F1 driver | Lapdle",
+    howTo: {
+      steps: [
+        "Type any Formula 1 driver since 1950 and pick them from the list. Guesses are unlimited.",
+        "Each guess gets a place: every driver is ranked by how much they share with the secret one (teammates, teams, nationality, era and record). P1 is the secret driver.",
+        "Green is close, yellow is warmer, red is far. Stuck? A hint names a driver halfway up from your best guess.",
+      ],
+      tip: "Guess very different drivers first: a champion, a backmarker, another decade. Then follow the green.",
+    },
+    guide: {
+      intro: "Grid Contexto is a daily Formula 1 guessing game: find the secret driver, with every guess showing how close you are.",
+      scoring:
+        "Every driver who started a World Championship race since 1950 is ranked by how much they have in common with the day's secret driver. Being teammates counts most, then racing for the same teams, the same nationality, racing in the same years, and a similar record (champion, race winner, podium finisher). Your guess shows its place in that order, P1 being the secret driver. Guesses are unlimited; hints are free but show in your share. The facts come from F1DB, the open Formula 1 database (CC BY 4.0), and count World Championship races since 1950 (not the Indianapolis 500).",
+      tips: [
+        "Start wide: one guess from each era narrows down when the secret driver raced.",
+        "A guess in the green is often a teammate. Look at who else drove for that team in those years.",
+        "Nationality counts a lot: a countryman of the right era lands high even without sharing a team.",
+      ],
+    },
+    today(day = dateKey()) {
+      const d = contextoDay(day);
+      if (contextoOver(d)) return { state: "done", label: d.solved ? tn(d.guesses.length, "{n} guess", "{n} guesses") : t("Retired") };
+      return d.guesses.length ? { state: "playing", label: tn(d.guesses.length, "{n} guess", "{n} guesses") } : { state: "new", label: t("New today") };
+    },
+    doneDays: contextoDoneDays,
   },
   {
     id: "reaction",

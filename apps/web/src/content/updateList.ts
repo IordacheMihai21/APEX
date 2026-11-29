@@ -6,6 +6,14 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-11-30",
+    title: "New game: Grid Contexto",
+    body: [
+      "Find the secret Formula 1 driver of the day. Every guess gets a place, from P1 down, by how much that driver shares with the secret one: teammates, teams, nationality, era and record. Guesses are unlimited, and a hint names a driver halfway up from your best guess.",
+    ],
+    links: [["Play Grid Contexto", "/grid-contexto"]],
+  },
+  {
     date: "2026-11-29",
     title: "New game: Deep cut",
     body: [

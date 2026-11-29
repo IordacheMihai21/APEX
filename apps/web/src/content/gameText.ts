@@ -75,6 +75,13 @@ export const GAME_ABOUT: Record<GameId, { about: string[]; learn: string[] }> = 
     ],
     learn: ["learning-a-circuit"],
   },
+  "grid-contexto": {
+    about: [
+      "Two Formula 1 drivers can be close in many ways: they shared a garage as teammates, they raced for the same team years apart, they come from the same country, or they fought in the same era for the same kind of results. Over more than seven decades, those threads tie the whole grid together.",
+      "Grid Contexto turns those threads into a daily puzzle. Every driver since 1950 is placed in order of how much they share with a secret driver, and each guess shows its place. A teammate lands near the top, a driver from another decade and another country near the bottom, so every guess, good or bad, tells you something.",
+    ],
+    learn: ["learning-a-circuit"],
+  },
   reaction: {
     about: [
       "A Grand Prix starts from a standstill on five red lights. They come on one by one, a second apart, then go out together after an unpredictable pause, and the race is on. A good start can gain several places before the first corner; a jump start, moving before the lights go out, brings a penalty.",

@@ -323,6 +323,7 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
   const lineupToday = game("line-up").today();
   const aerialToday = game("aerial").today();
   const deepToday = game("deep-cut").today();
+  const contextoToday = game("grid-contexto").today();
   const reaction = loadReaction();
   const pit = loadPitStop();
   const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
@@ -463,6 +464,32 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
           <span className="wide text-paint">
             Jochen Rindt <span className="text-purple">+96</span>
           </span>
+        </span>
+      ),
+    },
+    {
+      game: "grid-contexto" as const,
+      title: game("grid-contexto").name,
+      blurb: game("grid-contexto").blurb,
+      status: contextoToday.state === "done" ? t("Today {result}. Back tomorrow.", { result: contextoToday.label }) : contextoToday.state === "playing" ? contextoToday.label : t("New today"),
+      cta: contextoToday.state === "done" ? t("See the secret driver") : t("Find the driver"),
+      art: (
+        <span className="flex w-36 flex-col gap-1 text-[13px] leading-none" aria-hidden="true">
+          {(
+            [
+              ["Prost", "P3", "var(--color-green)", "88%"],
+              ["Piquet", "P41", "var(--color-yellow)", "55%"],
+              ["Vettel", "P402", "var(--color-kerb)", "14%"],
+            ] as const
+          ).map(([n, p, c, w]) => (
+            <span key={n} className="relative flex h-5 items-center justify-between overflow-hidden bg-graphite px-1.5">
+              <span className="absolute inset-y-0 left-0 opacity-40" style={{ width: w, background: c }} />
+              <span className="relative text-paint">{n}</span>
+              <span className="wide relative" style={{ color: c }}>
+                {p}
+              </span>
+            </span>
+          ))}
         </span>
       ),
     },

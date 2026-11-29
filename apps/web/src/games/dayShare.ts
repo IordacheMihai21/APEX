@@ -21,6 +21,7 @@ const DONE_MARK: Partial<Record<GameId, string>> = {
   "line-up": "🧩",
   aerial: "🛰️",
   "deep-cut": "🔎",
+  "grid-contexto": "🎯",
 };
 
 /** Whether the day is worth sharing as a whole: two games or more done. */
