@@ -31,6 +31,10 @@ Object.assign(S.sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -
 S.sun.shadow.camera.updateProjectionMatrix();
 
 const LAUNCH = 3; // lights out (s of the scene's clock)
+/** part 2: you take the gap on the right through the wreck, the cars behind file through after you; ?restart: the grid
+ * for the standing restart after the red flag (you third, the two wrecked cars gone) */
+const PART = Number(params.get("part") ?? 1);
+const RESTART = PART === 2 && params.has("restart");
 // the start lights: the gantry's ten lamps (five pods of two), lit pod by pod, out at LAUNCH
 const lamps: THREE.Mesh[] = [];
 S.scene.traverse((o) => {
@@ -166,13 +170,14 @@ const DRIVERS: Driver[] = [
   { name: "P10", pos: 10, look: { paint: "#9bd11e", paint2: "#141518" }, react: 0.3, k: 0.97, lane: -2.6 },
 ];
 // you: seventh, left-hand side; through the gap between the two slow starters, then left of centre for the hairpin
-const ME = slot(7);
+const ME = slot(RESTART ? 3 : 7);
 const meKin = drive(ME.s, 0.2, 1.0);
 const meLat = (s: number) => {
   let lat = ME.lat + (0.2 - ME.lat) * smooth(ME.s + 3, ME.s + 26, s);
   lat += (1.6 - lat) * smooth(40, 150, s);
   return lat;
 };
+// the order for the restart: the two in front, you, then the pack as it came through the wreck
 for (const d of DRIVERS) {
   const g = slot(d.pos);
   d.kin = drive(g.s, d.react, d.k);
@@ -219,11 +224,76 @@ const wreckA = wreck(cA, 34, 2.6, 1.7, 0.5, true);
 const wreckB = wreck(cB, 26, -5.4, -2.6, 0.6);
 /** when A comes down on its back (s of the scene's clock) */
 const LANDS = TC + 0.92;
+
+// ---- part 2: on the brakes a fifth of a second after the touch, as hard as the car will stop, down to a crawl through
+// the gap: right of the upside-down car, left of the yellow one at the apex, wide round the hairpin, then away
+const TB = TC + 0.2;
+const CRAWL = 17; // m/s through the wreck
+const CLEAR = 262; // past the yellow car: back on the power
+if (PART === 2) {
+  let x = kAt(meKin.s, TB);
+  let u = kAt(meKin.v, TB);
+  for (let i = Math.ceil(TB / DT); i < NT; i++) {
+    const acc = x < CLEAR ? (u > CRAWL ? -42 : 0) : 0.9 * (14 - 0.1 * u);
+    meKin.a[i] = acc;
+    meKin.s[i] = x;
+    meKin.v[i] = u;
+    u = Math.max(0, u + acc * DT);
+    x += u * DT;
+  }
+}
+const meLatPart1 = meLat;
+/** your line in part 2: into the gap (-1.2 m) as you brake, through it, then wide round the yellow car and away */
+const meLatPart2 = (s: number) => {
+  let lat = meLatPart1(Math.min(s, 168));
+  lat += (-1.2 - lat) * smooth(168, 222, s);
+  lat += (-3.4 - lat) * smooth(258, 300, s);
+  return lat;
+};
+const meLatNow = (s: number) => (PART === 2 ? meLatPart2(s) : meLatPart1(s));
+/** the cars behind in part 2: from the touch they follow your path, single file, dropping back as they brake */
+// nearest first, so each drops back a little further than the one ahead and none passes another
+const followers = PART === 2 ? DRIVERS.filter((d) => ["P8", "P9", "P5", "P10", "P6"].includes(d.name)).sort((a, b) => kAt(b.kin!.s, TC) - kAt(a.kin!.s, TC)) : [];
+/**
+ * Each follower drives itself: on the brakes a beat after the car in front (as hard as you, down to your crawl), and
+ * never closer than 9 m behind it; one that is alongside another drops back until it can tuck in behind.
+ */
+const follow = new Map<Driver, { kin: Kin; lat0: number; tLat: number }>();
+{
+  let lead = { s: meKin.s, v: meKin.v };
+  followers.forEach((d, k) => {
+    const kin: Kin = { s: Float64Array.from(d.kin!.s), v: Float64Array.from(d.kin!.v), a: Float64Array.from(d.kin!.a) };
+    const i0 = Math.ceil(TC / DT);
+    const react = TC + 0.3 + 0.12 * k;
+    let x = kin.s[i0];
+    let u = kin.v[i0];
+    for (let i = i0; i < NT; i++) {
+      const t = i * DT;
+      let want = t < react ? u : u > CRAWL ? u - 40 * DT : x > CLEAR ? u + 0.9 * (14 - 0.1 * u) * DT : Math.min(CRAWL, u + 6 * DT);
+      const gap = lead.s[i] - x;
+      if (gap < 9) want = Math.min(want, Math.max(0, lead.v[i] - (gap < 5 ? 6 : 2)));
+      kin.a[i] = (want - u) / DT;
+      kin.s[i] = x;
+      kin.v[i] = u;
+      u = Math.max(0, want);
+      x += u * DT;
+    }
+    follow.set(d, { kin, lat0: d.latOf!(kin.s[i0]), tLat: 1.2 + 0.5 * k });
+    lead = kin;
+  });
+}
+
 /** where a driver is at t: s, lat, yaw (rad, off the track's direction), roll and height, speed and acceleration */
 function pose(d: Driver, t: number) {
   if (TC > 0 && t > TC && (d === A || d === B)) {
     const w = (d === A ? wreckA : wreckB)(t);
     return { s: w.s, lat: w.lat, yaw: w.yaw, roll: w.roll, up: w.up, pitch: w.pitch, v: w.v, a: w.v > 0 ? -26 : 0 };
+  }
+  const f = follow.get(d);
+  if (f && t > TC) {
+    const s = kAt(f.kin.s, t);
+    const lat = f.lat0 + (meLatNow(s) - f.lat0) * smooth(TC + 0.3, TC + 0.3 + f.tLat, t);
+    return { s, lat, yaw: 0, roll: 0, up: 0, pitch: 0, v: kAt(f.kin.v, t), a: kAt(f.kin.a, t) };
   }
   const s = kAt(d.kin!.s, t);
   return { s, lat: d.latOf!(s), yaw: 0, roll: 0, up: 0, pitch: 0, v: kAt(d.kin!.v, t), a: kAt(d.kin!.a, t) };
@@ -260,7 +330,7 @@ await Promise.all(
     d.model = buildCarF1("full", { ...d.look, tyreBand: "#e8121b" });
     S.scene.add(d.model.car);
     await d.model.ready;
-    d.model.setNumber([16, 81, 23, 44, 14, 27, 0, 63, 22, 31][d.pos - 1] ?? null);
+    d.model.setNumber([16, 81, 23, 44, 14, 27, 63, 22, 31][DRIVERS.indexOf(d)] ?? null);
   }),
 );
 scene.setCarNumber(7);
@@ -282,7 +352,7 @@ const T0 = 400; // ms of the run-in: the scene's clock is T0 + 1000 t
 for (let i = 1; i < NT; i += 4) {
   const t = i * DT;
   const s = meKin.s[i];
-  const p = at(s, meLat(s));
+  const p = at(s, meLatNow(s));
   xs.push(p[0]);
   ys.push(p[1]);
   sp.push(meKin.v[i]);
@@ -293,9 +363,9 @@ for (let i = 1; i < xs.length; i++) dist.push(dist[i - 1] + Math.max(1e-4, Math.
 const curv = xs.map((_, i) => {
   if (i < 2 || i > xs.length - 3) return 0;
   const s = meKin.s[Math.min(NT - 1, (i - 11) * 4 + 1)] ?? 0;
-  const a = at(s - 2, meLat(s - 2));
-  const b = at(s, meLat(s));
-  const c = at(s + 2, meLat(s + 2));
+  const a = at(s - 2, meLatNow(s - 2));
+  const b = at(s, meLatNow(s));
+  const c = at(s + 2, meLatNow(s + 2));
   const h1 = Math.atan2(b[1] - a[1], b[0] - a[0]);
   const h2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
   return Math.atan2(Math.sin(h2 - h1), Math.cos(h2 - h1)) / 2;
@@ -436,7 +506,7 @@ const trackPt = (s: number, lat: number, up: number) => {
 };
 // ---- parts that break off: wheels torn from their mounts, front wings sheared off (the nose cut away on the car)
 scene.renderer.localClippingEnabled = true;
-interface Part { obj: THREE.Object3D; t0: number; p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; w: THREE.Vector3; r: number }
+interface Part { obj: THREE.Object3D; t0: number; p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; w: THREE.Vector3; r: number; bounce?: { t: number; v: THREE.Vector3; w: THREE.Vector3 } }
 const parts: Part[] = [];
 /** the car as it is at t, for taking a part's place from it */
 function poseModel(d: Driver, t: number) {
@@ -510,10 +580,36 @@ loseWing(B, TC + 0.02);
 loseWheel(A, "wheel-RR", TC + 0.03, 1, 6);
 loseWheel(A, "wheel-FL", LANDS, -1, 3.5);
 loseWing(A, LANDS + 0.01);
+// part 2: a wheel shaken off the upside-down car as it rocks, bouncing back up the road at you, past your visor
+if (PART === 2) {
+  const t0 = LANDS + 0.3;
+  const iHit = meKin.s.findIndex((x) => x >= 224);
+  const tHit = iHit * DT;
+  loseWheel(A, "wheel-FR", t0, -1, 0);
+  const part = parts[parts.length - 1];
+  const sHit = kAt(meKin.s, tHit);
+  const target = trackPt(sHit + 1.15, meLatNow(sHit + 1.15) + 0.15, 1.05); // the top of the halo's pillar, just ahead of your eyes
+  const T = tHit - t0;
+  part.v = target.sub(part.p).multiplyScalar(1 / T);
+  part.v.y += 0.5 * 9.81 * T;
+  // it glances off the front of the halo: reflected off the halo's sloping face (half the speed kept), up and away to
+  // the left, spinning the other way
+  const tB = tHit - 0.02;
+  const vIn = part.v.clone().setY(part.v.y - 9.81 * (tB - t0));
+  const pa = trackPt(kAt(meKin.s, tB - 0.02), meLatNow(kAt(meKin.s, tB - 0.02)), 0);
+  const pb = trackPt(kAt(meKin.s, tB + 0.02), meLatNow(kAt(meKin.s, tB + 0.02)), 0);
+  const carV = pb.clone().sub(pa).multiplyScalar(1 / 0.04);
+  const fwd = carV.clone().setY(0).normalize();
+  const leftDir = new THREE.Vector3(0, 1, 0).cross(fwd);
+  const n = fwd.clone().multiplyScalar(0.55).add(new THREE.Vector3(0, 0.85, 0)).normalize();
+  const rel = vIn.clone().sub(carV);
+  rel.addScaledVector(n, -1.55 * rel.dot(n));
+  part.bounce = { t: tB, v: carV.add(rel).addScaledVector(leftDir, 3).add(new THREE.Vector3(0, 2.5, 0)), w: part.w.clone().multiplyScalar(-1.5) };
+}
 /** a part's flight to t: thrown, tumbling, bouncing and skittering along the road to a stop */
 function flyParts(t: number) {
   for (const pt of parts) {
-    pt.obj.visible = t >= pt.t0;
+    pt.obj.visible = !RESTART && t >= pt.t0;
     if (!pt.obj.visible) continue;
     const p = pt.p.clone();
     const q = pt.q.clone();
@@ -521,6 +617,10 @@ function flyParts(t: number) {
     const w = pt.w.clone();
     const dt = 1 / 240;
     for (let x = pt.t0; x < t; x += dt) {
+      if (pt.bounce && x < pt.bounce.t && x + dt >= pt.bounce.t) {
+        v.copy(pt.bounce.v);
+        w.copy(pt.bounce.w);
+      }
       v.y -= 9.81 * dt;
       p.addScaledVector(v, dt);
       const g = S.ground(p.x, -p.z) + pt.r;
@@ -563,7 +663,7 @@ function breakCars(t: number) {
 }
 
 // ---- cameras: the scene's own (chase, tcam, cockpit), or one of these
-type Cam = "chase" | "tcam" | "cockpit" | "grid" | "nose" | "rear" | "lasource" | "heli" | "pov" | "pack" | "spin" | "helmet" | "spec";
+type Cam = "chase" | "tcam" | "cockpit" | "grid" | "nose" | "rear" | "lasource" | "heli" | "pov" | "pack" | "spin" | "helmet" | "spec" | "thread" | "file";
 let custom: ((cam: THREE.PerspectiveCamera) => void) | null = null;
 const realRender = S.composer.render.bind(S.composer);
 S.composer.render = (dt: number) => {
@@ -652,6 +752,22 @@ function cameraFor(cam: Cam, t: number): ((c: THREE.PerspectiveCamera) => void) 
         c.fov = 38;
         c.near = 0.3;
       };
+    case "thread":
+      // part 2: low on the outside of the hairpin, past the wreck, holding on you as you thread the gap
+      return (c) => {
+        c.position.copy(trackPt(266, 7, 1.6));
+        c.lookAt(me.position.clone().add(new THREE.Vector3(0, 0.5, 0)));
+        c.fov = 30;
+        c.near = 0.3;
+      };
+    case "file":
+      // part 2: high on the inside of the hairpin, looking back up the road: the pack filing through the gap after you
+      return (c) => {
+        c.position.copy(trackPt(274, 13, 7));
+        c.lookAt(trackPt(234, -1, 0.5));
+        c.fov = 40;
+        c.near = 0.5;
+      };
     case "pack":
       // a helicopter behind the pack, following you down to the hairpin
       return (c) => {
@@ -692,6 +808,7 @@ function demoFrame(t: number, cam: Cam = "chase") {
     d.model!.setRearLights(braking ? "harvest" : "off");
     d.model!.updateLights(t);
     d.model!.setDriverVisible(true);
+    if (RESTART && (d === A || d === B)) d.model!.car.visible = false;
   }
   breakCars(t);
   updateDebris(t);
@@ -780,6 +897,13 @@ Object.assign(window, {
     contactS,
     me: (t: number) => meAt(t),
     who: (t: number) => DRIVERS.map((d) => ({ n: d.name, ...pose(d, t) })),
+    /** the last loose part and your car at t (world), for checking a flight */
+    lastPart: (t: number) => {
+      demoFrame(t, "chase");
+      const p = parts[parts.length - 1].obj.position;
+      const me = S.car.car.position;
+      return { part: p.toArray().map((x) => +x.toFixed(2)), me: me.toArray().map((x) => +x.toFixed(2)) };
+    },
   },
   demoReady: true,
 });
