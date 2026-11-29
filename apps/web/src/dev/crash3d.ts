@@ -178,6 +178,7 @@ const meLat = (s: number) => {
   return lat;
 };
 // the order for the restart: the two in front, you, then the pack as it came through the wreck
+if (RESTART) for (const d of DRIVERS) d.pos = ({ P8: 4, P9: 5, P5: 6, P10: 7, P6: 8, A: 20, B: 21 } as Record<string, number>)[d.name] ?? d.pos;
 for (const d of DRIVERS) {
   const g = slot(d.pos);
   d.kin = drive(g.s, d.react, d.k);
