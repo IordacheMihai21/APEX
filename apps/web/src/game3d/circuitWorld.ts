@@ -125,6 +125,14 @@ export interface CircuitWorld {
 const near2 = (ax: number, ay: number, bx: number, by: number) => (ax - bx) ** 2 + (ay - by) ** 2;
 
 const yieldToPage = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+// a tap waits for whatever holds the page: let it through every 40 ms or so of building (one second blocks on a laptop
+// were several on a phone)
+let sliceFrom = 0;
+const yieldIfLong = async () => {
+  if (performance.now() - sliceFrom < 40) return;
+  await yieldToPage();
+  sliceFrom = performance.now();
+};
 
 export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround | null, osm: SceneryData | null, photo: Surfaces, o: CircuitWorldOptions): Promise<CircuitWorld> {
   const mark = (stage: string) => {
@@ -1090,12 +1098,14 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     ];
     for (const [kind, mat, h] of layer)
       for (const area of osm.areas[kind] ?? []) {
+        await yieldIfLong();
         const g = polygon(area, h, kind === "water");
         if (g) mesh(g, mat);
         if (kind !== "farm") blockers.push(area);
       }
     // woods: trees round the edge and through the inside (closer together near the track, where they're seen)
     for (const area of osm.areas.wood ?? []) {
+      await yieldIfLong();
       for (let i = 0; i < area.length; i += 2) {
         const ax = area[i];
         const ay = area[i + 1];
@@ -1155,7 +1165,11 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       return strip(s);
     };
     const streetMat = keep(new THREE.MeshStandardMaterial({ map: photo.asphalt.map, color: new THREE.Color().setScalar(7.5), roughness: 0.9 }));
-    for (const r of osm.roads) mesh(ribbon(r.p, r.w, 0.012), streetMat);
+    await yieldIfLong();
+    for (const r of osm.roads) {
+      await yieldIfLong();
+      mesh(ribbon(r.p, r.w, 0.012), streetMat);
+    }
     for (const r of osm.raceway) if (r.pit && r.p.length >= 4) mesh(ribbon(r.p, 12, 0.016), asphaltMat);
     for (const w of osm.waterways) if (w.w >= 6) mesh(ribbon(w.p, w.w, 0.04), waterMat);
 
@@ -1261,6 +1275,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       for (let y = y0 + PLOT / 2; y < y0 + (ny - 1) * step; y += PLOT)
         for (let x = x0 + PLOT / 2; x < x0 + (nx - 1) * step; x += PLOT) {
           if (blocks >= limit) break;
+          await yieldIfLong();
           const far = trackDist(x, y);
           if (far < 150 || crnd() < 0.18) continue;
           const px = x + (crnd() - 0.5) * 8;
@@ -1287,6 +1302,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         }
     }
     for (const [m, geos] of buckets) {
+      await yieldIfLong();
       const flat = geos.map((g) => (g.index ? g.toNonIndexed() : g));
       const merged = mergeGeometries(flat);
       for (const g of geos) g.dispose();
@@ -1296,7 +1312,8 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     // the crowd, stand by stand: people in full near the camera, simpler ones further off (THREE.LOD picks), each
     // stand culled on its own; the same seed for both, so nobody changes clothes as the camera comes closer
     let people = 0;
-    crowdStands.forEach((list, k) => {
+    for (const [k, list] of crowdStands.entries()) {
+      await yieldIfLong();
       standSpots.push(new THREE.Vector3(list.reduce((a, p) => a + p.x, 0) / list.length, list[0].h, -list.reduce((a, p) => a + p.y, 0) / list.length));
       people += list.length;
       const c = new THREE.Vector3();
@@ -1314,7 +1331,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       lod.addLevel(far.group, o.detail === "full" ? 130 : 0);
       disposables.push(far);
       group.add(lod);
-    });
+    }
     void people;
   }
 

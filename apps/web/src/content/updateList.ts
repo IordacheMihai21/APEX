@@ -14,6 +14,11 @@ export const UPDATES: Update[] = [
     links: [["Play Grid Contexto", "/grid-contexto"]],
   },
   {
+    date: "2026-11-30",
+    title: "The circuit map answers taps at once",
+    body: ["While the 3D lap gets ready in the background, the Daily Quali map no longer freezes for a moment when you tap it. On phones that wait could last several seconds."],
+  },
+  {
     date: "2026-11-29",
     title: "New game: Deep cut",
     body: [

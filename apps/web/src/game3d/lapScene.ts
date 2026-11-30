@@ -357,13 +357,22 @@ export class LapScene {
     mark("cars-ready");
     const wasGhost = ghost.car.visible;
     ghost.car.visible = true;
+    // the scene is drawn into the composer's buffer, not the screen, and three.js builds other shader variants for that:
+    // compile and pre-draw there, or the first composed frame rebuilds every material at once
+    this.renderer.setRenderTarget(this.composer?.inputBuffer ?? null);
     await this.renderer.compileAsync(this.scene, this.camera);
+    // the post-processing shaders too, or the first composed frame builds them all in one go (half a second on a laptop)
+    for (const p of this.composer?.passes ?? []) {
+      const { scene, camera } = p as unknown as { scene: THREE.Scene | null; camera: THREE.Camera | null };
+      if (scene && camera && scene !== this.scene) await this.renderer.compileAsync(scene, camera);
+    }
     mark("shaders-ready");
     const seen = new Set<THREE.Texture>();
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       for (const mat of m ? (Array.isArray(m) ? m : [m]) : [])
-        for (const v of Object.values(mat)) if (v instanceof THREE.Texture && !seen.has(v)) seen.add(v);
+        // a shader material keeps its textures in its uniforms (the tree impostors' atlases: over half a second at once)
+        for (const v of [...Object.values(mat), ...Object.values((mat as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u.value)]) if (v instanceof THREE.Texture && !seen.has(v)) seen.add(v);
     });
     let uploaded = 0;
     for (const tex of seen) {
@@ -372,7 +381,19 @@ export class LapScene {
       if (++uploaded % 2 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
     mark("textures-ready");
-    await new Promise((r) => setTimeout(r, 0));
+    // the first draw uploads every mesh and builds the shadow shaders, about a second in one task on a laptop: draw the
+    // scene a part at a time instead, a task each, so a tap on the map gets through in between
+    // (two levels into the groups: the world alone is most of it; hiding a light would rebuild every shader)
+    const split = (list: THREE.Object3D[]) => list.flatMap((o) => (o.type === "Group" && o.children.length ? o.children : [o])).filter((o) => o.visible && !(o as THREE.Light).isLight);
+    const parts = split(split(this.scene.children));
+    for (const o of parts) o.visible = false;
+    for (const o of parts) {
+      o.visible = true;
+      this.renderer.setRenderTarget(this.composer?.inputBuffer ?? null);
+      this.renderer.render(this.scene, this.camera);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    this.renderer.setRenderTarget(null);
     this.composer?.render(0.016);
     mark("first-render-done");
     ghost.car.visible = wasGhost;
