@@ -6,6 +6,16 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-01",
+    title: "The Hall of Champions",
+    body: [
+      "Every month's Championship winner now has a place of their own: their car on a turntable under the spotlights, with their portrait on the wall behind it. Not, the November champion, is the first.",
+      "Win a month and you join them. Send us a photo and your favourite team's colours, and we'll put you and your car on show.",
+      "From December the Championship winner also gets €25. And if two drivers end the month level on Grands Prix, the title goes to whoever brought more friends who played that month with their invite link.",
+    ],
+    links: [["Hall of Champions", "/champions"]],
+  },
+  {
     date: "2026-11-30",
     title: "Yas Marina joins Lapdle, under the lights",
     body: [

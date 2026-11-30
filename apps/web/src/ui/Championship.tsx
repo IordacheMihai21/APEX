@@ -60,7 +60,7 @@ export function Championship() {
                 {t("Championship")} <span className="text-steel capitalize">{month}</span>
               </>
             }
-            subtitle={t("A Grand Prix is a day you play a daily game. Resets on the 1st.")}
+            subtitle={t("A Grand Prix is a day you play a daily game. The winner gets €25. Resets on the 1st.")}
             accent="var(--color-ink)"
             rows={rows?.map((r) => ({ pos: r.pos, name: r.nickname, value: `${r.gps} GP`, note: r.streak > 1 ? t("{n} in a row", { n: r.streak }) : undefined, mine: r.nickname === mine, badge: r.badge, paint: r.paint, paint2: r.paint2 }))}
             empty={t("No names in this month's standings yet. Be the first.")}

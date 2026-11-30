@@ -31,6 +31,11 @@ const INFO: Record<InfoPage, { h1: string; description: string; text: string }> 
     description: "This month's Championship in Lapdle: every named driver, one place each, ranked by Grands Prix (days with a daily game played).",
     text: "This month's Championship: a Grand Prix for each day you play a daily game, the podium, and every named driver in their own place. It starts again on the 1st.",
   },
+  champions: {
+    h1: "Hall of Champions",
+    description: "Every monthly Championship winner in Lapdle, their car on show on a turntable and their portrait behind it.",
+    text: "Win a month's Championship and you join the Hall of Champions: your car on a turntable under the spotlights, in your colours, with your portrait on the wall behind it.",
+  },
   fastest: {
     h1: "Fastest today",
     description: "Today's Daily Quali podium and every driver who set a lap, one place each, against the perfect lap.",

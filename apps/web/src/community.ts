@@ -24,6 +24,7 @@ const FROM_KEY = "apex.invite.from";
 const PLAYED_KEY = "apex.road.played";
 const UNLOCK_KEY = "apex.rewards";
 const COLOUR_KEY = "apex.colour";
+const LINKED_KEY = "apex.invite.linked";
 const EVENT = "apex:community";
 const CODE = /^[a-z0-9]{10}$/;
 
@@ -232,6 +233,8 @@ export async function refreshInvites(): Promise<number | null> {
   const code = myInviteCode();
   const n = await rpc<number>("invite_count", { p_code: code });
   if (n === null) return null;
+  // a named driver's code is kept on their name, for the Championship's tie-break (once per device)
+  if (myNickname() && store.get(LINKED_KEY) !== code && (await rpc<boolean | null>("link_invite", { p_device: deviceId(), p_code: code })) === true) store.set(LINKED_KEY, code);
   const before = unlocks();
   grant(n);
   if (n >= BADGE_FRIENDS && !before.badge) void submit({ action: "badge", deviceId: deviceId(), code });

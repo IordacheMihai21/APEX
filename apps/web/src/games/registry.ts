@@ -512,6 +512,7 @@ export const PAGES = {
   archive: "Daily Quali archive: every past circuit | Lapdle",
   records: "Lap records: the fastest Daily Quali laps | Lapdle",
   championship: "The monthly Championship: every driver, one place each | Lapdle",
+  champions: "Hall of Champions: every monthly Championship winner | Lapdle",
   fastest: "Fastest today: the Daily Quali podium and every lap | Lapdle",
   team: "The team: every driver on the Road to 1,000 grid | Lapdle",
   privacy: "Privacy | Lapdle",
