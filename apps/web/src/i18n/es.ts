@@ -1274,4 +1274,5 @@ export const ES: Record<string, string> = {
   "Send us a photo and your favourite team's colours, and we'll put you and your car on show like a true champion.": "Envíanos una foto y los colores de tu equipo favorito, y os pondremos a ti y a tu coche en exposición como un auténtico campeón.",
   "Win a month's Championship and your car joins the hall.": "Gana el Campeonato de un mes y tu coche entra en el salón.",
   "This month's standings": "La clasificación de este mes",
+  "Last lap's times": "Tiempos de la última vuelta",
 };

@@ -648,6 +648,11 @@ function ControlBar({ s, game, coach }: { s: Snapshot; game: Game; coach: Return
             {fine ? t("Done") : t("Fine-tune")}
           </button>
           {open3d}
+          {game.canReview && (
+            <button className={secondaryBtn} onClick={() => game.reviewLastLap()}>
+              {t("Last lap's times")}
+            </button>
+          )}
           {s.pbMs !== null && s.mode === "practice" && (
             <button className={secondaryBtn} onClick={() => game.loadBest()}>
               {t("Best line")}
@@ -669,6 +674,11 @@ function ControlBar({ s, game, coach }: { s: Snapshot; game: Game; coach: Return
             {fine ? t("Done") : t("Fine-tune")}
           </button>
           {open3d}
+          {game.canReview && (
+            <button className={secondaryBtn} onClick={() => game.reviewLastLap()}>
+              {t("Last lap's times")}
+            </button>
+          )}
           {s.pbMs !== null && s.mode === "practice" && (
             <button className={secondaryBtn} onClick={() => game.loadBest()}>
               {t("Best line")}
@@ -831,6 +841,10 @@ function ResultSheet({
   const worst = r.losses.filter((l) => l.deltaMs > 50 && l.complex >= 0).slice(0, 3);
   const phone = usePhone();
   const ref = useInset(game, "right");
+  // the main button takes the focus (autoFocus) and the browser scrolls the panel down to it: start at the top, the time first
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0;
+  }, [ref, r]);
   const countdown = useCountdown();
   const info = CATALOG.find((c) => c.id === game.track.id)!;
   const total = s.mode === "daily" ? DAILY_LAPS : s.mode === "season" ? SEASON_LAPS : Math.max(1, lapRows.length);
@@ -1065,7 +1079,7 @@ function ResultSheet({
       ref={ref}
       className="absolute inset-x-0 bottom-0 max-h-[70%] overflow-y-auto min-[720px]:inset-x-auto min-[720px]:top-2 min-[720px]:right-2 min-[720px]:bottom-2 min-[720px]:max-h-none min-[720px]:w-[380px]"
     >
-      <div className="wipe-in border-t border-line bg-night/95 px-4 pt-4 pb-[max(14px,env(safe-area-inset-bottom))] backdrop-blur-[3px] min-[720px]:h-full min-[720px]:border min-[720px]:px-3 min-[720px]:pt-3">
+      <div className="wipe-in border-t border-line bg-night/95 px-4 pt-4 pb-[max(14px,env(safe-area-inset-bottom))] backdrop-blur-[3px] min-[720px]:min-h-full min-[720px]:border min-[720px]:px-3 min-[720px]:pt-3">
         {timeCard}
         {statsBlock}
         {s.mapViews.length > 1 && <MapViewSwitch s={s} game={game} />}
@@ -1124,6 +1138,11 @@ function LockedNote({ daily, game, onHub }: { daily: DailyRecord; game: Game; on
   const phone = usePhone();
   const actions = (
     <>
+      {game.canReview && (
+        <button className={secondaryBtn} onClick={() => game.reviewLastLap()}>
+          {t("Last lap's times")}
+        </button>
+      )}
       <button className={secondaryBtn} onClick={() => game.watchPerfect()}>
         {t("Watch the perfect lap")}
       </button>

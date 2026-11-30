@@ -194,6 +194,8 @@ export class Game {
 
   private sim: SimulationResult | null = null;
   private raceT = 0;
+  /** the line of the last lap driven (this session, or restored from today's record), for reviewLastLap */
+  private lastLap: number[] | null = null;
   private result: RunResult | null = null;
   private pb: PersonalBest | null;
   private pbSim: SimulationResult | null = null;
@@ -310,6 +312,7 @@ export class Game {
     const base = this.focus !== null ? this.optimal.knotOffsets.slice() : new Array(this.pt.k).fill(0);
     if (this.focus !== null) for (const g of this.controls.complexes[this.focus].gates) base[g.knot] = 0;
     const start = opts.startKnots?.length === this.pt.k ? opts.startKnots : (pbLine ?? base);
+    if (this.lapsUsed > 0 && opts.startKnots?.length === this.pt.k) this.lastLap = opts.startKnots.slice();
     this.z = expandGates(this.pt, this.controls, start, this.limit);
     this.lineXY = this.resolve();
     if (this.pb) this.pbSim = simulateLap({ track: this.pt, line: { knotOffsets: this.pb.knotOffsets }, car: this.car });
@@ -974,6 +977,7 @@ export class Game {
     }
     this.attempts++;
     this.lapsUsed++;
+    this.lastLap = this.z.slice();
     const grades = this.grades ?? this.computeGrades(sim);
     const allPurple = grades.every((g) => g.grade === "purple");
     this.result = {
@@ -1153,6 +1157,38 @@ export class Game {
     if (!mine) return null;
     const ref = stretchOf(this.track, this.pt, group, this.reference.samples);
     return { mine, perfect: ref };
+  }
+
+  /** A last lap to look at again (its times, sectors and corner hints): driven this session or earlier today. */
+  get canReview() {
+    return this.lastLap !== null && (this.phase === "setup" || this.phase === "result");
+  }
+
+  /** The last lap's result again, without using a lap: the times, sectors and corners, so its hints can be opened. */
+  reviewLastLap() {
+    if (this.phase !== "setup" || !this.lastLap) return;
+    const sim = simulateLap({ track: this.pt, line: { knotOffsets: this.lastLap }, car: this.car });
+    if (!sim.valid) return;
+    this.sim = sim;
+    this.sectorPlan = this.planSectors(sim);
+    this.raceT = sim.rawLapTimeMs;
+    const grades = (this.grades = this.computeGrades(sim));
+    const cmp = compareRuns(sim, this.reference);
+    this.result = {
+      lapTimeMs: sim.lapTimeMs,
+      targetMs: this.reference.lapTimeMs,
+      deltaTargetMs: sim.lapTimeMs - this.reference.lapTimeMs,
+      pbBeforeMs: this.pb?.lapTimeMs ?? null,
+      newPb: false,
+      losses: cmp.corners
+        .map((c) => ({ name: c.name, deltaMs: c.deltaMs, complex: this.complexOfCorner.get(c.name) ?? this.nearestComplex(c.name) }))
+        .sort((a, b) => b.deltaMs - a.deltaMs),
+      grades,
+      allPurple: grades.every((g) => g.grade === "purple"),
+    };
+    this.phase = "result";
+    this.frameResult();
+    this.emit();
   }
 
   /** Back to setup, at the group containing `cornerName`, or the worst one from the last run. */

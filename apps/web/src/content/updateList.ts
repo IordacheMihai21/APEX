@@ -7,6 +7,14 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-01",
+    title: "Your lap's times come back",
+    body: [
+      "On a computer the result panel opened scrolled down to its buttons, with the lap time out of sight above, and on short windows its background stopped halfway. It now opens at the top, and scrolls all the way down.",
+      "And once you go back to fix a corner, or reload the page, a new Last lap's times button brings the panel back: your time, sectors and the corners where you lost time, with their hints.",
+    ],
+  },
+  {
+    date: "2026-12-01",
     title: "The Hall of Champions",
     body: [
       "Every month's Championship winner now has a place of their own: their car on a turntable under the spotlights, with their portrait on the wall behind it. Not, the November champion, is the first.",
