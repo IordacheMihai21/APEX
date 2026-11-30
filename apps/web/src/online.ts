@@ -29,11 +29,48 @@ const EVENT = "apex:standing";
 /** The anonymous id, if one was ever made on this device (shown on the privacy page). */
 export function existingDeviceId(): string | null {
   try {
-    return localStorage.getItem(DEVICE_KEY);
+    const id = localStorage.getItem(DEVICE_KEY);
+    if (id && !cookieKept) keepDeviceCookie(id);
+    return id ?? recoverDeviceId();
   } catch {
     return null;
   }
 }
+
+// The id is also kept in a first-party cookie: some browsers (Brave, privacy settings) clear localStorage alone, and
+// the cookie brings the player back. It holds only the anonymous id and is never read by the server.
+const COOKIE = "apex_device";
+const UUID_ONLY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+let cookieKept = false;
+function keepDeviceCookie(id: string | null) {
+  cookieKept = !!id;
+  try {
+    document.cookie = id ? `${COOKIE}=${id}; max-age=${400 * 86400}; path=/; samesite=lax; secure` : `${COOKIE}=; max-age=0; path=/`;
+  } catch {
+    /* no cookies: localStorage alone */
+  }
+}
+/** The cookie's id, put back into localStorage when localStorage lost it. */
+function recoverDeviceId(): string | null {
+  try {
+    const id = document.cookie.match(new RegExp(`(?:^|; )${COOKIE}=([^;]+)`))?.[1];
+    if (!id || !UUID_ONLY.test(id)) return null;
+    localStorage.setItem(DEVICE_KEY, id);
+    // the name and the restored days went with localStorage: fetch them back for this id
+    void previewRestore(id).then((p) => p && p !== "failed" && applyRestore(id, p));
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+/** Ask the browser not to clear the site's storage on its own (a named player has something to lose). */
+export function keepStorage() {
+  void navigator.storage?.persist?.().catch(() => {});
+}
+
+// on load: refresh the cookie for a known player, or bring the player back from it
+if (typeof window !== "undefined") existingDeviceId();
 
 /**
  * Right to erasure: remove every result this device put on the board, then
@@ -50,6 +87,7 @@ export async function forgetThisDevice(): Promise<number | null> {
     localStorage.removeItem(DEVICE_KEY);
     localStorage.removeItem(CACHE_KEY);
     localStorage.removeItem("apex.nickname");
+    keepDeviceCookie(null);
     return removed;
   } catch {
     return null;
@@ -59,11 +97,12 @@ export async function forgetThisDevice(): Promise<number | null> {
 /** This device's anonymous id, made on first use. */
 export function deviceId(): string {
   try {
-    let id = localStorage.getItem(DEVICE_KEY);
+    let id = existingDeviceId();
     if (!id) {
       id = crypto.randomUUID();
       localStorage.setItem(DEVICE_KEY, id);
     }
+    keepDeviceCookie(id);
     return id;
   } catch {
     return crypto.randomUUID();
@@ -253,7 +292,10 @@ export async function setNickname(nickname: string | null): Promise<"ok" | "take
     if (saved) localStorage.setItem(NICK_KEY, saved);
     else localStorage.removeItem(NICK_KEY);
     window.dispatchEvent(new CustomEvent(EVENT, { detail: "nickname" }));
-    if (saved) void syncGarageLook();
+    if (saved) {
+      void syncGarageLook();
+      keepStorage();
+    }
     return "ok";
   } catch {
     return "failed";
@@ -346,6 +388,7 @@ export async function previewRestore(code: string): Promise<RestorePreview | nul
 export function applyRestore(code: string, preview: RestorePreview) {
   try {
     localStorage.setItem(DEVICE_KEY, code);
+    keepDeviceCookie(code);
     if (preview.nickname) localStorage.setItem(NICK_KEY, preview.nickname);
     else localStorage.removeItem(NICK_KEY);
     const days = new Set([...restoredDays(), ...preview.days]);

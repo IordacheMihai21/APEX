@@ -6,6 +6,7 @@ import { dateKey } from "../modes/schedule";
 import { ONLINE, myNickname, setNickname } from "../online";
 import { track } from "../analytics";
 import { primaryBtn, secondaryBtn } from "./styles";
+import { CopyRestoreLink, RestoreForm } from "./Restore";
 
 /** Ask for the pitlane name: `force` opens it whatever the offer rules (the menu's Change). */
 export const openPitlane = (force = false) => window.dispatchEvent(new CustomEvent("lapdle:pitlane", { detail: { force } }));
@@ -18,7 +19,7 @@ export const openPitlane = (force = false) => window.dispatchEvent(new CustomEve
 export function Pitlane() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [state, setState] = useState<"idle" | "busy" | "taken" | "invalid" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "busy" | "taken" | "invalid" | "failed" | "saved">("idle");
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -65,7 +66,8 @@ export function Pitlane() {
     track("Pitlane", { action: "named" });
     // the car on the team grid takes the colour already picked
     void import("../community").then((m) => m.syncCarColour());
-    setOpen(false);
+    // the restore link is the only way back to this name if the browser forgets the site
+    setState("saved");
   };
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-night/80 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={() => setOpen(false)}>
@@ -75,6 +77,18 @@ export function Pitlane() {
           {t("What should we call you?")}
         </h2>
         <p className="mt-2 text-[14px] leading-snug text-steel">{t("Your name goes on the Daily Quali board and in this month's Championship, where the players who race the most Grands Prix (days played) take the top spots.")}</p>
+        {state === "saved" ? (
+          <div className="mt-4">
+            <p className="text-[15px] text-paint">{t("You're {name} now.", { name: myNickname() ?? name })}</p>
+            <p className="mt-1.5 text-[14px] leading-snug text-steel">{t("Save your restore link somewhere safe. If this browser ever forgets Lapdle, it brings your name and streak back.")}</p>
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <CopyRestoreLink className="flex-1 basis-40" />
+              <button type="button" className={`${primaryBtn} flex-1 basis-28`} onClick={() => setOpen(false)}>
+                {t("Done")}
+              </button>
+            </div>
+          </div>
+        ) : (
         <form
           className="mt-4"
           onSubmit={(e) => {
@@ -99,7 +113,7 @@ export function Pitlane() {
               ⚄
             </button>
           </div>
-          {state === "taken" && <p className="mt-1.5 text-[13px] text-kerb">{t("That nickname is taken. Try another, or if it's yours from another browser, use your restore link from the menu.")}</p>}
+          {state === "taken" && <p className="mt-1.5 text-[13px] text-kerb">{t("That nickname is taken. Is it yours from another browser? Paste your restore link below to get it back.")}</p>}
           {state === "invalid" && <p className="mt-1.5 text-[13px] text-kerb">{t("3 to 16 letters, numbers, spaces, dots, dashes or underscores.")}</p>}
           {state === "failed" && <p className="mt-1.5 text-[13px] text-kerb">{t("That didn't work. Check your connection and try again.")}</p>}
           <div className="mt-4 flex flex-wrap gap-2.5">
@@ -112,6 +126,8 @@ export function Pitlane() {
           </div>
           <p className="mt-3 text-[12px] text-steel/80">{t("Shown to everyone with your lap times. No account; you can change or remove it any time.")}</p>
         </form>
+        )}
+        {state === "taken" && <RestoreForm className="mt-3" />}
       </div>
     </div>
   );

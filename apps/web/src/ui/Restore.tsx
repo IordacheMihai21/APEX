@@ -142,60 +142,77 @@ export function RestoreArrival() {
   );
 }
 
-/** The menu's "Your progress" section: copy the restore link, or restore from one pasted here. */
-export function RestoreMenu({ headingClass }: { headingClass: string }) {
+/** Copies this device's restore link. */
+export function CopyRestoreLink({ className = "" }: { className?: string }) {
   const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className={`${secondaryBtn} ${className}`}
+      onClick={async () => {
+        if (await copy(restoreLink())) {
+          setCopied(true);
+          track("Restore", { action: "copied" });
+        }
+      }}
+    >
+      {copied ? t("Restore link copied") : t("Copy my restore link")}
+    </button>
+  );
+}
+
+/** Paste a restore link and become that player (the page reloads with their name and days). */
+export function RestoreForm({ className = "" }: { className?: string }) {
   const [text, setText] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "invalid" | "unknown" | "failed">("idle");
+  return (
+    <div className={className}>
+      <form
+        className="flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const code = restoreCodeIn(text);
+          if (!code) return setState("invalid");
+          setState("busy");
+          const p = await previewRestore(code);
+          if (p === "failed") return setState("failed");
+          if (!p) return setState("unknown");
+          applyRestore(code, p);
+          track("Restore", { action: "restored", days: p.days.length });
+          location.replace("/");
+        }}
+      >
+        <input
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setState("idle");
+          }}
+          placeholder={t("Paste a restore link")}
+          aria-label={t("Paste a restore link")}
+          className="h-[42px] min-w-0 flex-1 border border-paint/20 bg-night px-3 text-[15px] text-paint focus-visible:outline-2 focus-visible:outline-ink"
+        />
+        <button type="submit" className={secondaryBtn} disabled={state === "busy"}>
+          {t("Restore")}
+        </button>
+      </form>
+      {state === "invalid" && <p className="mt-1.5 text-[13px] text-kerb">{t("That isn't a restore link.")}</p>}
+      {state === "unknown" && <p className="mt-1.5 text-[13px] text-kerb">{t("This link doesn't match any saved progress yet. Play a daily game first.")}</p>}
+      {state === "failed" && <p className="mt-1.5 text-[13px] text-kerb">{t("That didn't work. Check your connection and try again.")}</p>}
+    </div>
+  );
+}
+
+/** The menu's "Your progress" section: copy the restore link, or restore from one pasted here. */
+export function RestoreMenu({ headingClass }: { headingClass: string }) {
   if (!ONLINE) return null;
   return (
     <>
       <p className={headingClass}>{t("Your progress")}</p>
       <div className="px-5 py-3">
         <p className="text-[14px] leading-snug text-steel">{t("Keep your name and streak on another phone or browser: save this link somewhere safe (it's your key, so don't share it).")}</p>
-        <button
-          className={`${secondaryBtn} mt-2.5 w-full`}
-          onClick={async () => {
-            if (await copy(restoreLink())) {
-              setCopied(true);
-              track("Restore", { action: "copied" });
-            }
-          }}
-        >
-          {copied ? t("Restore link copied") : t("Copy my restore link")}
-        </button>
-        <form
-          className="mt-3 flex gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const code = restoreCodeIn(text);
-            if (!code) return setState("invalid");
-            setState("busy");
-            const p = await previewRestore(code);
-            if (p === "failed") return setState("failed");
-            if (!p) return setState("unknown");
-            applyRestore(code, p);
-            track("Restore", { action: "restored", days: p.days.length });
-            location.replace("/");
-          }}
-        >
-          <input
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setState("idle");
-            }}
-            placeholder={t("Paste a restore link")}
-            aria-label={t("Paste a restore link")}
-            className="h-[42px] min-w-0 flex-1 border border-paint/20 bg-night px-3 text-[15px] text-paint focus-visible:outline-2 focus-visible:outline-ink"
-          />
-          <button type="submit" className={secondaryBtn} disabled={state === "busy"}>
-            {t("Restore")}
-          </button>
-        </form>
-        {state === "invalid" && <p className="mt-1.5 text-[13px] text-kerb">{t("That isn't a restore link.")}</p>}
-        {state === "unknown" && <p className="mt-1.5 text-[13px] text-kerb">{t("This link doesn't match any saved progress yet. Play a daily game first.")}</p>}
-        {state === "failed" && <p className="mt-1.5 text-[13px] text-kerb">{t("That didn't work. Check your connection and try again.")}</p>}
+        <CopyRestoreLink className="mt-2.5 w-full" />
+        <RestoreForm className="mt-3" />
       </div>
     </>
   );

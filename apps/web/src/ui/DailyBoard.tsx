@@ -6,6 +6,7 @@ import { unlocks } from "../community";
 import { lapTime } from "./format";
 import { secondaryBtn } from "./styles";
 import { CarColours } from "./CarColours";
+import { CopyRestoreLink, RestoreForm } from "./Restore";
 
 type Board = { day: string; trackId: string; condition: "dry" | "wet" | "lowdf" };
 
@@ -69,6 +70,7 @@ export function DailyBoard({ board }: { board: Board }) {
           <button className="underline underline-offset-2 hover:text-paint" onClick={() => setEditing(true)}>
             {t("Change")}
           </button>
+          <CopyRestoreLink className="mt-2 w-full" />
         </p>
       ) : (
         <form
@@ -98,7 +100,7 @@ export function DailyBoard({ board }: { board: Board }) {
               {state === "busy" ? t("Saving…") : t("Save")}
             </button>
           </div>
-          {state === "taken" && <p className="mt-1.5 text-[13px] text-kerb">{t("That nickname is taken. Try another.")}</p>}
+          {state === "taken" && <p className="mt-1.5 text-[13px] text-kerb">{t("That nickname is taken. Is it yours from another browser? Paste your restore link below to get it back.")}</p>}
           {state === "invalid" && <p className="mt-1.5 text-[13px] text-kerb">{t("3 to 16 letters, numbers, spaces, dots, dashes or underscores.")}</p>}
           {state === "failed" && <p className="mt-1.5 text-[13px] text-kerb">{t("That didn't work. Check your connection and try again.")}</p>}
           {mine && (
@@ -109,6 +111,7 @@ export function DailyBoard({ board }: { board: Board }) {
           <p className="mt-1.5 text-[12px] text-steel/80">{t("Shown to everyone with your lap times. No account; you can change or remove it any time.")}</p>
         </form>
       )}
+      {state === "taken" && (!mine || editing) && <RestoreForm className="mt-2" />}
     </section>
   );
 }
