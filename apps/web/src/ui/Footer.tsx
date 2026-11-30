@@ -95,6 +95,11 @@ export function Footer({ onAction }: { onAction: (a: HubAction) => void }) {
                 </a>
               </li>
               <li>
+                <a className={link} href={withLang("/champions")}>
+                  {t("Hall of Champions")}
+                </a>
+              </li>
+              <li>
                 <a className={link} href="/corners">
                   {t("Famous corners")}
                 </a>

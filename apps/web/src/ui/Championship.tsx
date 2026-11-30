@@ -89,6 +89,9 @@ export function Championship() {
             </span>
           </div>
           <div className="flex flex-wrap gap-2.5">
+            <a href="/champions" className={`${secondaryBtn} gap-2`}>
+              🏆 {t("Hall of Champions")}
+            </a>
             <button className={secondaryBtn} onClick={() => openPitlane(true)}>
               {mine ? t("Change name") : t("Get on the standings")}
             </button>
