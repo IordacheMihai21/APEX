@@ -104,6 +104,8 @@ export interface CircuitWorldOptions {
   treeAtlases?: Partial<Record<TreeKind, THREE.Texture>>;
   /** a city round the circuit (Interlagos in São Paulo): blocks fill the land the map leaves empty beyond the track */
   city?: boolean;
+  /** a night race: lit windows in the glazed blocks and the pit building */
+  night?: boolean;
 }
 
 /** the circuits in the middle of a city, whose map stops at the circuit's edge */
@@ -1190,6 +1192,15 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     // a light roof: its underside is all in shade, so a little light of its own keeps it from going black
     const canopyMat = keep(new THREE.MeshStandardMaterial({ map: photo.architecture.roof, color: "#c9ced2", emissive: "#4a4e54", roughness: 0.72, metalness: 0.15, side: THREE.DoubleSide }));
     const pitsMat = keep(new THREE.MeshStandardMaterial({ map: keep(glazingTexture()), color: "#e4e2dc", roughness: 0.6, side: THREE.DoubleSide }));
+    if (o.night) {
+      // after dark, the panes glow: most offices lit warm, the pit building's garages all bright
+      officeMat.emissiveMap = keep(litWindowsTexture(0.55));
+      officeMat.emissive.set("#ffd7a1");
+      officeMat.emissiveIntensity = 1.3;
+      pitsMat.emissiveMap = keep(litWindowsTexture(0.95));
+      pitsMat.emissive.set("#f4f1ff");
+      pitsMat.emissiveIntensity = 1.6;
+    }
     const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
     const bucket = (m: THREE.Material, g: THREE.BufferGeometry) => {
       const l = buckets.get(m);
@@ -1398,6 +1409,31 @@ function buildingFascia(flat: number[], y0: number, y1: number): THREE.BufferGeo
 }
 
 /** Reflective glazing, concrete bands, mullions and small variations in each pane. One tile spans two storeys. */
+/** glazingTexture's panes, lit (a share of them, at random) on black: the facade's glow at night, as an emissive map */
+function litWindowsTexture(share: number): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, 512, 512);
+  let seed = 977;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (const top of [0, 256])
+    for (let column = 0; column < 8; column++) {
+      if (random() > share) continue;
+      const v = 150 + Math.floor(random() * 105);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(column * 64 + 5, top + 53, 55, 151);
+    }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  // the same tiling as glazingTexture, so the lit panes sit on its windows
+  t.repeat.set(1 / 7, 1 / 7);
+  return t;
+}
+
 function glazingTexture(): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 512;

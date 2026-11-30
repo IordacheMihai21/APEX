@@ -7,6 +7,24 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-11-30",
+    title: "Yas Marina joins Lapdle, under the lights",
+    body: [
+      "You reached 1,000 players a day, so here's the new circuit: Yas Marina in Abu Dhabi, home of the season finale. 5.3 km, two long straights, a banked hairpin and a last sector that winds along the marina and under the hotel that bridges the track.",
+      "It races at night, like the real Grand Prix: in 3D the track is lit by floodlights, the hotel's glass blocks glow, and its gridshell roof shifts colour over your head. Las Vegas now races at night in 3D too.",
+      "Drive it any time in Free Practice. On Saturday 5 December, qualifying day of the Abu Dhabi Grand Prix, the Daily Quali moves to Yas Marina for everyone, in the dry.",
+    ],
+    links: [["Yas Marina guide", "/circuits/yas-marina"]],
+  },
+  {
+    date: "2026-11-30",
+    title: "Your name stays yours",
+    body: [
+      "Some browsers, Brave among them, can forget Lapdle and leave you with a fresh profile while your name sits on the old one. Lapdle now keeps your player in a second place in the browser, so it comes back on its own more often.",
+      "If your name says it's taken, you can paste your restore link right there to get it back. And after you pick a name, there's a button to copy that link, so keep it somewhere safe.",
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "New game: Grid Contexto",
     body: [
       "Find the secret Formula 1 driver of the day. Every guess gets a place, from P1 down, by how much that driver shares with the secret one: teammates, teams, nationality, era and record. Guesses are unlimited, and a hint names a driver halfway up from your best guess.",

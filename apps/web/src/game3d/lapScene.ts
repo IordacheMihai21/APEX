@@ -4,8 +4,10 @@ import type { Condition, SimulationResult } from "@apex/engine";
 import { CATALOG, loadScenery, loadTrack } from "../game/catalog";
 import { DEFAULT_LOOK, type RearLights, buildCarF1, carDetail } from "./carF1";
 import { CITY_CIRCUITS, buildCircuitWorld, loadCircuitGround } from "./circuitWorld";
+import { buildFloodlights } from "./floodlights";
+import { HOTEL_RING, buildYasHotel } from "./yasHotel";
 import { HeatHazeEffect, LapEffects, LensFlareEffect, RainField } from "./lapEffects";
-import { buildDaySky } from "./daySky";
+import { buildDaySky, buildNightSky } from "./daySky";
 import { currentGround } from "./geometry";
 import { MotionBlurEffect } from "./motionBlur";
 import { buildSkyline, loadTrackSkyline } from "./skyline";
@@ -133,7 +135,7 @@ export class LapScene {
     const scene = new LapScene(canvas, detail, condition === "wet", hour);
     mark("renderer-ready");
     const street = CATALOG.find((c) => c.id === trackId)?.style === "street";
-    const world = await buildCircuitWorld(track, ground, osm, photo, { wet: condition === "wet", street, detail, treeAtlases, city: CITY_CIRCUITS.has(trackId) });
+    const world = await buildCircuitWorld(track, ground, osm, photo, { wet: condition === "wet", street, detail, treeAtlases, city: CITY_CIRCUITS.has(trackId), night: scene.night });
     mark("world-ready");
     scene.scene.add(world.group);
     // this circuit's ground, kept: the corner view sets the shared one to its own corner when it opens
@@ -141,6 +143,21 @@ export class LapScene {
     scene.disposables.push(world, photo);
     scene.stands = world.stands;
     scene.worldUpdate = world.update;
+    if (trackId === "yas-marina") {
+      const hotel = buildYasHotel(scene.ground, track.centerline as [number, number][], scene.night);
+      scene.scene.add(hotel.group);
+      scene.disposables.push(hotel);
+      const before = scene.worldUpdate;
+      scene.worldUpdate = (t: number) => {
+        before?.(t);
+        hotel.update(t);
+      };
+    }
+    if (scene.night) {
+      const lights = buildFloodlights(track.centerline as [number, number][], track.lengthMeters, scene.ground);
+      scene.scene.add(lights.group);
+      scene.disposables.push(lights);
+    }
     if (skyline) {
       const hills = buildSkyline(skyline, { wet: false, horizon: `#${scene.sky.horizon.getHexString()}`, sunDir: scene.sunDir });
       hills.group.scale.setScalar(2.6);
@@ -150,7 +167,8 @@ export class LapScene {
     }
     // TV cameras: every 220 m round the lap, 26 m out from the centre line, 9 m up (over the barriers and the
     // nearer stands), on whichever side has no building in the way
-    const blocks = (osm?.buildings ?? []).map((b) => b.p);
+    // (and the hotel over Yas Marina, which the map's buildings leave out because it stands over the track)
+    const blocks = [...(osm?.buildings ?? []).map((b) => b.p), ...(trackId === "yas-marina" ? [HOTEL_RING] : [])];
     scene.blocks = blocks.map((p) => {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (let i = 0; i < p.length; i += 2) {
@@ -240,13 +258,18 @@ export class LapScene {
     return true;
   }
 
+  /** a night race: the sky dark, the track lit from above by floodlights (masts round the lap) */
+  readonly night: boolean;
+
   private constructor(canvas: HTMLCanvasElement, detail: "full" | "lite", private readonly wet = false, hour = 16.8) {
     // the sun at this hour of a summer's day in the Ardennes: high at midday, low and golden in the evening, moving
     // round from the south-east to the west
+    this.night = hour >= NIGHT_FROM;
     const sun = sunAt(hour);
-    this.sunElevation = sun.elevation;
-    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - sun.elevation), THREE.MathUtils.degToRad(sun.azimuth));
-    this.sunTint = sun.tint;
+    // at night the scene's one shadow-casting light is the floodlights: high overhead, cold white, a little off vertical
+    this.sunElevation = this.night ? 72 : sun.elevation;
+    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - this.sunElevation), THREE.MathUtils.degToRad(this.night ? 160 : sun.azimuth));
+    this.sunTint = this.night ? new THREE.Color("#eef3ff") : sun.tint;
     // no canvas antialiasing: every frame goes through the post chain, whose SMAA does it (the canvas's own MSAA was
     // paid for at full resolution and thrown away)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
@@ -257,16 +280,25 @@ export class LapScene {
     this.renderer.toneMappingExposure = 0.82;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.sky = buildDaySky(this.renderer, this.sunDir, { overcast: wet, horizon: wet ? undefined : sun.horizon });
+    if (this.night) {
+      this.sky = buildNightSky(this.renderer, wet);
+    } else this.sky = buildDaySky(this.renderer, this.sunDir, { overcast: wet, horizon: wet ? undefined : sun.horizon });
     this.scene.add(this.sky.group);
     this.disposables.push(this.sky);
-    // in the rain the air is thick with spray and drizzle: the far side of the circuit greys out
-    this.scene.fog = new THREE.Fog(this.sky.horizon, wet ? 60 : 260, wet ? 1500 : 5200);
+    // in the rain the air is thick with spray and drizzle: the far side of the circuit greys out; at night the dark
+    // closes in sooner
+    this.scene.fog = new THREE.Fog(this.sky.horizon, wet ? 60 : this.night ? 200 : 260, wet ? 1500 : this.night ? 2600 : 5200);
     this.scene.environment = this.sky.environment;
-    this.scene.environmentIntensity = wet ? 0.5 : 0.42;
-    this.scene.add(wet ? new THREE.HemisphereLight("#c9cfd5", "#4a5046", 2.1) : new THREE.HemisphereLight(sun.skyLight, "#55603f", 1.1 * sun.fill));
-    // under rain clouds the sun is weak and its shadows faint
-    this.sun = new THREE.DirectionalLight(wet ? "#e4e8ec" : sun.tint, wet ? 0.5 : sun.intensity);
+    this.scene.environmentIntensity = this.night ? 0.6 : wet ? 0.5 : 0.42;
+    this.scene.add(
+      this.night
+        ? new THREE.HemisphereLight("#3a4a6a", "#14161a", wet ? 0.9 : 0.7)
+        : wet
+          ? new THREE.HemisphereLight("#c9cfd5", "#4a5046", 2.1)
+          : new THREE.HemisphereLight(sun.skyLight, "#55603f", 1.1 * sun.fill),
+    );
+    // under rain clouds the sun is weak and its shadows faint; the floodlights are as strong in the rain as in the dry
+    this.sun = new THREE.DirectionalLight(this.night ? this.sunTint : wet ? "#e4e8ec" : sun.tint, this.night ? 2.6 : wet ? 0.5 : sun.intensity);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(detail === "full" ? 4096 : 1024, detail === "full" ? 4096 : 1024);
     Object.assign(this.sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 800 });
@@ -291,7 +323,7 @@ export class LapScene {
     this.disposables.push(this.fx);
     composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: detail === "full" ? SMAAPreset.HIGH : SMAAPreset.LOW })));
     // a low sun in the lens flares (computers only; never in the rain)
-    if (detail === "full" && !wet) {
+    if (detail === "full" && !wet && !this.night) {
       this.flare = new LensFlareEffect();
       composer.addPass(new EffectPass(this.camera, this.flare));
     }
@@ -688,6 +720,9 @@ export class LapScene {
  * The sun at an hour (local, 0-24) of a summer's day at about 50 degrees north: its height and bearing, its colour
  * (white at midday, golden low down), how strong it is, the sky's light and the haze at the horizon.
  */
+/** From this hour the 3D lap is a night race (Lap3D picks it for the circuits that race under lights). */
+export const NIGHT_FROM = 19.5;
+
 export function sunAt(hour: number) {
   const k = THREE.MathUtils.clamp((hour - 5.5) / 15, 0, 1);
   const elevation = Math.max(5, 60 * Math.sin(Math.PI * k));

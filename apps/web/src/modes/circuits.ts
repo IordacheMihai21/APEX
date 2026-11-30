@@ -64,6 +64,9 @@ export const circuit = (id: string) => CIRCUITS.find((c) => c.id === id)!;
  */
 export const EVENT_FACTS: Record<string, CircuitFacts> = {
   "las-vegas": { id: "las-vegas", name: "Las Vegas", country: "United States", flag: "🇺🇸", poleMs: 92_312, poleYear: 2024, continent: "North America", lengthKm: 6.201, turns: 17, firstGp: 2023, laps: 50 },
+  // formula1.com and the FIA (checked 2026-11-30): 5.281 km and 16 corners since the 2021 layout, 58 laps, first Grand
+  // Prix 2009; pole 2025 1:22.207
+  "yas-marina": { id: "yas-marina", name: "Yas Marina", country: "United Arab Emirates", flag: "🇦🇪", poleMs: 82_207, continent: "Asia", lengthKm: 5.281, turns: 16, firstGp: 2009, laps: 58 },
 };
 /** The official figures for any circuit in the game, race-week ones included (undefined for the test circuit). */
 export const factsOf = (id: string): CircuitFacts | undefined => CIRCUITS.find((c) => c.id === id) ?? EVENT_FACTS[id];

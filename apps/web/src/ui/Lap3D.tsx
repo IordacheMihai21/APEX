@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { type Game, PLAYBACK_SPEED } from "../game/game";
 import { type LapCamera, LapScene } from "../game3d/lapScene";
 import { LapSound } from "../game3d/lapSound";
+import { NIGHT_CIRCUITS } from "../game3d/available";
 
 const CAMERAS: LapCamera[] = ["chase", "tcam", "cockpit", "tv"];
 const CAMERA_NAME: Record<LapCamera, string> = { chase: "Chase", tcam: "T-cam", cockpit: "Cockpit", tv: "TV" };
@@ -56,7 +57,8 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
     // the session's hour changes from day to day (the same for everyone on a day): midday, afternoon, qualifying
     // time or the golden evening light
     const day = Math.floor(Date.now() / 86400000);
-    const hour = [12, 15, 16.8, 18.6][day % 4];
+    // (a night race always at night: 20:00, past lapScene NIGHT_FROM)
+    const hour = NIGHT_CIRCUITS.has(game.track.id) ? 20 : [12, 15, 16.8, 18.6][day % 4];
     const mine = loadGarage();
     mark("create-start");
     LapScene.create(canvas.current!, game.track.id, game.condition, hour, mine)

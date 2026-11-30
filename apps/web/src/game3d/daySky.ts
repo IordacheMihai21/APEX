@@ -174,3 +174,74 @@ export function buildDaySky(renderer: THREE.WebGLRenderer, sunDir: THREE.Vector3
     },
   };
 }
+
+/**
+ * A night race's sky: deep blue-black overhead, a little paler at the horizon where the city's and the floodlights'
+ * glow lifts it, a few hundred stars, and the same dark dome (with a bright band of lights round the horizon, the
+ * other floodlit stands) as what glossy surfaces reflect.
+ */
+export function buildNightSky(renderer: THREE.WebGLRenderer, wet = false): DaySky {
+  const top = new THREE.Color("#04070f");
+  const horizon = new THREE.Color("#1c2536");
+  const dome = (radius: number, glow: number) =>
+    new THREE.Mesh(
+      new THREE.SphereGeometry(radius, 32, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { uTop: { value: top }, uHorizon: { value: horizon }, uGlow: { value: glow } },
+        vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+        fragmentShader:
+          "uniform vec3 uTop; uniform vec3 uHorizon; uniform float uGlow; varying vec3 vDir; void main(){ float h = max(vDir.y, 0.0); vec3 c = mix(uHorizon, uTop, pow(h, 0.45)); c += uGlow * vec3(1.0, 0.92, 0.8) * exp(-abs(vDir.y) * 40.0); gl_FragColor = vec4(c, 1.0); }",
+      }),
+    );
+  const group = new THREE.Group();
+  const sky = dome(14000, 0);
+  sky.renderOrder = -2;
+  group.add(sky);
+  // stars: fixed points on the upper dome, a few brighter than the rest
+  // a city sky: only the brightest stars get through the glow
+  const n = 160;
+  const pos = new Float32Array(n * 3);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < n; i++) {
+    const y = 0.12 + 0.88 * rnd();
+    const a = rnd() * Math.PI * 2;
+    const r = Math.sqrt(1 - y * y);
+    pos.set([Math.cos(a) * r * 13000, y * 13000, Math.sin(a) * r * 13000], i * 3);
+  }
+  const starGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const starMat = new THREE.PointsMaterial({ color: "#cfd8ff", size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.8, depthWrite: false });
+  const stars = new THREE.Points(starGeo, starMat);
+  stars.renderOrder = -1;
+  // under rain clouds, no stars
+  stars.visible = !wet;
+  group.add(stars);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const envDome = dome(100, 2.2);
+  envScene.add(envDome);
+  const env = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  envDome.geometry.dispose();
+  (envDome.material as THREE.Material).dispose();
+
+  return {
+    group,
+    environment: env.texture,
+    horizon,
+    update(camera) {
+      group.position.set(camera.position.x, camera.position.y, camera.position.z);
+    },
+    dispose() {
+      sky.geometry.dispose();
+      (sky.material as THREE.Material).dispose();
+      starGeo.dispose();
+      starMat.dispose();
+      env.dispose();
+    },
+  };
+}

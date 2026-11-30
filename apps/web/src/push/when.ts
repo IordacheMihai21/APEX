@@ -56,6 +56,7 @@ const VENUES: Record<string, string> = {
   barcelona: "Barcelona",
   imola: "Imola",
   "las-vegas": "Las Vegas",
+  "yas-marina": "Yas Marina",
 };
 
 const COPY = {

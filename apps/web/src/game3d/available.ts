@@ -5,6 +5,9 @@
 const BUILT = Object.keys(import.meta.glob("../game/circuit3d/*.json")).map((k) => k.replace(/^.*\/(.*)\.json$/, "$1"));
 export const has3D = (trackId: string) => BUILT.includes(trackId);
 
+/** The circuits whose Grand Prix runs after dark: their 3D lap is always at night, under the floodlights. */
+export const NIGHT_CIRCUITS = new Set(["yas-marina", "las-vegas"]);
+
 const KEY = "apex.lap3d";
 /** Whether the player watches laps in 3D (on by default where it exists). */
 export function lap3DOn(): boolean {

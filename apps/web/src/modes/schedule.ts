@@ -47,6 +47,8 @@ export const RACE_WEEKENDS: { trackId: string; from: string; to: string }[] = [
   { trackId: "interlagos", from: "2026-11-06", to: "2026-11-08" },
   // qualifying 21 Nov 04:00 UTC (Friday night in Las Vegas), race 22 Nov UTC
   { trackId: "las-vegas", from: "2026-11-20", to: "2026-11-22" },
+  // the season finale: qualifying 5 Dec 18:00 in Abu Dhabi (14:00 UTC), race 6 Dec
+  { trackId: "yas-marina", from: "2026-12-04", to: "2026-12-06" },
 ];
 
 const addDays = (key: string, n: number) => dateKey(new Date(Date.parse(`${key}T12:00:00`) + n * 86_400_000));

@@ -27,6 +27,8 @@ export const CATALOG: TrackInfo[] = [
   // race-week circuit (Las Vegas Grand Prix, 20-22 Nov 2026): Daily Quali on qualifying day and Free Practice; not in
   // the daily rotation, the minigames or the circuit guides (modes/circuits.ts EVENT_FACTS has its figures)
   { id: "las-vegas", name: "Las Vegas", country: "United States", style: "street", flag: "🇺🇸" },
+  // race-week circuit (Abu Dhabi Grand Prix, 4-6 Dec 2026), the 1,000-players-a-day circuit; same rules as Las Vegas
+  { id: "yas-marina", name: "Yas Marina", country: "United Arab Emirates", flag: "🇦🇪" },
   { id: "kestrel", name: "Kestrel", country: "Test circuit", flag: "🏁" },
 ];
 

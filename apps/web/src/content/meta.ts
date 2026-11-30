@@ -92,7 +92,7 @@ export function contentMeta(c: ContentPage): { title: string; description: strin
   if (c.page === "circuits") {
     if (!c.id)
       return {
-        title: "Circuit guides: thirteen real circuits to master | Lapdle",
+        title: "Circuit guides: fourteen real circuits to master | Lapdle",
         description: clip(`Guides to the real circuits in Lapdle: ${GUIDE_CIRCUITS.map((x) => x.name).join(", ")}. Facts, the perfect lap and how to drive each one.`),
       };
     const x = factsOf(c.id)!;

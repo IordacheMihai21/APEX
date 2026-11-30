@@ -83,6 +83,12 @@ export const CIRCUIT_TEXT: Record<string, { character: string; drive: string }> 
     drive:
       "Most of the lap is straights, so the exits decide it: the slow corners before the long runs are worth more than any fast corner. Brake in a straight line, turn the car early and get on the throttle as soon as it points down the road. The walls are close, so a line that clips the apex by a little too much costs more than it gains.",
   },
+  "yas-marina": {
+    character:
+      "Yas Marina is a purpose-built circuit on Yas Island, east of the city of Abu Dhabi, laid out around a marina full of yachts and under a hotel that spans the track. The Grand Prix starts at dusk and finishes under floodlights, and the circuit has two long straights joined by slow corners, then a twisting final section past the water.",
+    drive:
+      "The two straights make the lap: the hairpin before the first and the chicane between them decide how fast the car runs for the longest stretches at full throttle, so brake early enough to turn the car and get it straight. The last sector is a run of slower corners close to the walls, where a tidy, patient line is worth more than late braking.",
+  },
 };
 
 /**
@@ -220,5 +226,15 @@ export const CIRCUIT_MORE: Record<string, { lap: string[]; history: string }> =
       ],
       history:
         "Grand Prix racing first came to Las Vegas in 1981 and 1982, on a temporary track laid out in the car park of Caesars Palace. The racing on the Strip itself began in 2023, when the current circuit was built on the roads around it, with a permanent pit and paddock building on land east of the boulevard. The race is held at night, on a Saturday in November, and most of the track uses public roads that are open to traffic for the rest of the year. The cold of a desert night in November gives it some of the lowest track temperatures of the season, and its long straights make it one of the fastest street circuits ever raced. Its first weekend was interrupted in practice when a loose drain cover on the boulevard damaged a car, and the covers along the track were checked before running resumed.",
+    },
+    "yas-marina": {
+      lap: [
+        "The lap starts on the straight in front of the pit building and the grandstands, and the first corner is a left-hander that sends the cars into a quick run of esses. The pit lane leaves in a tunnel under the track, one of the circuit's features since it opened.",
+        "Then comes a tight hairpin, the slowest corner of the lap, which opens onto the longest straight, more than a kilometre at full throttle. A chicane at its end breaks it before a second long straight, and that runs into a banked left-hand hairpin, rebuilt wider in 2021 so cars can run side by side through it.",
+        "The last part of the lap winds along the marina and under the hotel that bridges the track, its roof lit in changing colours after dark. The corners come close together between the walls, a sequence of short bursts of throttle, before the final turns bring the cars back onto the main straight.",
+        "Where is the time at Yas Marina? On the two long straights, through the corners that lead onto them: a car that leaves the first hairpin and the chicane cleanly carries that speed for most of a kilometre each time. In the final sector the gains are small and the walls are near, so consistency pays more than daring.",
+      ],
+      history:
+        "Yas Marina was built for Formula 1 on reclaimed land on Yas Island and held its first Grand Prix in 2009, the first to start in daylight and finish in the dark. It has hosted the last race of the season most years since. In 2021 the layout was changed to make overtaking easier: the slow chicane before the first long straight became a single hairpin, the tight corners of the marina section were replaced by faster bends, the hairpin at the end of the second straight was widened and banked, and the lap shortened from 5.554 km to 5.281 km.",
     },
   };

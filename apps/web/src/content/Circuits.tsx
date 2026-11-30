@@ -42,7 +42,7 @@ export function CircuitsIndex() {
         <p className="caption">Lapdle</p>
         <h1 className="wide mt-2 text-[clamp(32px,6vw,52px)] leading-none text-paint">Circuit guides</h1>
         <p className="mt-4 text-[16px] leading-relaxed text-paint/85">
-          Thirteen real circuits, traced from map data and raced in Lapdle: twelve every day, and Las Vegas in its race week. Each guide covers the circuit's facts and famous corners, how to drive it, and the perfect lap to chase in the dry, the wet and with
+          Fourteen real circuits, traced from map data and raced in Lapdle: twelve every day, and Las Vegas and Yas Marina in their race weeks. Each guide covers the circuit's facts and famous corners, how to drive it, and the perfect lap to chase in the dry, the wet and with
           low downforce.
         </p>
         <p className="mt-3 text-[16px] leading-relaxed text-paint/85">

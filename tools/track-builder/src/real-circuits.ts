@@ -25,6 +25,9 @@ export const REAL_CIRCUITS: RealCircuit[] = [
   // added for the 2026 race week (19-22 Nov); kept out of the 12-circuit daily rotation and the circuit facts, so no
   // past day changes: it is a race-weekend Daily Quali and a Free Practice circuit
   { sourceId: "us-2023", id: "las-vegas", name: "Las Vegas", country: "US", widthMeters: 14 },
+  // the 1,000-players-a-day circuit, in for the 2026 season finale (4-6 Dec): like Las Vegas, a race-weekend Daily
+  // Quali and a Free Practice circuit, outside the 12-circuit rotation; the 2021 layout (5.281 km)
+  { sourceId: "ae-2009", id: "yas-marina", name: "Yas Marina", country: "AE", widthMeters: 15 },
 ];
 
 const RAW = resolve(import.meta.dirname, "../../../data/raw/bacinger/f1-circuits.geojson");

@@ -16,6 +16,8 @@ export const REFERENCE_POLE_MS: Record<string, number> = {
   hungaroring: 75_372, "red-bull-ring": 63_971, zandvoort: 68_662, austin: 92_510, barcelona: 71_546, imola: 74_670,
   // Las Vegas: the 2024 pole (1:32.312, dry); 2025 qualifying was wet (1:47.934), no fit for the dry lap
   "las-vegas": 92_312,
+  // Yas Marina: the 2025 pole (1:22.207, FIA classification), on the 2021 layout
+  "yas-marina": 82_207,
 };
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
