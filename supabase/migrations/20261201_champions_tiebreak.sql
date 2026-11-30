@@ -1,6 +1,7 @@
 -- December 2026: the Championship's tie-break becomes friends brought in. A named driver's invite code is kept on their
 -- name (first device to claim a code keeps it), and a tie on Grands Prix goes to whoever invited more friends who
--- played a daily game this month; then the longer current run, then more daily games, then whoever started earlier.
+-- played a daily game this month; then the longer current run (this month's days only), then more daily games, then
+-- whoever started earlier.
 alter table public.nicknames add column if not exists invite_code text unique check (invite_code ~ '^[a-z0-9]{10}$');
 
 create or replace function public.link_invite(p_device uuid, p_code text)
@@ -40,7 +41,9 @@ as $$
     select device_id, count(*)::integer as total, min(day) as first_day from days group by device_id
   ),
   runs as (
+    -- the run counts this month's days only: a new month starts every run from zero
     select device_id, day, day - (row_number() over (partition by device_id order by day))::integer as grp from days
+    where day >= date_trunc('month', p_today)::date
   ),
   islands as (
     select device_id, max(day) as last_day, count(*)::integer as len from runs group by device_id, grp
