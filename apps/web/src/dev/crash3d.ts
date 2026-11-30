@@ -34,7 +34,10 @@ const LAUNCH = 3; // lights out (s of the scene's clock)
 /** part 2: you take the gap on the right through the wreck, the cars behind file through after you; ?restart: the grid
  * for the standing restart after the red flag (you third, the two wrecked cars gone) */
 const PART = Number(params.get("part") ?? 1);
-const RESTART = PART === 2 && params.has("restart");
+/** part 3 (on hards): ?lap=0 the standing restart, the pack swarming past you; ?lap=1 later on, past two cars whose softs
+ * are gone on the Kemmel straight; ?lap=2 the last lap, in the leader's slipstream down the same straight */
+const LAP = PART === 3 ? Number(params.get("lap") ?? 0) : -1;
+const RESTART = (PART === 2 && params.has("restart")) || PART === 3;
 // the start lights: the gantry's ten lamps (five pods of two), lit pod by pod, out at LAUNCH
 const lamps: THREE.Mesh[] = [];
 S.scene.traverse((o) => {
@@ -169,9 +172,19 @@ const DRIVERS: Driver[] = [
   { name: "P9", pos: 9, look: { paint: "#ff4fa3", paint2: "#141518" }, react: 0.3, k: 0.98, lane: 2.6 },
   { name: "P10", pos: 10, look: { paint: "#9bd11e", paint2: "#141518" }, react: 0.3, k: 0.97, lane: -2.6 },
 ];
+/** at a steady speed from s0 (part 3, laps 1 and 2: flat out down the Kemmel straight) */
+function cruise(s0: number, v0: number): Kin {
+  const s = new Float64Array(NT);
+  const v = new Float64Array(NT).fill(v0);
+  for (let i = 0; i < NT; i++) s[i] = s0 + v0 * i * DT;
+  return { s, v, a: new Float64Array(NT) };
+}
+const KS = 1380; // into the Kemmel straight (Les Combes at 2225 m)
+const KV = LAP === 2 ? 83 : 86; // you, m/s
 // you: seventh, left-hand side; through the gap between the two slow starters, then left of centre for the hairpin
+// (part 3's restart: third, slow off the line on cold hards)
 const ME = slot(RESTART ? 3 : 7);
-const meKin = drive(ME.s, 0.2, 1.0);
+const meKin = LAP >= 1 ? cruise(KS, KV) : PART === 3 ? drive(ME.s, 0.42, 0.78) : drive(ME.s, 0.2, 1.0);
 const meLat = (s: number) => {
   let lat = ME.lat + (0.2 - ME.lat) * smooth(ME.s + 3, ME.s + 26, s);
   lat += (1.6 - lat) * smooth(40, 150, s);
@@ -179,14 +192,31 @@ const meLat = (s: number) => {
 };
 // the order for the restart: the two in front, you, then the pack as it came through the wreck
 if (RESTART) for (const d of DRIVERS) d.pos = ({ P8: 4, P9: 5, P5: 6, P10: 7, P6: 8, A: 20, B: 21 } as Record<string, number>)[d.name] ?? d.pos;
+// part 3's restart: purple and pink get past you, one either side; the three behind them don't
+const KRESTART: Record<string, [number, number, number?]> = { P8: [0.18, 1.04, -2.8], P9: [0.26, 1.0, 3.6], P5: [0.6, 0.8], P10: [0.66, 0.8], P6: [0.6, 0.78] };
 for (const d of DRIVERS) {
   const g = slot(d.pos);
+  const k = LAP === 0 ? KRESTART[d.name] : undefined;
+  if (k) [d.react, d.k, d.lane] = [k[0], k[1], k[2] ?? d.lane];
   d.kin = drive(g.s, d.react, d.k);
-  d.latOf = line(g.s, g.lat, d.lane, d.turnIn);
+  d.latOf = line(g.s, g.lat, d.lane, d.name === "P9" && LAP === 0 ? 228 : d.turnIn);
+}
+// laps 1 and 2: everyone at a steady speed down the straight. Lap 1: pink then purple ahead of you on dead softs, the
+// leaders far up the road, the rest behind; lap 2: the leader (red) just ahead, everyone else gone
+if (LAP >= 1) {
+  const K: Record<string, [number, number, number]> =
+    LAP === 1
+      ? { P1: [700, 84, 0], P2: [520, 84, 0], P9: [34, 75.5, 0.3], P8: [66, 76.5, -0.4], P5: [-140, 82, 0], P10: [-175, 82, 1], P6: [-210, 82, -1] }
+      : { P1: [14, 82.6, 0], P2: [-400, 80, 0], P9: [-460, 80, 0], P8: [-520, 80, 0], P5: [-580, 80, 0], P10: [-640, 80, 0], P6: [-700, 80, 0] };
+  for (const d of DRIVERS) {
+    const [ds, v, lat] = K[d.name] ?? [-2000, 0, 0];
+    d.kin = cruise(KS + ds, v);
+    d.latOf = () => lat;
+  }
 }
 // the purple car: on your gearbox all the way, on your line
 const purple = DRIVERS.find((d) => d.name === "P8")!;
-{
+if (PART < 3) {
   const g = slot(8);
   purple.latOf = (s: number) => g.lat + (meLat(s) - g.lat) * smooth(g.s + 6, g.s + 40, s);
 }
@@ -251,7 +281,14 @@ const meLatPart2 = (s: number) => {
   lat += (-3.4 - lat) * smooth(258, 300, s);
   return lat;
 };
-const meLatNow = (s: number) => (PART === 2 ? meLatPart2(s) : meLatPart1(s));
+/** laps 1 and 2: your lateral place from where you are against the cars ahead (out of the slipstream to pass, back in) */
+const gapTo = (name: string, t: number) => kAt(DRIVERS.find((d) => d.name === name)!.kin!.s, t) - kAt(meKin.s, t);
+const meLatLap = (t: number) => {
+  if (LAP === 2) return -0.25 * smooth(4.5, 6.5, t); // a look to the left at the end, still behind
+  const win = (d: number) => smooth(26, 14, d) * smooth(-17, -7, d);
+  return -3.3 * Math.max(win(gapTo("P9", t)), win(gapTo("P8", t)));
+};
+const meLatNow = (s: number) => (LAP >= 1 ? meLatLap((s - KS) / KV) : PART === 2 ? meLatPart2(s) : meLatPart1(s));
 /** the cars behind in part 2: from the touch they follow your path, single file, dropping back as they brake */
 // nearest first, so each drops back a little further than the one ahead and none passes another
 const followers = PART === 2 ? DRIVERS.filter((d) => ["P8", "P9", "P5", "P10", "P6"].includes(d.name)).sort((a, b) => kAt(b.kin!.s, TC) - kAt(a.kin!.s, TC)) : [];
@@ -335,6 +372,8 @@ await Promise.all(
   }),
 );
 scene.setCarNumber(7);
+// part 3: you on hards (white bands), everyone else still on softs
+if (PART === 3) S.car.setLook({ paint: "#ff6a13", tyreBand: "#f2f2ee" });
 
 // ---- your car's path, as a lap for the scene: 20 m run-in, then still on the grid, then away
 const LEAD = 20;
@@ -343,10 +382,10 @@ const ys: number[] = [];
 const sp: number[] = [];
 const el: number[] = [];
 for (let k = 0; k <= 10; k++) {
-  const p = at(ME.s - LEAD + k * 2, ME.lat);
+  const p = LAP >= 1 ? at(KS - LEAD + k * 2, meLatNow(KS)) : at(ME.s - LEAD + k * 2, ME.lat);
   xs.push(p[0]);
   ys.push(p[1]);
-  sp.push(0);
+  sp.push(LAP >= 1 ? KV : 0);
   el.push(k * 40);
 }
 const T0 = 400; // ms of the run-in: the scene's clock is T0 + 1000 t
@@ -664,7 +703,7 @@ function breakCars(t: number) {
 }
 
 // ---- cameras: the scene's own (chase, tcam, cockpit), or one of these
-type Cam = "chase" | "tcam" | "cockpit" | "grid" | "nose" | "rear" | "lasource" | "heli" | "pov" | "pack" | "spin" | "helmet" | "spec" | "thread" | "file";
+type Cam = "chase" | "tcam" | "cockpit" | "grid" | "nose" | "rear" | "lasource" | "heli" | "pov" | "pack" | "spin" | "helmet" | "spec" | "thread" | "file" | "heliside" | "kemmel" | "launch";
 let custom: ((cam: THREE.PerspectiveCamera) => void) | null = null;
 const realRender = S.composer.render.bind(S.composer);
 S.composer.render = (dt: number) => {
@@ -778,6 +817,31 @@ function cameraFor(cam: Cam, t: number): ((c: THREE.PerspectiveCamera) => void) 
         c.fov = 36;
         c.near = 0.5;
       };
+    case "heliside":
+      // part 3: a helicopter level with you, off to the right and high, the cars ahead in the frame
+      return (c) => {
+        const s = kAt(meKin.s, t);
+        c.position.copy(trackPt(s - 9, 13, 8));
+        c.lookAt(trackPt(s + 12, -0.5, 0.3).lerp(me.position.clone(), 0.8));
+        c.fov = 46;
+        c.near = 0.5;
+      };
+    case "kemmel":
+      // part 3: low by the barrier on the left, near the end of the straight, panning with you on a long lens
+      return (c) => {
+        c.position.copy(trackPt(LAP === 1 ? 1985 : 1900, -11, 1.3));
+        c.lookAt(me.position.clone().add(new THREE.Vector3(0, 0.6, 0)));
+        c.fov = LAP === 1 ? 20 : 24;
+        c.near = 0.5;
+      };
+    case "launch":
+      // part 3: low on the left of the grid, just ahead of your box, as the pack comes past you
+      return (c) => {
+        c.position.copy(trackPt(ME.s + 30, -8.5, 0.9));
+        c.lookAt(trackPt(ME.s - 4, 1, 0.5).lerp(me.position.clone().add(new THREE.Vector3(0, 0.5, 0)), smooth(LAUNCH, LAUNCH + 2.5, t)));
+        c.fov = 34;
+        c.near = 0.3;
+      };
     case "spec": {
       const sp = (window as unknown as { camSpec: { s: number; lat: number; h: number; ls: number; ll: number; fov: number } }).camSpec;
       return (c) => {
@@ -811,10 +875,12 @@ function demoFrame(t: number, cam: Cam = "chase") {
     d.model!.setDriverVisible(true);
     if (RESTART && (d === A || d === B)) d.model!.car.visible = false;
   }
-  breakCars(t);
-  updateDebris(t);
-  updateSparks(t);
-  updateSmoke(t);
+  if (PART < 3) {
+    breakCars(t);
+    updateDebris(t);
+    updateSparks(t);
+    updateSmoke(t);
+  }
   scene.frame(T0 + Math.max(0, t) * 1000);
 }
 
@@ -898,6 +964,25 @@ Object.assign(window, {
     contactS,
     me: (t: number) => meAt(t),
     who: (t: number) => DRIVERS.map((d) => ({ n: d.name, ...pose(d, t) })),
+    /** pairs of cars (you included) that come closer than a car's length and width, between t0 and t1 */
+    overlaps: (t0: number, t1: number) => {
+      const out: string[] = [];
+      const seen = new Set<string>();
+      for (let t = t0; t <= t1; t += 0.02) {
+        const cars = [{ n: "ME", s: kAt(meKin.s, t), lat: meLatNow(kAt(meKin.s, t)) }, ...DRIVERS.filter((d) => !(RESTART && (d === A || d === B))).map((d) => ({ n: d.name, ...pose(d, t) }))];
+        for (let i = 0; i < cars.length; i++)
+          for (let j = i + 1; j < cars.length; j++) {
+            const k = cars[i].n + "/" + cars[j].n;
+            if (!seen.has(k) && Math.abs(cars[i].s - cars[j].s) < 5.6 && Math.abs(cars[i].lat - cars[j].lat) < 2.2) {
+              seen.add(k);
+              out.push(`${k} at ${t.toFixed(2)}: ds ${(cars[i].s - cars[j].s).toFixed(1)} dlat ${(cars[i].lat - cars[j].lat).toFixed(1)}`);
+            }
+          }
+      }
+      return out;
+    },
+    /** the order by distance at t (you as ME) */
+    order: (t: number) => [{ n: "ME", s: kAt(meKin.s, t) }, ...DRIVERS.filter((d) => !(RESTART && (d === A || d === B))).map((d) => ({ n: d.name, s: pose(d, t).s }))].sort((a, b) => b.s - a.s).map((x) => x.n).join(" "),
     /** the last loose part and your car at t (world), for checking a flight */
     lastPart: (t: number) => {
       demoFrame(t, "chase");
