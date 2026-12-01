@@ -12,6 +12,17 @@ import tailwindcss from "@tailwindcss/vite";
  */
 function launchFiles(env: Record<string, string>): Plugin {
   const client = env.VITE_ADSENSE_CLIENT ?? "";
+  // Google Analytics 4 (the ad networks ask for its numbers); env can override or switch it off with "off"
+  const ga = (env.VITE_GA_ID ?? "G-C1L5LSLNEZ").trim();
+  const gaOn = /^G-[A-Z0-9]+$/.test(ga);
+  // EEA, UK and Switzerland: no analytics or ad cookies until the visitor agrees in Google's consent message (Consent Mode v2)
+  const consentRegions = ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IS","IE","IT","LV","LI","LT","LU","MT","NL","NO","PL","PT","RO","SK","SI","ES","SE","GB","CH"];
+  const gaTags = gaOn
+    ? [
+        `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500,region:${JSON.stringify(consentRegions)}});gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"});gtag("js",new Date());gtag("config","${ga}");</script>`,
+        `<script async src="https://www.googletagmanager.com/gtag/js?id=${ga}"></script>`,
+      ]
+    : [];
   return {
     name: "apex-launch-files",
     transformIndexHtml(html, ctx) {
@@ -20,6 +31,8 @@ function launchFiles(env: Record<string, string>): Plugin {
       const preload = font ? `<link rel="preload" href="/${font}" as="font" type="font/woff2" crossorigin />` : "";
       const tags = [
         preload,
+        // not in the dev server: only the real site is measured
+        ...(ctx.server ? [] : gaTags),
         // AdSense: the account tag (site verification) and Google's script, which also runs
         // the consent message; it shows no ads by itself, only the ad units in the page do
         client && `<meta name="google-adsense-account" content="${client}" />`,

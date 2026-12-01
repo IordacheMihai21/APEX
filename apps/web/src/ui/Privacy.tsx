@@ -130,6 +130,11 @@ export function Privacy() {
               opened the Daily Quali and how many laps were driven, by page, country and device type. To see how often people come back, the app adds a few rough ranges worked out on your device (such as
               "played yesterday" or "played 4 to 7 days"); no id, date or time is sent, and nothing is stored for it.
             </p>
+            <p>
+              We also use Google Analytics 4 to count visits and pages, the numbers advertising partners ask for. It sets cookies and sends Google your browser's details, the pages you open and your IP address, which Google uses for the country and doesn't store. In the
+              European Economic Area, the UK and Switzerland it stores and reads nothing until you agree in the cookie message (Art. 6(1)(a) GDPR); without that agreement Google receives only cookieless pings without an id.
+              Google may process this data in the United States under the EU-U.S. Data Privacy Framework. You can change your choice with "Change cookie choices" below.
+            </p>
           </Section>
         )}
 
