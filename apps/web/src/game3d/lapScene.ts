@@ -354,12 +354,80 @@ export class LapScene {
     this.blur?.reset();
     if (ghost) this.makeGhost();
     if (this.ghost) this.ghost.car.visible = !!ghost;
+    this.setRivals([]);
+    this.drawLine(sim);
+  }
+
+  /**
+   * Your line painted on the road, as the driving games' racing line: green where the car accelerates, yellow where it
+   * lifts, red where it brakes. A ribbon 40 cm wide just above the asphalt.
+   */
+  private line: THREE.Mesh | null = null;
+  private lineOn = true;
+  setLineVisible(on: boolean) {
+    this.lineOn = on;
+    if (this.line) this.line.visible = on;
+  }
+  private drawLine(sim: SimulationResult) {
+    if (this.line) {
+      this.scene.remove(this.line);
+      this.line.geometry.dispose();
+      (this.line.material as THREE.Material).dispose();
+      this.line = null;
+    }
+    const s = sim.samples;
+    const n = s.x.length;
+    if (n < 3) return;
+    const pos: number[] = [];
+    const col: number[] = [];
+    const green = new THREE.Color("#29cc6a");
+    const yellow = new THREE.Color("#f5c518");
+    const red = new THREE.Color("#e5332a");
+    const c = new THREE.Color();
+    let last = -Infinity;
+    for (let i = 1; i < n - 1; i++) {
+      if (s.distance[i] - last < 1.2 && i < n - 2) continue;
+      last = s.distance[i];
+      const dx = s.x[i + 1] - s.x[i - 1];
+      const dy = s.y[i + 1] - s.y[i - 1];
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / len) * 0.2;
+      const ny = (dx / len) * 0.2;
+      // acceleration from the speed over the next and last sample (m/s²)
+      const dt = Math.max(1e-3, (s.elapsedMs[i + 1] - s.elapsedMs[i - 1]) / 1000);
+      const acc = (s.speed[i + 1] - s.speed[i - 1]) / dt;
+      if (acc < -4) c.copy(red);
+      else if (acc < 0.8) c.copy(yellow);
+      else c.copy(green);
+      for (const side of [1, -1]) {
+        const x = s.x[i] + nx * side;
+        const y = s.y[i] + ny * side;
+        pos.push(x, this.ground(x, y) + 0.05, -y);
+        col.push(c.r, c.g, c.b);
+      }
+    }
+    const idx: number[] = [];
+    for (let k = 0; k + 3 < pos.length / 3; k += 2) idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    this.line = new THREE.Mesh(geo, mat);
+    this.line.renderOrder = 1;
+    this.line.visible = this.lineOn;
+    this.scene.add(this.line);
   }
 
   private makeGhost() {
     if (this.ghost) return this.ghost;
-    const g = buildCarF1("lite", { paint: "#cfd4da", paint2: "#7d838b", accent: "#ffffff" });
-    this.ghost = g;
+    this.ghost = this.ghostCar({ paint: "#cfd4da", paint2: "#7d838b", accent: "#ffffff" }, 0.32);
+    return this.ghost;
+  }
+
+  /** a see-through car: a ghost runs through others without a crash */
+  private ghostCar(look: { paint: string; paint2: string; accent: string }, opacity: number) {
+    const g = buildCarF1("lite", look);
     g.car.visible = false;
     this.scene.add(g.car);
     this.disposables.push(g);
@@ -368,13 +436,36 @@ export class LapScene {
         const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
         for (const mat of m ? (Array.isArray(m) ? m : [m]) : []) {
           mat.transparent = true;
-          mat.opacity = 0.32;
+          mat.opacity = opacity;
           mat.depthWrite = false;
         }
       });
     });
     return g;
   }
+
+  /** more of the day's best laps as ghosts on the road with you (the leader is the main ghost), each in its own colours */
+  private rivals: { car: ReturnType<typeof buildCarF1>; path: LapPath }[] = [];
+  setRivals(sims: SimulationResult[]) {
+    const looks = [
+      { paint: "#d4001a", paint2: "#151515", accent: "#f2f2ee" },
+      { paint: "#1b2552", paint2: "#d71920", accent: "#ffcc00" },
+      { paint: "#00a19c", paint2: "#111214", accent: "#f2f2ee" },
+      { paint: "#0a5cb8", paint2: "#ff86c0", accent: "#f2f2ee" },
+      { paint: "#005a4f", paint2: "#cedc00", accent: "#f2f2ee" },
+      { paint: "#ececec", paint2: "#e10600", accent: "#1a1a1a" },
+      { paint: "#0b2a6e", paint2: "#00a3e0", accent: "#f2f2ee" },
+      { paint: "#f5c518", paint2: "#141518", accent: "#f2f2ee" },
+      { paint: "#a259ff", paint2: "#141518", accent: "#f2f2ee" },
+    ];
+    while (this.rivals.length < sims.length) this.rivals.push({ car: this.ghostCar(looks[this.rivals.length % looks.length], 0.55), path: null as unknown as LapPath });
+    this.rivals.forEach((r, i) => {
+      if (i < sims.length) r.path = new LapPath(sims[i], this.ground);
+      else r.car.car.visible = false;
+    });
+    this.rivalCount = sims.length;
+  }
+  private rivalCount = 0;
 
   /**
    * Get the GPU ready before the lap: compile every shader (in parallel where the browser can), upload every texture
@@ -571,6 +662,12 @@ export class LapScene {
       // a ghost inside the car only washes it out: it shows once the two are a car's length apart
       this.ghost.car.visible = tMs > 1500 && gp.distanceTo(p) > 6;
     }
+    for (let i = 0; i < this.rivalCount; i++) {
+      const r = this.rivals[i];
+      const rd = r.path.at(tMs);
+      const rp = this.placeCar(r.car, r.path, rd, r.path.speed(rd), dt, jumped).p;
+      r.car.car.visible = tMs > 1500 && rp.distanceTo(p) > 6;
+    }
 
     // the camera
     if (this.cameraMode === "chase") {
@@ -710,6 +807,8 @@ export class LapScene {
   }
 
   dispose() {
+    this.line?.geometry.dispose();
+    (this.line?.material as THREE.Material | undefined)?.dispose();
     this.composer?.dispose();
     for (const d of this.disposables) d.dispose();
     this.renderer.dispose();

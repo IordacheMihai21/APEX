@@ -28,7 +28,7 @@ import { delta, lapTime } from "./ui/format";
 import { ChevronDown, ChevronRight, Frame, Minus, NudgeLeft, NudgeRight, Plus, Undo, WholeTrack } from "./ui/icons";
 import { iconBtn, primaryBtn, secondaryBtn } from "./ui/styles";
 import { Loading, ShareButton, StandingLine, boardOf, dailyShare, dayHeadline, useCountdown } from "./Dialogs";
-import { cachedStanding, fetchLeaderLap, recordGame, submitDailyLine } from "./online";
+import { cachedStanding, fetchLeaderLap, fetchTopLaps, recordGame, submitDailyLine } from "./online";
 import { dateKey as dateKeyNow } from "./modes/schedule";
 import { roadPlayed } from "./community";
 import { CORNER_MEDAL_MS, type CornerWeek, cornerMedal, cornerShare, daysLeft, loadCornerWeek, recordCornerRun, weekNumber, weeklyCorner } from "./modes/corner";
@@ -1121,13 +1121,15 @@ function WatchLeader({ game, daily }: { game: Game; daily: DailyRecord }) {
       disabled={state !== "idle"}
       onClick={async () => {
         setState("loading");
-        const lead = await fetchLeaderLap(board);
+        // the day's top five as ghosts when the server has them; the leader alone otherwise
+        const top = await fetchTopLaps(board, 5);
+        const lead = top?.[0] ?? (await fetchLeaderLap(board));
         if (!lead) return setState("none");
         setState("idle");
-        game.watchVsLeader(daily.bestKnots!, lead.knots, lead.nickname);
+        game.watchVsLeader(daily.bestKnots!, lead.knots, lead.nickname, (top ?? []).slice(1).map((r) => ({ knots: r.knots, name: r.nickname })));
       }}
     >
-      {state === "none" ? t("The leader's lap isn't available") : state === "loading" ? t("Loading the leader's lap…") : t("Watch your lap vs the leader")}
+      {state === "none" ? t("The leader's lap isn't available") : state === "loading" ? t("Loading the leader's lap…") : t("Race your lap vs today's top 5")}
     </button>
   );
 }

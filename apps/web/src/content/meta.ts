@@ -7,12 +7,13 @@ import { article } from "./articles";
 import { cornerBySlug } from "./cornerText";
 
 /** A content page's address, parsed: About, How to play (the index or one game's guide), or Circuits (the index or one circuit's guide). */
-export type ContentPage = { page: "about" } | { page: "contact" } | { page: "howto"; game?: GameId } | { page: "circuits"; id?: string } | { page: "trivia"; id?: string } | { page: "learn"; slug?: string } | { page: "corners"; slug?: string } | { page: "updates" };
+export type ContentPage = { page: "about" } | { page: "contact" } | { page: "press" } | { page: "howto"; game?: GameId } | { page: "circuits"; id?: string } | { page: "trivia"; id?: string } | { page: "learn"; slug?: string } | { page: "corners"; slug?: string } | { page: "updates" };
 
 export function parseContent(path: string): ContentPage | null {
   const p = path.replace(/^\/+|\/+$/g, "");
   if (p === "about") return { page: "about" };
   if (p === "contact") return { page: "contact" };
+  if (p === "press") return { page: "press" };
   if (p === "updates") return { page: "updates" };
   if (p === "how-to-play") return { page: "howto" };
   const m = /^how-to-play\/([a-z-]+)$/.exec(p);
@@ -37,6 +38,7 @@ export function parseContent(path: string): ContentPage | null {
 export function contentPath(c: ContentPage): string {
   if (c.page === "about") return "/about";
   if (c.page === "contact") return "/contact";
+  if (c.page === "press") return "/press";
   if (c.page === "updates") return "/updates";
   if (c.page === "circuits") return c.id ? `/circuits/${circuitSlug(c.id)}` : "/circuits";
   if (c.page === "trivia") return c.id ? `/trivia/${circuitSlug(c.id)}` : "/trivia";
@@ -54,6 +56,11 @@ export function contentMeta(c: ContentPage): { title: string; description: strin
     return {
       title: "About Lapdle: the daily racing line challenge",
       description: "Lapdle is a set of short, free racing games on real circuits, new every day. What the games are, how the circuits are made, and how to get in touch.",
+    };
+  if (c.page === "press")
+    return {
+      title: "Press kit: Lapdle facts, logo and screenshots | Lapdle",
+      description: "Everything for writing about Lapdle or featuring it in a video: what it is, the numbers, the logo and screenshots to use, and who to contact.",
     };
   if (c.page === "contact")
     return {

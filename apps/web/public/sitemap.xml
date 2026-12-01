@@ -57,6 +57,8 @@
   <url><loc>https://lapdle.com/about</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lapdle.com/contact</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://lapdle.com/champions</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lapdle.com/press</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://lapdle.com/numbers</loc><changefreq>daily</changefreq><priority>0.4</priority></url>
   <url><loc>https://lapdle.com/privacy</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
   <url><loc>https://lapdle.com/legal</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
   <url><loc>https://lapdle.com/updates</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
@@ -113,6 +115,8 @@
   <url><loc>https://lapdle.com/es/how-to-play/reaction</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/es/champions</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lapdle.com/es/contact</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://lapdle.com/es/press</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://lapdle.com/es/numbers</loc><changefreq>daily</changefreq><priority>0.4</priority></url>
   <url><loc>https://lapdle.com/es/privacy</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
   <url><loc>https://lapdle.com/es/legal</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
 </urlset>

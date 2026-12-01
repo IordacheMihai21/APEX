@@ -6,7 +6,7 @@
  * in the browser the app takes over and renders the same page.
  */
 import { renderToString } from "react-dom/server";
-import { About, Contact, HowToPlayGuide, HowToPlayIndex } from "../content/Guides";
+import { About, Contact, Press, HowToPlayGuide, HowToPlayIndex } from "../content/Guides";
 import { CircuitGuide, CircuitsIndex } from "../content/Circuits";
 import { TriviaIndex, TriviaQuiz } from "../content/Trivia";
 import { LearnArticle, LearnIndex } from "../content/Learn";
@@ -54,7 +54,7 @@ export function render(path: string): { html: string; title: string; description
   const c = parseContent(path);
   if (!c) throw new Error(`not a content page: ${path}`);
   const page =
-    c.page === "about" ? <About /> : c.page === "contact" ? <Contact /> : c.page === "updates" ? <Updates /> : c.page === "circuits" ? (
+    c.page === "about" ? <About /> : c.page === "contact" ? <Contact /> : c.page === "press" ? <Press /> : c.page === "updates" ? <Updates /> : c.page === "circuits" ? (
         c.id ? <CircuitGuide id={c.id} /> : <CircuitsIndex />
       ) : c.page === "corners" ? (
         c.slug ? <CornerGuide slug={c.slug} /> : <CornersIndex />

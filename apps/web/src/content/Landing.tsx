@@ -36,6 +36,11 @@ const INFO: Record<InfoPage, { h1: string; description: string; text: string }> 
     description: "Every monthly Championship winner in Lapdle, their car on show on a turntable and their portrait behind it.",
     text: "Win a month's Championship and you join the Hall of Champions: your car on a turntable under the spotlights, in your colours, with your portrait on the wall behind it.",
   },
+  numbers: {
+    h1: "Lapdle in numbers",
+    description: "Lapdle's numbers, open to everyone: how many players finish a daily game every day since launch, the best day, the games and circuits.",
+    text: "Anonymous totals, updated live: players every day since Lapdle launched in October 2026, the best day so far, and how many games and circuits there are to play.",
+  },
   fastest: {
     h1: "Fastest today",
     description: "Today's Daily Quali podium and every driver who set a lap, one place each, against the perfect lap.",

@@ -13,6 +13,8 @@ const trackId = params.get("track") ?? "spa";
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const condition = params.get("wet") === "1" ? "wet" : "dry";
 const scene = await LapScene.create(canvas, trackId, condition, Number(params.get("hour") ?? 16.8));
+// recordings: no racing line painted on the road (?line=1 shows it)
+scene.setLineVisible(new URLSearchParams(location.search).get("line") === "1");
 // recordings step frames slowly: keep the full resolution
 scene.adaptive = false;
 const track = await loadTrack(trackId);

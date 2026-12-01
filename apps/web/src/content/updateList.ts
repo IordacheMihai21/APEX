@@ -6,6 +6,16 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-02",
+    title: "Race today's top 5, and your line on the road",
+    body: [
+      "Once your Daily Quali is done, race your best lap against the day's five fastest in 3D: their ghosts on the road with you, each in its own colours, and a live running order in the corner.",
+      "The 3D lap now paints your racing line on the asphalt, as the driving games do: green where you accelerate, yellow where you lift, red where you brake. Turn it off with the Line button.",
+      "And Lapdle's numbers are now open to everyone at Lapdle in numbers, with a press kit for anyone writing about the game or featuring it in a video.",
+    ],
+    links: [["Lapdle in numbers", "/numbers"], ["Press kit", "/press"]],
+  },
+  {
     date: "2026-12-01",
     title: "Find us everywhere",
     body: [

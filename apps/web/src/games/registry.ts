@@ -513,6 +513,7 @@ export const PAGES = {
   records: "Lap records: the fastest Daily Quali laps | Lapdle",
   championship: "The monthly Championship: every driver, one place each | Lapdle",
   champions: "Hall of Champions: every monthly Championship winner | Lapdle",
+  numbers: "Lapdle in numbers: players every day since launch | Lapdle",
   fastest: "Fastest today: the Daily Quali podium and every lap | Lapdle",
   team: "The team: every driver on the Road to 1,000 grid | Lapdle",
   privacy: "Privacy | Lapdle",
@@ -521,7 +522,7 @@ export const PAGES = {
 export type InfoPage = keyof typeof PAGES;
 
 /** Pre-rendered content pages (static HTML at build time, see src/ssg). */
-export const CONTENT_ROUTES = ["/about", "/contact", "/how-to-play", ...GAMES.map((g) => `/how-to-play/${g.id}`), "/circuits", ...GUIDE_CIRCUITS.map((c) => `/circuits/${circuitSlug(c.id)}`), "/trivia", ...CIRCUITS.map((c) => `/trivia/${circuitSlug(c.id)}`), "/learn", ...ARTICLES.map((a) => `/learn/${a.slug}`), "/corners", ...Object.values(CORNER_TEXT).map((c) => `/corners/${c.slug}`), "/updates"];
+export const CONTENT_ROUTES = ["/about", "/contact", "/press", "/how-to-play", ...GAMES.map((g) => `/how-to-play/${g.id}`), "/circuits", ...GUIDE_CIRCUITS.map((c) => `/circuits/${circuitSlug(c.id)}`), "/trivia", ...CIRCUITS.map((c) => `/trivia/${circuitSlug(c.id)}`), "/learn", ...ARTICLES.map((a) => `/learn/${a.slug}`), "/corners", ...Object.values(CORNER_TEXT).map((c) => `/corners/${c.slug}`), "/updates"];
 
 /** Pages that show the player's own data with little text of their own: no ads on them, and kept out of search (noindex, not in the sitemap). */
 export const NOINDEX_ROUTES = ["/archive", "/records", "/championship", "/fastest", "/team"];

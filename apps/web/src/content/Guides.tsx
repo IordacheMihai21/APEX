@@ -290,3 +290,90 @@ export function Contact() {
     </Page>
   );
 }
+
+/** /press: a press kit for writers and video creators: what Lapdle is, the numbers, assets to use, contact. */
+export function Press() {
+  const assets: [string, string][] = [
+    ["/icon-512.png", "Logo (512 × 512, PNG)"],
+    ["/og.png", "Cover image (1200 × 630, PNG)"],
+    ["/yas-marina-night.jpg", "Yas Marina at night, the 3D lap (JPG)"],
+  ];
+  return (
+    <Page>
+      <header>
+        <p className="caption">Press</p>
+        <h1 className="wide mt-2 text-[clamp(32px,6vw,52px)] leading-none text-paint">Press kit</h1>
+        <p className="mt-4 text-[17px] leading-relaxed text-paint/90">
+          Writing about Lapdle, or featuring it in a video? Everything you need is here. You're free to use these facts, the logo and the screenshots, and to film the game.
+        </p>
+      </header>
+
+      <Section title="In one line">
+        <p>Lapdle is a free daily set of Formula 1 games in the browser: draw the racing line round a real circuit and chase the perfect lap, then name the mystery circuit, nail a pit stop and more. No account, no download.</p>
+      </Section>
+
+      <Section title="Fact sheet">
+        <ul className="divide-y divide-line border-y border-line">
+          {[
+            ["Launched", "6 October 2026, at lapdle.com"],
+            ["Games", `${GAMES.length}, a new daily set every midnight, the same for everyone`],
+            ["Circuits", "Real circuits traced from map data, from Monaco and Spa to Yas Marina, with 3D laps"],
+            ["Players", "Almost 7,000 in November 2026; a record of more than 3,200 in one day (29 November)"],
+            ["Price", "Free, with no account. Works on phones and computers, in English and Spanish"],
+            ["Made by", "A small independent team of motorsport fans in Europe"],
+            ["Live numbers", "lapdle.com/numbers"],
+          ].map(([k, v]) => (
+            <li key={k} className="flex gap-4 py-3">
+              <span className="w-28 shrink-0 text-steel">{k}</span>
+              <span>{v}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="What makes it different">
+        <p>
+          Most daily games are about words. Lapdle is about driving: you set your own racing line, corner by corner, and a physics model drives it, so a better line really is faster. Every player gets the same circuit and
+          six laps, and the day's board, the monthly Championship and the Hall of Champions turn it into a race against everyone else.
+        </p>
+      </Section>
+
+      <Section title="Logo and images">
+        <ul className="divide-y divide-line border-y border-line">
+          {assets.map(([href, label]) => (
+            <li key={href} className="py-3">
+              <a className={`${link} font-semibold`} href={href} download>
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p>Need something else, such as a clip of a particular game or circuit, or a quote? Ask and we'll send it.</p>
+      </Section>
+
+      <Section title="Contact">
+        <p>
+          <a className={`${link} font-semibold`} href={`mailto:${OPERATOR.email}?subject=${encodeURIComponent("Press")}`}>
+            {OPERATOR.email}
+          </a>
+          . Featured Lapdle somewhere? Tell us and we'll share it.
+        </p>
+        {SOCIAL.length > 0 && (
+          <p>
+            Lapdle on{" "}
+            {SOCIAL.map((s, i) => (
+              <span key={s.id}>
+                {i > 0 && (i === SOCIAL.length - 1 ? " and " : ", ")}
+                <a className={link} href={s.url} rel="me noopener" target="_blank">
+                  {s.name}
+                </a>
+              </span>
+            ))}
+            .
+          </p>
+        )}
+        <p>Lapdle is an independent game, not affiliated with Formula 1, the FIA or any team. Circuit names refer to the real venues only.</p>
+      </Section>
+    </Page>
+  );
+}

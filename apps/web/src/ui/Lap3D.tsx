@@ -6,11 +6,30 @@ import { type LapCamera, LapScene } from "../game3d/lapScene";
 import { LapSound } from "../game3d/lapSound";
 import { NIGHT_CIRCUITS } from "../game3d/available";
 
+type Samples = { elapsedMs: ArrayLike<number>; distance: ArrayLike<number> };
+/** metres along a lap at tMs, and the ms at which it passed d metres */
+const lerpBy = (xs: ArrayLike<number>, ys: ArrayLike<number>, x: number) => {
+  let lo = 0;
+  let hi = xs.length - 1;
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[hi]) return ys[hi];
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (xs[m] <= x) lo = m;
+    else hi = m;
+  }
+  return ys[lo] + ((ys[hi] - ys[lo]) * (x - xs[lo])) / Math.max(1e-6, xs[hi] - xs[lo]);
+};
+const distAt = (s: Samples, tMs: number) => lerpBy(s.elapsedMs, s.distance, tMs);
+const timeAt = (s: Samples, d: number) => lerpBy(s.distance, s.elapsedMs, d);
+type TowerRow = { name: string; gap: number; me: boolean };
+
 const CAMERAS: LapCamera[] = ["chase", "tcam", "cockpit", "tv"];
 const CAMERA_NAME: Record<LapCamera, string> = { chase: "Chase", tcam: "T-cam", cockpit: "Cockpit", tv: "TV" };
 /** the 3D lap's playback: real time, or twice as fast (the map's own replay runs at PLAYBACK_SPEED) */
 const SPEEDS = [1, 2];
 const SPEED_KEY = "apex.lap3d.speed";
+const LINE_KEY = "apex.lap3d.line";
 const savedSpeed = () => {
   try {
     const x = Number(localStorage.getItem(SPEED_KEY));
@@ -34,6 +53,15 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
   const [muted, setMuted] = useState(false);
   const [ghostName, setGhostName] = useState<string | null>(null);
   const [speed, setSpeed] = useState(savedSpeed);
+  const [lineOn, setLineOn] = useState(() => {
+    try {
+      return localStorage.getItem(LINE_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  });
+  // racing the day's top laps: the running order, live
+  const [tower, setTower] = useState<TowerRow[] | null>(null);
 
   // a lap that freezes for seconds is better off continuing on the map
   useEffect(() => {
@@ -107,6 +135,7 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
     scene.resize(el.clientWidth, el.clientHeight);
     let raf = 0;
     let lapOf: unknown = null;
+    let towerAt = 0;
     // too slow to watch: under about 15 frames a second for two seconds of the lap, or one frame held 3 s
     let last = 0;
     let slowFor = 0;
@@ -136,11 +165,25 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
       if (lv.sim !== lapOf) {
         lapOf = lv.sim;
         scene.setLap(lv.sim, lv.ghost, lv.ghostScale);
+        scene.setRivals(lv.rivals.map((r) => r.sim));
         setGhostName(lv.ghostName);
+        if (!lv.rivals.length) setTower(null);
         // the sound starts with the lap (the race button was the tap browsers need)
         sound.current?.resume();
       }
       scene.frame(lv.tMs);
+      // the running order, four times a second: by distance covered, the gap as the time since the car in front was there
+      if (lv.rivals.length && now - towerAt > 250) {
+        towerAt = now;
+        const tm = Math.max(0, lv.tMs);
+        const cars = [
+          { name: t("You"), s: lv.sim.samples, me: true },
+          { name: lv.ghostName || t("the leader"), s: lv.ghost.samples, me: false },
+          ...lv.rivals.map((r) => ({ name: r.name || t("Unnamed driver"), s: r.sim.samples, me: false })),
+        ].map((c) => ({ ...c, d: distAt(c.s, tm) }));
+        cars.sort((a, b) => b.d - a.d);
+        setTower(cars.map((c) => ({ name: c.name, me: c.me, gap: (tm - timeAt(cars[0].s, c.d)) / 1000 })));
+      }
       game.setWheelDrive(scene.wheelGear, scene.wheelRevs);
       const tele = scene.telemetry;
       // by the game's phase, not the scene's lap clock: on the first frame of the race that clock still reads 0, and
@@ -168,6 +211,7 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
   }, []);
 
   useEffect(() => scene?.setCamera(cam), [scene, cam]);
+  useEffect(() => scene?.setLineVisible(lineOn), [scene, lineOn]);
 
   // while the 3D lap is on screen, the map underneath needn't be drawn
   useEffect(() => {
@@ -188,10 +232,21 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
     <div className={`absolute inset-0 ${visible && scene ? "" : "pointer-events-none invisible"}`} aria-hidden={!visible || !scene}>
       <canvas ref={canvas} className="h-full w-full" aria-label={t("The lap in 3D")} />
       {!scene && !failed && visible && <p className="absolute inset-0 grid place-items-center bg-night/70 text-[14px] text-steel">{t("Loading the circuit in 3D…")}</p>}
+      {scene && visible && tower && (
+        <ol className="absolute top-2 left-2 min-w-[150px] border border-paint/15 bg-night/70 py-1 text-[12px] backdrop-blur-sm" aria-label={t("Running order")}>
+          {tower.map((r, i) => (
+            <li key={r.name + i} className={`flex items-baseline gap-2 px-2 py-0.5 ${r.me ? "bg-ink/25 text-paint" : "text-paint/85"}`}>
+              <span className="num w-4 text-steel">{i + 1}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
+              <span className="num text-steel">{i === 0 ? "" : `+${r.gap.toFixed(1)}`}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       {/* broadcast-style: a slim row of chips just above the Skip button (bottom right), so the picture stays the show */}
       {scene && visible && (
         <div className="absolute right-2 bottom-[calc(max(12px,env(safe-area-inset-bottom))+52px)] flex flex-col items-end gap-1.5">
-          {ghostName !== null && (
+          {ghostName !== null && !tower && (
             <p className="wide border border-paint/20 bg-night/65 px-2 py-1 text-[11px] uppercase tracking-wide text-paint backdrop-blur-sm normal-case">{t("Ghost: {name}, the day's fastest", { name: ghostName || t("the leader") })}</p>
           )}
           <div className="flex gap-1.5">
@@ -213,6 +268,22 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
               aria-label={`${t("Change speed")}: ${speed === 1 ? t("real time") : `${speed}×`}`}
             >
               {speed}×
+            </button>
+            <button
+              className={`wide border border-paint/20 bg-night/65 px-2 py-1 text-[11px] uppercase tracking-wide text-paint backdrop-blur-sm ${lineOn ? "" : "text-steel line-through"}`}
+              onClick={() => {
+                const next = !lineOn;
+                setLineOn(next);
+                try {
+                  localStorage.setItem(LINE_KEY, next ? "1" : "0");
+                } catch {
+                  // private mode: the choice lasts the visit
+                }
+              }}
+              aria-pressed={lineOn}
+              aria-label={lineOn ? t("Racing line: on") : t("Racing line: off")}
+            >
+              {t("Line")}
             </button>
             <button
               className={`wide border border-paint/20 bg-night/65 px-2 py-1 text-[11px] uppercase tracking-wide text-paint backdrop-blur-sm ${muted ? "text-steel line-through" : ""}`}

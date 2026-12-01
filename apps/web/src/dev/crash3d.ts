@@ -15,6 +15,8 @@ import { LapSound } from "../game3d/lapSound";
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const scene = await LapScene.create(canvas, "spa", "dry", Number(params.get("hour") ?? 15.2));
+// recordings: no racing line painted on the road (?line=1 shows it)
+scene.setLineVisible(new URLSearchParams(location.search).get("line") === "1");
 scene.adaptive = false;
 // the scene's private parts this page drives (dev only)
 const S = scene as unknown as {

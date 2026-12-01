@@ -460,6 +460,18 @@ export async function fetchLeaderLap(b: Board): Promise<LeaderLap | null> {
   return r && Array.isArray(r.knots) ? { nickname: r.nickname, lapMs: r.lap_ms, knots: r.knots, physics: r.physics_version } : null;
 }
 
+/**
+ * The day's best laps (fastest first, your own left out), to race as ghosts once your day is done. Like the leader's
+ * lap, only for a device that has set a lap on that board. Null when the server doesn't offer it yet (the leader alone).
+ */
+export async function fetchTopLaps(b: Board, limit = 5): Promise<LeaderLap[] | null> {
+  const id = existingDeviceId();
+  if (!id) return null;
+  const rows = await rpc<{ nickname: string | null; lap_ms: number; knots: number[]; physics_version: string }[]>("daily_top", { p_day: b.day, p_track: b.trackId, p_condition: b.condition, p_device: id, p_limit: limit });
+  if (!rows) return null;
+  return rows.filter((r) => Array.isArray(r.knots)).map((r) => ({ nickname: r.nickname, lapMs: r.lap_ms, knots: r.knots, physics: r.physics_version }));
+}
+
 // ---- the team grid (/team) -----------------------------------------------------------------------------------------
 
 export interface GridCar {

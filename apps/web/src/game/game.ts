@@ -826,25 +826,31 @@ export class Game {
    * The lap now, for the 3D view: the simulated lap, the race clock (ms; 0 on the grid while the lights come on), and the
    * pace target's lap with how much slower it runs; null outside a lap.
    */
-  lapView(): { sim: SimulationResult; tMs: number; phase: Phase; ghost: SimulationResult; ghostScale: number; ghostName: string | null } | null {
+  lapView(): { sim: SimulationResult; tMs: number; phase: Phase; ghost: SimulationResult; ghostScale: number; ghostName: string | null; rivals: { sim: SimulationResult; name: string | null }[] } | null {
     if (!this.sim || (this.phase !== "lights" && this.phase !== "race" && this.phase !== "result")) return null;
     const leader = this.demo ? this.leaderGhost : null;
     const tMs = this.phase === "lights" ? this.runUpMs() : this.raceT;
-    return { sim: this.sim, tMs, phase: this.phase, ghost: leader?.sim ?? this.reference, ghostScale: leader ? 1 : this.pace.scale, ghostName: leader ? (leader.name ?? "") : null };
+    return { sim: this.sim, tMs, phase: this.phase, ghost: leader?.sim ?? this.reference, ghostScale: leader ? 1 : this.pace.scale, ghostName: leader ? (leader.name ?? "") : null, rivals: this.demo ? this.rivalGhosts : [] };
   }
 
   /** the leader's lap while watching your own against it (watchVsLeader) */
   private leaderGhost: { sim: SimulationResult; name: string | null } | null = null;
+  /** the next of the day's best laps behind the leader, as more ghosts (watchVsLeader with rivals) */
+  private rivalGhosts: { sim: SimulationResult; name: string | null }[] = [];
 
   /**
    * Replay your best lap with the day's leader as the ghost (their line, their time), for the 3D view. Only once the
    * session is over, like the perfect lap, so it can't help a lap still to be driven. Nothing it does is recorded.
    */
-  watchVsLeader(ownKnots: number[], leaderKnots: number[], leaderName: string | null) {
+  watchVsLeader(ownKnots: number[], leaderKnots: number[], leaderName: string | null, rivals: { knots: number[]; name: string | null }[] = []) {
     if (!this.locked || (this.phase !== "setup" && this.phase !== "result")) return;
     const sim = simulateLap({ track: this.pt, line: { knotOffsets: ownKnots }, car: this.car });
     const lead = simulateLap({ track: this.pt, line: { knotOffsets: leaderKnots }, car: this.car });
     this.leaderGhost = { sim: lead, name: leaderName };
+    this.rivalGhosts = rivals
+      .filter((r) => r.knots.length === this.pt.k)
+      .map((r) => ({ sim: simulateLap({ track: this.pt, line: { knotOffsets: r.knots }, car: this.car }), name: r.name }))
+      .filter((r) => r.sim.valid);
     this.demo = true;
     this.sim = sim;
     this.result = null;
