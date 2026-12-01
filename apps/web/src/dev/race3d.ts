@@ -200,12 +200,12 @@ if (LAP === 0) {
   const go = (p: number, pts: [number, number][], l: [number, number][], j = 0) => curve([[b(p).s, b(p).lat], [b(p).s + 3, b(p).lat], ...pts, ...lane(l, j)]);
   const others = (t: number) => 0.9 + 0.1 * smooth(0, 1.6, t);
   add({ code: "VER", num: 3, look: TEAM.redbull, s0: b(1).s, v0: 0, react: 0.17, k: 1.0, grip: 1.0, launch: others, path: curve([[b(1).s, b(1).lat], [b(1).s + 3, b(1).lat], [60, 2.2], [150, 3.7], [198, 3.5], [246, -5.0], [300, 4.6], [390, 1.2], [700, 0.5]]) });
-  add({ code: "RUS", num: 63, look: TEAM.mercedes, s0: b(2).s, v0: 0, react: 0.2, k: 0.99, grip: 1.0, launch: others, path: curve([[b(2).s, b(2).lat], [b(2).s + 3, b(2).lat], [60, 0.4], [150, 3.0], [200, 2.8], [248, -4.8], [305, 4.2], [400, 1.4], [700, 0.6]]) });
-  ME = add({ code: "YOU", num: 7, s0: b(3).s, v0: 0, react: 0.23, k: 1.0, grip: 0.93, launch: (t) => 0.7 + 0.28 * smooth(0, 2.2, t), path: go(3, [[b(3).s + 14, 0.6], [110, 0.8]], OUT, -0.2) });
+  add({ code: "RUS", num: 63, look: TEAM.mercedes, s0: b(2).s, v0: 0, react: 0.2, k: 0.99, grip: 1.0, launch: others, path: go(2, [[60, -1.6]], IN, 0.1) });
+  ME = add({ code: "YOU", num: 7, s0: b(3).s, v0: 0, react: 0.23, k: 1.0, grip: 0.93, launch: (t) => 0.7 + 0.28 * smooth(0, 2.2, t), path: curve([[b(3).s, b(3).lat], [b(3).s + 10, b(3).lat], [b(3).s + 34, 0.6], [100, -1.4], ...lane(IN, 0.35)]) });
   add({ code: "HAM", num: 44, look: TEAM.ferrari, s0: b(4).s, v0: 0, react: 0.16, k: 1.05, grip: 1.0, launch: others, path: go(4, [[b(4).s + 18, -3.9]], IN) });
   add({ code: "ALO", num: 14, look: TEAM.aston, s0: b(5).s, v0: 0, react: 0.15, k: 1.04, grip: 1.0, launch: others, path: go(5, [[b(5).s + 16, 4.4]], OUT) });
-  add({ code: "LEC", num: 16, look: TEAM.ferrari, s0: b(6).s, v0: 0, react: 0.31, k: 0.95, grip: 0.95, launch: others, path: go(6, [[b(6).s + 12, -2.6]], IN, 0.25) });
-  add({ code: "ALB", num: 23, look: TEAM.williams, s0: b(7).s, v0: 0, react: 0.3, k: 0.95, grip: 1.0, launch: others, path: go(7, [[b(7).s + 12, 3.0]], OUT, -0.3) });
+  add({ code: "LEC", num: 16, look: TEAM.ferrari, s0: b(6).s, v0: 0, react: 0.36, k: 0.92, grip: 0.93, launch: others, path: go(6, [[b(6).s + 12, -2.6]], IN, 0.25) });
+  add({ code: "ALB", num: 23, look: TEAM.williams, s0: b(7).s, v0: 0, react: 0.34, k: 0.9, grip: 0.93, launch: others, path: go(7, [[b(7).s + 12, 3.0]], OUT, -0.3) });
   add({ code: "GAS", num: 10, look: TEAM.alpine, s0: b(8).s, v0: 0, react: 0.29, k: 0.95, grip: 1.0, launch: others, path: go(8, [[b(8).s + 12, -0.4], [120, -1.2]], IN, 0.35) });
   add({ code: "OCO", num: 31, look: TEAM.haas, s0: b(9).s, v0: 0, react: 0.32, k: 0.94, grip: 1.0, launch: others, path: go(9, [[b(9).s + 12, 2.2]], OUT, 0.2) });
   add({ code: "HUL", num: 27, look: TEAM.audi, s0: b(10).s, v0: 0, react: 0.3, k: 0.94, grip: 1.0, launch: others, path: go(10, [[b(10).s + 12, -2.8]], IN, 0.1) });
@@ -214,7 +214,7 @@ if (LAP === 0) {
   // wide on the way out; you stay outside, turn in late, apex late and come back under him on the exit (switchback)
   add({ code: "RUS", num: 63, look: TEAM.mercedes, s0: -95, v0: 66, react: 0, k: 1.0, grip: 0.9, path: curve([[-95, 0.5], [60, 2.6], [150, 3.7], [198, 3.5], [246, -5.0], [300, 4.6], [390, 1.2], [700, 0.5]]) });
   add({ code: "HAM", num: 44, look: TEAM.ferrari, s0: -168, v0: 64, react: 0, k: 1.0, grip: 0.9, traction: (s) => 1 - 0.36 * smooth(236, 252, s) * (1 - smooth(330, 380, s)), path: curve([[-168, 0.4], [-40, -1.6], [110, -3.9], [196, -4.4], [234, -5.3], [290, 3.4], [330, 5.5], [420, 3.8], [600, 1.6], [800, 0.6]]) });
-  ME = add({ code: "YOU", num: 7, s0: -244, v0: 65, react: 0, k: 1.0, grip: 1.0, path: curve([[-244, 0.4], [-40, 1.8], [120, 3.9], [216, 3.9], [268, -4.5], [312, -2.8], [380, -1.6], [480, -0.9], [800, 0.3]]) });
+  ME = add({ code: "YOU", num: 7, s0: -222, v0: 65, react: 0, k: 1.0, grip: 1.0, path: curve([[-244, 0.4], [-40, 1.8], [120, 3.9], [216, 3.9], [268, -4.5], [312, -2.8], [380, -1.6], [480, -0.9], [800, 0.3]]) });
   add({ code: "OCO", num: 31, look: TEAM.haas, s0: -330, v0: 64, react: 0, k: 0.98, grip: 0.92, path: curve([[-330, 0], [60, 2.6], [150, 3.6], [200, 3.4], [248, -4.9], [302, 4.5], [400, 1.2], [700, 0.5]]) });
 } else if (LAP === 2) {
   // lap 26, the Kemmel straight: you pull out to the left, Russell moves across to cover it (you lift), you go right,
@@ -258,7 +258,19 @@ function profile(c: Car): Prof {
     const lim = g * c.grip * 0.00045;
     vmax[i] = ak <= lim ? 120 : Math.min(120, Math.sqrt((2.7 * g * c.grip) / (ak - lim)));
   }
-  // smooth the curvature noise a little (2 m), then brake back from every corner
+  // smooth the curvature noise (4 m either way: the centre line's segments would make the speed, yaw and steering shake),
+  // then the speed each metre allows, then brake back from every corner
+  const raw = kappa.slice();
+  const W = 8;
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    let cnt = 0;
+    for (let q = Math.max(0, i - W); q <= Math.min(n - 1, i + W); q++) (sum += raw[q]), cnt++;
+    kappa[i] = sum / cnt;
+    const ak = Math.abs(kappa[i]);
+    const lim = g * c.grip * 0.00045;
+    vmax[i] = ak <= lim ? 120 : Math.min(120, Math.sqrt((2.7 * g * c.grip) / (ak - lim)));
+  }
   for (let i = n - 2; i >= 0; i--) vmax[i] = Math.min(vmax[i], Math.sqrt(vmax[i + 1] ** 2 + 2 * aBrake(vmax[i + 1], c.grip) * DS));
   return { s0, kappa, vmax };
 }
@@ -284,9 +296,13 @@ const LANE = 2.7; // two cars closer than this across the road are in the same l
   const s = cars.map((c) => c.s0);
   const v = cars.map((c) => c.v0);
   const off = cars.map(() => 0);
+  const offV = cars.map(() => 0);
   for (let i = 0; i < NT; i++) {
     const t = i * DT;
     const lat = cars.map((c, j) => Math.max(-EDGE, Math.min(EDGE, c.path(s[j]) + off[j])));
+    // real distances on the ground: round the inside of a hairpin a metre along the centre line is much less
+    const P = cars.map((_, j) => at(s[j], lat[j]));
+    const dist = (j: number, q: number) => Math.hypot(P[q][0] - P[j][0], P[q][1] - P[j][1]);
     cars.forEach((c, j) => {
       c.s![i] = s[j];
       c.lat![i] = lat[j];
@@ -298,16 +314,20 @@ const LANE = 2.7; // two cars closer than this across the road are in the same l
       for (let q = j + 1; q < cars.length; q++) {
         const ds = s[q] - s[j];
         const dl = lat[q] - lat[j];
-        if (Math.abs(ds) > 6.2 || Math.abs(dl) >= LANE + 0.15) continue;
+        const d = dist(j, q);
+        if (d > 7.5 || Math.abs(dl) >= LANE + 0.4) continue;
+        // how much they overlap: none at the edge of the zone, full when side by side and close (no on/off jolts)
+        const w = (1 - smooth(5.5, 7.5, d)) * (1 - smooth(LANE - 0.3, LANE + 0.4, Math.abs(dl)));
         const dir = dl === 0 ? 1 : Math.sign(dl);
         const behindJ = ds > 0 ? 0.7 : 0.3;
-        push[j] -= dir * behindJ;
-        push[q] += dir * (1 - behindJ);
+        push[j] -= dir * behindJ * w;
+        push[q] += dir * (1 - behindJ) * w;
       }
     cars.forEach((c, j) => {
-      const rate = 2.6 * DT; // m/s across the road
-      if (push[j]) off[j] += Math.sign(push[j]) * rate;
-      else off[j] -= Math.sign(off[j]) * Math.min(Math.abs(off[j]), 0.7 * DT);
+      // a sideways speed that builds and fades like a car's (up to 2.6 m/s, about 5 m/s² to change it): no twitching
+      const target = Math.max(-2.6, Math.min(2.6, push[j] * 3.2)) + (push[j] ? 0 : -Math.sign(off[j]) * Math.min(0.7, Math.abs(off[j]) * 1.5));
+      offV[j] += Math.max(-5 * DT, Math.min(5 * DT, target - offV[j]));
+      off[j] += offV[j] * DT;
       // not off the road: what can't go one way goes back
       const want = c.path(s[j]) + off[j];
       if (want > EDGE) off[j] = EDGE - c.path(s[j]);
@@ -333,17 +353,79 @@ const LANE = 2.7; // two cars closer than this across the road are in the same l
       for (let q = 0; q < cars.length; q++) {
         const ds = s[q] - s[j];
         if (q === j || ds <= 0 || ds > 45 || Math.abs(lat[q] - lat[j]) >= LANE) continue;
-        const gap = ds - 5.9;
+        const gap = Math.min(ds, dist(j, q)) - 5.9;
+        // a short racing gap (a few hundredths of a second, slipstreaming close), and brake in time: no faster than it
+        // could still slow to the car ahead's speed in the room left
         const keep = 0.8 + 0.035 * v[j];
-        if (gap < keep) want = Math.min(want, Math.max(0, v[q] + (gap - keep) * 1.6));
+        const cap = gap > keep ? Math.sqrt(v[q] * v[q] + 2 * aBrake(v[j], c.grip) * 0.75 * (gap - keep)) : Math.max(0, v[q] + (gap - keep) * 1.6);
+        want = Math.min(want, cap);
       }
       nv[j] = Math.max(want, v[j] - aBrake(v[j], c.grip) * 1.15 * DT);
     });
     cars.forEach((c, j) => {
       c.a![i] = (nv[j] - v[j]) / DT;
       v[j] = nv[j];
-      s[j] += v[j] * DT;
+      // v is the car's speed over the ground; round a bend a metre of the centre line is shorter on the inside and longer
+      // on the outside, and crossing the road adds to it
+      const h = 0.75;
+      const l0 = c.path(s[j] - h) + off[j];
+      const l1 = c.path(s[j] + h) + off[j];
+      const a0 = at(s[j] - h, l0);
+      const a1 = at(s[j] + h, l1);
+      const ground = Math.max(0.3, Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) / (2 * h));
+      s[j] += (v[j] / ground) * DT;
     });
+    // last resort, as real cars do it: two cars whose footprints (5.6 by 2.0 m, turned along their lines) would touch
+    // don't. If one is clearly behind it drops back and matches the speed of the one ahead (it lifts); if they're side
+    // by side they edge apart
+    {
+      const foot = (j: number) => {
+        const lj = Math.max(-EDGE, Math.min(EDGE, cars[j].path(s[j]) + off[j]));
+        const [x, y] = at(s[j], lj);
+        const [hx, hy] = heading(s[j]);
+        const yaw = Math.atan((cars[j].path(s[j] + 1) - cars[j].path(s[j] - 1)) / 2);
+        const c = Math.cos(yaw);
+        const sn = Math.sin(yaw);
+        const f = [hx * c - hy * sn, hx * sn + hy * c];
+        return { x, y, f, r: [-f[1], f[0]], lat: lj };
+      };
+      const touch = (A: ReturnType<typeof foot>, B: ReturnType<typeof foot>) => {
+        const half = (o: typeof A, ax: number[]) => 3.0 * Math.abs(o.f[0] * ax[0] + o.f[1] * ax[1]) + 1.15 * Math.abs(o.r[0] * ax[0] + o.r[1] * ax[1]);
+        for (const ax of [A.f, A.r, B.f, B.r]) if (Math.abs((B.x - A.x) * ax[0] + (B.y - A.y) * ax[1]) > half(A, ax) + half(B, ax)) return false;
+        return true;
+      };
+      for (let pass = 0; pass < 4; pass++)
+        for (let j = 0; j < cars.length; j++)
+          for (let q = 0; q < cars.length; q++) {
+            if (q === j || s[q] < s[j]) continue; // q is ahead of j
+            const A = foot(j);
+            const B = foot(q);
+            if (!touch(A, B)) continue;
+            const along = (B.x - A.x) * B.f[0] + (B.y - A.y) * B.f[1];
+            if (along > 1.8) {
+              s[j] -= 0.03;
+              v[j] = Math.max(Math.min(v[j], v[q]), v[j] - aBrake(v[j], cars[j].grip) * 1.3 * DT);
+            } else {
+              const dir = B.lat === A.lat ? 1 : Math.sign(B.lat - A.lat);
+              off[j] -= dir * 0.01;
+              off[q] += dir * 0.01;
+            }
+          }
+    }
+  }
+}
+// where each car is drawn (along and across the road), smoothed over a sixth of a second: the step-by-step easing and the last-resort
+// nudges are right in sum but would twitch the car frame to frame
+for (const c of cars) {
+  for (const key of ["lat", "s"] as const) {
+    const raw = c[key]!.slice();
+    const W = 20;
+    for (let i = 0; i < NT; i++) {
+      let sum = 0;
+      let n = 0;
+      for (let q = Math.max(0, i - W); q <= Math.min(NT - 1, i + W); q++) (sum += raw[q]), n++;
+      c[key]![i] = sum / n;
+    }
   }
 }
 const kAt = (k: Float64Array, t: number) => {
@@ -355,12 +437,13 @@ const kAt = (k: Float64Array, t: number) => {
 function pose(c: Car, t: number) {
   const s = kAt(c.s!, t);
   const lat = kAt(c.lat!, t);
-  const ds = kAt(c.s!, t + 0.05) - kAt(c.s!, t - 0.05);
-  const slope = ds > 0.01 ? (kAt(c.lat!, t + 0.05) - kAt(c.lat!, t - 0.05)) / ds : 0;
+  const ds = kAt(c.s!, t + 0.12) - kAt(c.s!, t - 0.12);
+  const slope = ds > 0.05 ? (kAt(c.lat!, t + 0.12) - kAt(c.lat!, t - 0.12)) / ds : 0;
   // a touch of slip angle in slow corners: the rear steps out a degree or two under power
   const k = profAt(c, s, "kappa");
   const v = kAt(c.v!, t);
-  const a = kAt(c.a!, t);
+  // acceleration over a quarter second, for the pitch: the step-by-step value jumps
+  const a = (kAt(c.v!, t + 0.12) - kAt(c.v!, t - 0.12)) / 0.24;
   return { s, lat, yaw: Math.atan(slope) + k * Math.min(1, 14 / Math.max(v, 1)) * 0.6, v, a, k };
 }
 
@@ -405,7 +488,9 @@ const T0 = 400;
   const sp: number[] = [];
   const el: number[] = [];
   for (let k = 0; k <= 10; k++) {
-    const s = ME.s0 - (10 - k) * (ME.v0 > 0 ? ME.v0 * 0.04 : 0.001);
+    // standing on the grid: still 10 m of straight road behind, or the scene, which looks 6 m back along the lap to
+    // turn the car, wraps round to the end of the run and parks it sideways
+    const s = ME.s0 - (10 - k) * (ME.v0 > 0 ? ME.v0 * 0.04 : 1.0);
     const p = at(s, ME.path(s));
     xs.push(p[0]);
     ys.push(p[1]);
@@ -643,6 +728,26 @@ const resize = () => scene.resize(innerWidth, innerHeight);
 addEventListener("resize", resize);
 resize();
 const all = (t: number) => cars.map((c) => ({ n: c.code, ...pose(c, t) }));
+/** two cars' footprints (5.6 m by 2.0 m, turned as drawn) overlapping on the ground: separating-axis test */
+function hit(p: ReturnType<typeof pose>, q: ReturnType<typeof pose>) {
+  const box = (o: ReturnType<typeof pose>) => {
+    const [x, y] = at(o.s, o.lat);
+    const [hx, hy] = heading(o.s);
+    const c = Math.cos(o.yaw);
+    const sn = Math.sin(o.yaw);
+    const fx = hx * c - hy * sn;
+    const fy = hx * sn + hy * c;
+    return { x, y, f: [fx, fy], r: [-fy, fx] };
+  };
+  const A = box(p);
+  const B = box(q);
+  const half = (o: typeof A, ax: number[]) => 2.8 * Math.abs(o.f[0] * ax[0] + o.f[1] * ax[1]) + 1.0 * Math.abs(o.r[0] * ax[0] + o.r[1] * ax[1]);
+  for (const ax of [A.f, A.r, B.f, B.r]) {
+    const d = Math.abs((B.x - A.x) * ax[0] + (B.y - A.y) * ax[1]);
+    if (d > half(A, ax) + half(B, ax)) return false;
+  }
+  return true;
+}
 Object.assign(window, {
   demoFrame,
   renderSound,
@@ -661,7 +766,7 @@ Object.assign(window, {
         for (let i = 0; i < cs.length; i++)
           for (let j = i + 1; j < cs.length; j++) {
             const k = cs[i].n + "/" + cs[j].n;
-            if (!seen.has(k) && Math.abs(cs[i].s - cs[j].s) < 5.5 && Math.abs(cs[i].lat - cs[j].lat) < 2.1) {
+            if (!seen.has(k) && hit(cs[i], cs[j])) {
               seen.add(k);
               out.push(`${k} at ${t.toFixed(2)}: ds ${(cs[i].s - cs[j].s).toFixed(1)} dlat ${(cs[i].lat - cs[j].lat).toFixed(1)}`);
             }
