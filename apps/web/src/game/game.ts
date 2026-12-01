@@ -463,7 +463,8 @@ export class Game {
   private resize() {
     const cv = this.canvas!;
     const r = cv.getBoundingClientRect();
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    // phones (touch): at most 2x; at their 3x screens the map's redraw after a tap was most of the tap's delay
+    this.dpr = Math.min(window.devicePixelRatio || 1, matchMedia("(pointer: coarse)").matches ? 2 : 2.5);
     cv.width = Math.round(r.width * this.dpr);
     cv.height = Math.round(r.height * this.dpr);
     this.camera.w = r.width;
