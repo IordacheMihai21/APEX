@@ -7,6 +7,14 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-01",
+    title: "Find us everywhere",
+    body: [
+      "There's now a contact page with every way to reach us, and the footer links to Lapdle on Instagram, TikTok and YouTube. The About page tells more of the story: who makes Lapdle, how scoring and the Championship work, and where the facts come from.",
+    ],
+    links: [["Contact", "/contact"], ["About Lapdle", "/about"]],
+  },
+  {
+    date: "2026-12-01",
     title: "Your lap's times come back",
     body: [
       "On a computer the result panel opened scrolled down to its buttons, with the lap time out of sight above, and on short windows its background stopped halfway. It now opens at the top, and scrolls all the way down.",

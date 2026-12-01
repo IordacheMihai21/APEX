@@ -126,6 +126,11 @@ export function Footer({ onAction }: { onAction: (a: HubAction) => void }) {
                 </a>
               </li>
               <li>
+                <a className={link} href="/contact">
+                  {t("Contact")}
+                </a>
+              </li>
+              <li>
                 <button className={link} onClick={() => onAction({ kind: "mini", game: "privacy" })}>
                   {t("Privacy")}
                 </button>

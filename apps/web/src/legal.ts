@@ -30,13 +30,13 @@ export function openConsent() {
   (window.googlefc.callbackQueue ??= []).push(() => window.googlefc?.showRevocationMessage?.());
 }
 
-/** The game's social accounts, from env vars; an account shows in the footer only once its link is set. */
+/** The game's social accounts (env vars can override); an account shows in the footer only once its link is set. */
 export const SOCIAL = (
   [
     ["x", "X", import.meta.env.VITE_SOCIAL_X],
-    ["instagram", "Instagram", import.meta.env.VITE_SOCIAL_INSTAGRAM],
-    ["tiktok", "TikTok", import.meta.env.VITE_SOCIAL_TIKTOK],
-    ["youtube", "YouTube", import.meta.env.VITE_SOCIAL_YOUTUBE],
+    ["instagram", "Instagram", import.meta.env.VITE_SOCIAL_INSTAGRAM || "https://www.instagram.com/_lapdle_/"],
+    ["tiktok", "TikTok", import.meta.env.VITE_SOCIAL_TIKTOK || "https://www.tiktok.com/@lapdle"],
+    ["youtube", "YouTube", import.meta.env.VITE_SOCIAL_YOUTUBE || "https://www.youtube.com/channel/UClwpAdPnzT9MULmni5hQj_w"],
     ["discord", "Discord", import.meta.env.VITE_SOCIAL_DISCORD],
   ] as const
 )

@@ -1,3 +1,4 @@
+import { OPERATOR, SOCIAL } from "../legal";
 import { GAMES, type GameDef, type GameId, game } from "../games/registry";
 import { t, withLang } from "../i18n";
 
@@ -149,6 +150,31 @@ export function About() {
         </ul>
       </Section>
 
+      <Section title="Who makes Lapdle">
+        <p>
+          Lapdle is made by a small independent team of motorsport fans in Europe. It started in October 2026 as one game, the Daily Quali, from a simple question: could you learn the racing line by drawing it
+          yourself on a real circuit and watching the lap that comes out? Everything since then, from the circuits and the physics to the guides and the 3D laps, is built and written by the same people.
+        </p>
+        <p>
+          It keeps growing with its players. In November 2026 almost 7,000 drivers played, and on 29 November more than 3,200 raced in a single day. Many of the features came from their messages and comments,
+          and when the community reached a thousand players a day, a new circuit (Yas Marina) joined for everyone.
+        </p>
+      </Section>
+
+      <Section title="How scoring works">
+        <p>
+          In the Daily Quali every driver gets the same circuit, the same conditions and six laps. Each lap is timed by the physics model and compared, corner by corner, with the perfect lap: purple for the
+          fastest possible, green for close, yellow and red for time lost. Your best lap sets your place on the day's board and your medal.
+        </p>
+        <p>
+          Each day you play a daily game counts as a Grand Prix in the monthly Championship. The driver with the most Grands Prix at the end of the month wins it, a prize of 25 euros and a place in the{" "}
+          <a className={link} href="/champions">
+            Hall of Champions
+          </a>
+          . Results are checked on the server, and laps that break the rules are removed.
+        </p>
+      </Section>
+
       <Section title="How the circuits are made">
         <p>
           Each circuit is traced from real map data and drawn from above with its kerbs, run-off and surroundings. The car follows your line under a physics model with limits on grip, braking, cornering and power,
@@ -170,15 +196,93 @@ export function About() {
         </p>
       </Section>
 
+      <Section title="Our approach">
+        <p>
+          The facts in the guides, trivia and quiz games come from public records of the sport: race results, circuit maps and the published regulations. If you find a mistake, tell us and we correct it, and
+          the fix shows up on the What's new page.
+        </p>
+        <p>
+          Lapdle asks for no account and sells no data. Your progress stays on your device; a racing name on the standings is optional. Ads, when shown, help pay for the servers and keep every game free.
+        </p>
+      </Section>
+
       <Section title="Contact">
         <p>
-          Questions, ideas or a bug to report? Write to{" "}
+          Questions, ideas or a bug to report? See all the ways to reach us on the{" "}
+          <a className={link} href="/contact">
+            contact page
+          </a>
+          , or write to{" "}
           <a className={link} href="mailto:contact@lapdle.com">
             contact@lapdle.com
           </a>
           . Read how your data is handled in the{" "}
           <a className={link} href="/privacy">
             privacy notice
+          </a>
+          .
+        </p>
+      </Section>
+    </Page>
+  );
+}
+
+/** /contact: every way to reach the people who make Lapdle. */
+export function Contact() {
+  return (
+    <Page>
+      <header>
+        <p className="caption">Contact</p>
+        <h1 className="wide mt-2 text-[clamp(32px,6vw,52px)] leading-none text-paint">Get in touch</h1>
+        <p className="mt-4 text-[17px] leading-relaxed text-paint/90">
+          Lapdle is made by a small team, and we read every message. Bugs, ideas, a game that feels too hard or doesn't make sense: tell us, it's how the game gets better.
+        </p>
+      </header>
+
+      <Section title="Email">
+        <p>
+          <a className={`${link} font-semibold`} href={`mailto:${OPERATOR.email}`}>
+            {OPERATOR.email}
+          </a>
+        </p>
+        <p>We usually answer within a day or two. It's the best place for bug reports (a screenshot helps a lot), a lost racing name, Championship prizes, press and partnerships.</p>
+      </Section>
+
+      {SOCIAL.length > 0 && (
+        <Section title="Social">
+          <p>If it's easier, message us on social media. New clips, Championship results and what's coming next go there first.</p>
+          <ul className="divide-y divide-line border-y border-line">
+            {SOCIAL.map((s) => (
+              <li key={s.id} className="py-3">
+                <a className={`${link} font-semibold`} href={s.url} rel="me noopener" target="_blank">
+                  {s.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section title="Lost your racing name?">
+        <p>
+          Lapdle has no accounts, so a browser that clears its data can forget you. Pick a name on the standings and keep the restore link it offers; if you've lost it, email us the name and the days you
+          played and we'll bring it back.
+        </p>
+      </Section>
+
+      <Section title="More">
+        <p>
+          How Lapdle handles your data: the{" "}
+          <a className={link} href="/privacy">
+            privacy notice
+          </a>
+          . Terms and the sources of the circuit data:{" "}
+          <a className={link} href="/legal">
+            legal notice
+          </a>
+          . Who we are:{" "}
+          <a className={link} href="/about">
+            about Lapdle
           </a>
           .
         </p>
