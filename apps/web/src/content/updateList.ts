@@ -7,6 +7,11 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-02",
+    title: "Snappier taps on the circuit map",
+    body: ["While you set your line, the 3D lap now gets ready only in the pauses between your taps, so the map and the corner buttons answer straight away, up to five times faster on slower phones."],
+  },
+  {
+    date: "2026-12-02",
     title: "Race today's top 5, and your line on the road",
     body: [
       "Once your Daily Quali is done, race your best lap against the day's five fastest in 3D: their ghosts on the road with you, each in its own colours, and a live running order in the corner.",

@@ -5,6 +5,7 @@ import { type Game, PLAYBACK_SPEED } from "../game/game";
 import { type LapCamera, LapScene } from "../game3d/lapScene";
 import { LapSound } from "../game3d/lapSound";
 import { NIGHT_CIRCUITS } from "../game3d/available";
+import { yieldToPlayer } from "../game3d/quiet";
 
 type Samples = { elapsedMs: ArrayLike<number>; distance: ArrayLike<number> };
 /** metres along a lap at tMs, and the ms at which it passed d metres */
@@ -101,6 +102,8 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
         // before the 3D scene appears, silent until a tap lets it play
         let audioReady: Promise<void> = Promise.resolve();
         if (!sound.current) {
+          await yieldToPlayer();
+          if (!live) return;
           sound.current = new LapSound();
           mark("audio-start");
           audioReady = sound.current.start().then(() => mark("audio-done")).catch(() => mark("audio-error"));
@@ -110,6 +113,8 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
         // Keep the map visible until shaders, textures and audio are ready. A
         // tap during preparation starts the lap without this work on its frames.
         s.resize(canvas.current!.clientWidth, canvas.current!.clientHeight);
+        await yieldToPlayer();
+        if (!live) return;
         mark("warm-start");
         await Promise.all([s.warm().then(() => mark("warm-done")).catch(() => mark("warm-error")), audioReady]);
         if (!live) return;

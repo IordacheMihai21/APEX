@@ -1,3 +1,4 @@
+import { yieldToPlayer } from "./quiet";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CONDITION_CARS, type GameTrack, prepareTrack, resolveLine, simulateLap } from "@apex/engine";
@@ -126,7 +127,7 @@ export interface CircuitWorld {
 
 const near2 = (ax: number, ay: number, bx: number, by: number) => (ax - bx) ** 2 + (ay - by) ** 2;
 
-const yieldToPage = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const yieldToPage = yieldToPlayer;
 // a tap waits for whatever holds the page: let it through every 40 ms or so of building (one second blocks on a laptop
 // were several on a phone)
 let sliceFrom = 0;

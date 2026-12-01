@@ -1,3 +1,4 @@
+import { yieldToPlayer } from "./quiet";
 import * as THREE from "three";
 import { BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 import type { Condition, SimulationResult } from "@apex/engine";
@@ -501,7 +502,8 @@ export class LapScene {
     for (const tex of seen) {
       this.renderer.initTexture(tex);
       // Uploading many textures in one task makes the setup map unresponsive.
-      if (++uploaded % 2 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      void ++uploaded;
+      await yieldToPlayer();
     }
     mark("textures-ready");
     // the first draw uploads every mesh and builds the shadow shaders, about a second in one task on a laptop: draw the
@@ -514,7 +516,7 @@ export class LapScene {
       o.visible = true;
       this.renderer.setRenderTarget(this.composer?.inputBuffer ?? null);
       this.renderer.render(this.scene, this.camera);
-      await new Promise((r) => setTimeout(r, 0));
+      await yieldToPlayer();
     }
     this.renderer.setRenderTarget(null);
     this.composer?.render(0.016);
