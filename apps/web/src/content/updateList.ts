@@ -7,6 +7,12 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-02",
+    title: "Championship prize rules, and a new tie-break",
+    body: ["The rules of the monthly $25 prize now have their own page. From this month, drivers level on Grands Prix are split by complete sets: days with all five daily games finished. This replaces the friends tie-break announced on 1 December."],
+    links: [["Prize rules", "/prize-rules"]],
+  },
+  {
+    date: "2026-12-02",
     title: "Pole no longer ends your day",
     body: ["Pole means every corner within five hundredths of the perfect line, which can still leave you a tenth or two off the perfect lap. Until now pole ended the Daily Quali at once; now it's yours to keep and the laps left are yours to drive, so you can chase the perfect lap and the top of the board."],
   },
@@ -53,7 +59,7 @@ export const UPDATES: Update[] = [
     body: [
       "Every month's Championship winner now has a place of their own: their car on a turntable under the spotlights, with their portrait on the wall behind it. Not, the November champion, is the first.",
       "Win a month and you join them. Send us a photo and your favourite team's colours, and we'll put you and your car on show.",
-      "From December the Championship winner also gets €25. And if two drivers end the month level on Grands Prix, the title goes to whoever brought more friends who played that month with their invite link.",
+      "From December the Championship winner also gets $25. And if two drivers end the month level on Grands Prix, the title goes to whoever brought more friends who played that month with their invite link.",
     ],
     links: [["Hall of Champions", "/champions"]],
   },

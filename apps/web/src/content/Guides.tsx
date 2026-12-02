@@ -167,7 +167,7 @@ export function About() {
           fastest possible, green for close, yellow and red for time lost. Your best lap sets your place on the day's board and your medal.
         </p>
         <p>
-          Each day you play a daily game counts as a Grand Prix in the monthly Championship. The driver with the most Grands Prix at the end of the month wins it, a prize of 25 euros and a place in the{" "}
+          Each day you play a daily game counts as a Grand Prix in the monthly Championship. The driver with the most Grands Prix at the end of the month wins it, a prize of 25 US dollars and a place in the{" "}
           <a className={link} href="/champions">
             Hall of Champions
           </a>
