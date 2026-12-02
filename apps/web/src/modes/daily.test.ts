@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { LAUNCH, archiveDays, dailyCondition, dailyStats, dailyTrack, endDay, loadDaily, qualifyingDay, raceWeek, recordLap } from "./daily";
+import { LAUNCH, archiveDays, dailyCondition, dailyStats, dailyTrack, endDay, loadDaily, poleLap, qualifyingDay, raceWeek, recordLap } from "./daily";
 import { medalFor, medalTimes, realPole } from "./medals";
 import { PINNED_DAYS } from "./schedule";
 
@@ -108,6 +108,25 @@ describe("ending the day early", () => {
     expect(loadDaily(day).ended).toBe(true); // saved
     expect(recordLap(ended, { lapTimeMs: 80_000, grades: ["purple"] }, [0])).toBe(ended); // no more laps after
     expect(endDay(ended)).toBe(ended);
+  });
+});
+
+describe("pole", () => {
+  it("is kept from the lap that took it, and the day goes on to the last lap", () => {
+    let rec = loadDaily(dayAt(7));
+    rec = recordLap(rec, { lapTimeMs: 75_000, grades: ["green", "purple"] }, [0]);
+    rec = recordLap(rec, { lapTimeMs: 72_439, grades: ["purple", "purple"] }, [0]);
+    expect(rec.status).toBe("playing"); // laps left to chase the perfect lap
+    expect(poleLap(rec)).toBe(2);
+    while (rec.laps.length < 6) rec = recordLap(rec, { lapTimeMs: 72_300, grades: ["purple", "green"] }, [0]);
+    expect(rec.status).toBe("won");
+    expect(poleLap(rec)).toBe(2);
+  });
+
+  it("ending the day after pole keeps it", () => {
+    let rec = loadDaily(dayAt(8));
+    rec = recordLap(rec, { lapTimeMs: 72_439, grades: ["purple"] }, [0]);
+    expect(endDay(rec).status).toBe("won");
   });
 });
 

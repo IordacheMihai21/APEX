@@ -2,7 +2,7 @@ import { CATALOG } from "../game/catalog";
 import { t } from "../i18n";
 import { OUTLINES, loadOutlineDetail } from "../game/outlines";
 import { CIRCUITS, factsOf } from "../modes/circuits";
-import { CONDITION_NAME, DAILY_LAPS, type DailyRecord, bestMedal, conditionOf, dailyNumber } from "../modes/daily";
+import { CONDITION_NAME, DAILY_LAPS, type DailyRecord, bestMedal, conditionOf, dailyNumber, poleLap } from "../modes/daily";
 import { type Grade, bestPerGroup } from "../modes/grading";
 import { MEDAL_COLOR, MEDAL_NAME } from "../modes/medals";
 import { lapTime } from "./format";
@@ -144,7 +144,7 @@ export async function dailyCard(daily: DailyRecord): Promise<Blob> {
   }
   font(ctx, 700, 34, false);
   ctx.fillStyle = C.paint;
-  const verdict = daily.status === "won" ? t("Pole on lap {n}", { n: daily.laps.length }) : medal ? t(MEDAL_NAME[medal]) : t("No medal");
+  const verdict = daily.status === "won" ? t("Pole on lap {n}", { n: poleLap(daily) }) : medal ? t(MEDAL_NAME[medal]) : t("No medal");
   ctx.fillText(verdict, PAD + (medal ? 52 : 0), y0 + 42);
   font(ctx, 800, 120, true);
   ctx.fillStyle = C.paint;

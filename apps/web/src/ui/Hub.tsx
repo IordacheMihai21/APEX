@@ -11,7 +11,7 @@ import type { GameTrack } from "@apex/engine";
 import { CATALOG } from "../game/catalog";
 import { OUTLINES, type Outline, type OutlineDetail, loadOutlineDetail } from "../game/outlines";
 import { cachedStanding, submitDailyLine } from "../online";
-import { CONDITION_NOTE, DAILY_LAPS, CONDITION_NAME, bestMedal, conditionOf, dailyNumber, qualifyingDay, raceWeek, dailyStats, dateKey, loadDaily, msToNextDay } from "../modes/daily";
+import { CONDITION_NOTE, DAILY_LAPS, CONDITION_NAME, bestMedal, conditionOf, dailyNumber, qualifyingDay, raceWeek, dailyStats, dateKey, loadDaily, msToNextDay, poleLap } from "../modes/daily";
 import { type Grade, bestPerGroup } from "../modes/grading";
 import { SEASON_ROUNDS, currentTrack, loadSeason, seasonDone } from "../modes/season";
 import { cornerLabel, dailyCorner, raceWeekCorner } from "../modes/makeCornerDay";
@@ -827,7 +827,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
           <div className="rise mt-4 max-w-[440px] lg:mt-10" style={d(260)}>
             <p className="mb-2.5 text-[15px] leading-snug text-paint/85">
               {daily.status === "won"
-                ? t("Pole on lap {n}. Tomorrow: {circuit}.", { n: daily.laps.length, circuit: tomorrowQuali(today) })
+                ? t("Pole on lap {n}. Tomorrow: {circuit}.", { n: poleLap(daily), circuit: tomorrowQuali(today) })
                 : daily.status === "lost"
                   ? t(medal ? "{end} with {medal}. Tomorrow: {circuit}." : "{end}. Tomorrow: {circuit}.", {
                       end: daily.ended ? tn(daily.laps.length, "Day ended after {n} lap", "Day ended after {n} laps") : t("Out of laps"),

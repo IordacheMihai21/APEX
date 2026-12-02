@@ -7,6 +7,11 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-02",
+    title: "Pole no longer ends your day",
+    body: ["Pole means every corner within five hundredths of the perfect line, which can still leave you a tenth or two off the perfect lap. Until now pole ended the Daily Quali at once; now it's yours to keep and the laps left are yours to drive, so you can chase the perfect lap and the top of the board."],
+  },
+  {
+    date: "2026-12-02",
     title: "Deep cut is now Backmarker",
     body: ["Same game, new name: five F1 questions a day where the answer hardly anyone gives scores the most, like spotting a backmarker. Your scores and streak carry over, and the old address still works."],
     links: [["Play Backmarker", "/backmarker"]],

@@ -6,7 +6,7 @@ import { CATALOG, loadScenery, loadTrack } from "./game/catalog";
 import { type Condition, LINE_STYLES, type LineStyle } from "@apex/engine";
 import { Game, type MapView, type Mode, type Snapshot } from "./game/game";
 import { challengeLap, challengeOpened, gameFinished, gameStarted } from "./games/events";
-import { DAILY_HINT_AFTER_LAPS, DAILY_LAPS, type DailyRecord, bestMedal, conditionOf, endDay, recordHint, loadDaily, recordLap } from "./modes/daily";
+import { DAILY_HINT_AFTER_LAPS, DAILY_LAPS, type DailyRecord, bestMedal, conditionOf, endDay, recordHint, loadDaily, recordLap, poleLap } from "./modes/daily";
 import { type Grade, gradeFor } from "./modes/grading";
 import { type RoundOutcome, SEASON_LAPS, SEASON_ROUNDS, type SeasonStore, currentTrack, loadSeason, newSeason, recordSeasonLap, rivalMs, seasonDone } from "./modes/season";
 import { CornerTower } from "./ui/CornerTower";
@@ -855,7 +855,7 @@ function ResultSheet({
   if (s.mode === "daily" && daily && daily.status !== "playing") {
     const dayMedal = bestMedal(daily);
     headline = daily.status === "won" ? t("Pole") : dayMedal ? (daily.archive ? t(MEDAL_NAME[dayMedal]) : t("{medal} today", { medal: t(MEDAL_NAME[dayMedal]) })) : daily.ended ? t("Day over") : t("Out of laps");
-    body = daily.status === "won" ? t("Every corner perfect on lap {n} of {total}.", { n: daily.laps.length, total: DAILY_LAPS }) : daily.archive ? t("An archive replay: it doesn't count for your streak.") : t("Tomorrow: {circuit}, in {time}.", { circuit: tomorrowQuali(daily.key), time: countdown });
+    body = daily.status === "won" ? t("Every corner perfect on lap {n} of {total}.", { n: poleLap(daily), total: DAILY_LAPS }) : daily.archive ? t("An archive replay: it doesn't count for your streak.") : t("Tomorrow: {circuit}, in {time}.", { circuit: tomorrowQuali(daily.key), time: countdown });
     actions = (
       <>
         <ShareButton {...dailyShare(daily)} />
@@ -902,7 +902,9 @@ function ResultSheet({
     // in the daily, the corner that cost the most is the next thing to do, not something to scroll down to
     const top = s.mode === "daily" && !r.allPurple ? worst[0] : undefined;
     body = r.allPurple
-      ? t("Every corner perfect.")
+      ? s.mode === "daily" && left > 0
+        ? t("Every corner perfect: pole is yours. {n} laps left to chase the perfect lap, {time}.", { n: left, time: lapTime(r.targetMs) })
+        : t("Every corner perfect.")
       : s.mode === "season"
         ? t("Beat {time} to take pole.", { time: lapTime(s.rivalMs ?? 0) })
         : top

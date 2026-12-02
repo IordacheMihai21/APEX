@@ -4,7 +4,7 @@ import { t } from "./i18n";
 import { CATALOG } from "./game/catalog";
 import { OUTLINES } from "./game/outlines";
 import type { Condition } from "@apex/engine";
-import { CONDITION_NAME, conditionOf, type DailyRecord, bestMedal, dailyNumber, loadDaily, msToNextDay, shareText } from "./modes/daily";
+import { CONDITION_NAME, conditionOf, type DailyRecord, bestMedal, dailyNumber, loadDaily, msToNextDay, shareText, poleLap } from "./modes/daily";
 import { GRADE_EMOJI } from "./modes/grading";
 
 import { MEDAL_NAME } from "./modes/medals";
@@ -115,7 +115,7 @@ export function dailyShare(daily: DailyRecord) {
 
 /** How a finished day reads: its best medal, or Pole and the lap it came on. */
 export function dayHeadline(daily: DailyRecord): string {
-  if (daily.status === "won") return t("Pole on lap {n}", { n: daily.laps.length });
+  if (daily.status === "won") return t("Pole on lap {n}", { n: poleLap(daily) });
   const m = bestMedal(daily);
   if (daily.archive) return m ? t(MEDAL_NAME[m]) : t("No medal");
   return m ? t("{medal} today", { medal: t(MEDAL_NAME[m]) }) : t("No medal today");

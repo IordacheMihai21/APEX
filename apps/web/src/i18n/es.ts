@@ -1296,4 +1296,5 @@ export const ES: Record<string, string> = {
   "Circuits": "Circuitos",
   "Live since": "En marcha desde",
   "Press kit": "Kit de prensa",
+  "Every corner perfect: pole is yours. {n} laps left to chase the perfect lap, {time}.": "Todas las curvas perfectas: la pole es tuya. Te quedan {n} vueltas para ir a por la vuelta perfecta, {time}.",
 };

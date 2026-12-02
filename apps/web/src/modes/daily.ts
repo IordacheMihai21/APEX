@@ -51,7 +51,7 @@ export function recordHint(rec: DailyRecord): DailyRecord {
 /** Stop for the day before the laps run out: the best lap so far stands, and its medal counts for the streak. */
 export function endDay(rec: DailyRecord): DailyRecord {
   if (rec.status !== "playing" || rec.laps.length === 0) return rec;
-  const next: DailyRecord = { ...rec, status: "lost", ended: true };
+  const next: DailyRecord = { ...rec, status: poleLap(rec) ? "won" : "lost", ended: true };
   saveDaily(next);
   return next;
 }
@@ -113,11 +113,20 @@ export function saveDaily(rec: DailyRecord) {
   }
 }
 
+/** The lap that took pole (every corner purple), 1-based; 0 if none has. */
+export function poleLap(rec: Pick<DailyRecord, "laps">): number {
+  return rec.laps.findIndex((l) => l.grades.length > 0 && l.grades.every((g) => g === "purple")) + 1;
+}
+
+/**
+ * A lap of the day. Pole (every corner within 0.05 s of the perfect line) is kept from the lap that took it, but the day
+ * goes on: the perfect lap is still a few hundredths away, and the board is by lap time, so the laps left are worth
+ * driving. The day ends with the last lap, or when the player ends it.
+ */
 export function recordLap(rec: DailyRecord, lap: DailyLap, knots: number[]): DailyRecord {
   if (rec.status !== "playing") return rec;
   const laps = [...rec.laps, lap];
-  const won = lap.grades.every((g) => g === "purple");
-  const status = won ? "won" : laps.length >= DAILY_LAPS ? "lost" : "playing";
+  const status = laps.length >= DAILY_LAPS ? (poleLap({ laps }) ? "won" : "lost") : "playing";
   const fastest = rec.laps.every((l) => lap.lapTimeMs < l.lapTimeMs);
   const next = { ...rec, laps, status, knots, bestKnots: fastest ? knots : rec.bestKnots } as DailyRecord;
   saveDaily(next);
