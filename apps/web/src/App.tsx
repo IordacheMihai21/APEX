@@ -50,6 +50,7 @@ const Privacy = lazy(() => fresh(() => import("./ui/Privacy")).then((m) => ({ de
 const Archive = lazy(() => fresh(() => import("./ui/Archive")).then((m) => ({ default: m.Archive })));
 const PitStop = lazy(() => fresh(() => import("./ui/PitStop")).then((m) => ({ default: m.PitStop })));
 const About = lazy(() => fresh(() => import("./content/Guides")).then((m) => ({ default: m.About })));
+const PrizeRules = lazy(() => fresh(() => import("./content/PrizeRules")).then((m) => ({ default: m.PrizeRules })));
 const Contact = lazy(() => fresh(() => import("./content/Guides")).then((m) => ({ default: m.Contact })));
 const Press = lazy(() => fresh(() => import("./content/Guides")).then((m) => ({ default: m.Press })));
 const HowToPlayIndex = lazy(() => fresh(() => import("./content/Guides")).then((m) => ({ default: m.HowToPlayIndex })));
@@ -80,7 +81,7 @@ const HigherLower = lazy(() => fresh(() => import("./ui/HigherLower")).then((m) 
 
 /** A screen with its own address: a game's page or an info page (both declared in games/registry). */
 type Mini = GamePage | InfoPage;
-type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { kind: "reaction" } | { kind: "mystery" } | { kind: "higher-lower" } | { kind: "make-the-corner" } | { kind: "corner-order" } | { kind: "speed-trap" } | { kind: "line-up" } | { kind: "aerial" } | { kind: "backmarker" } | { kind: "grid-contexto" } | { kind: "pit-stop" } | { kind: "archive" } | { kind: "records" } | { kind: "championship" } | { kind: "champions" } | { kind: "numbers" } | { kind: "fastest" } | { kind: "team" } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
+type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "prize-rules" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { kind: "reaction" } | { kind: "mystery" } | { kind: "higher-lower" } | { kind: "make-the-corner" } | { kind: "corner-order" } | { kind: "speed-trap" } | { kind: "line-up" } | { kind: "aerial" } | { kind: "backmarker" } | { kind: "grid-contexto" } | { kind: "pit-stop" } | { kind: "archive" } | { kind: "records" } | { kind: "championship" } | { kind: "champions" } | { kind: "numbers" } | { kind: "fastest" } | { kind: "team" } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
 
 /** A practice link (?play=practice&track=…&cond=…), as the circuit guides use. */
 function practiceFromQuery(search: string): Screen | null {
@@ -118,13 +119,14 @@ function screenFromPath(pathname: string): Screen | null {
   if (p === "corner") return { kind: "play", mode: "corner", trackId: weeklyCorner().trackId };
   if (isMini(p)) return { kind: p };
   const c = parseContent(p);
-  if (c) return c.page === "about" ? { kind: "about" } : c.page === "contact" ? { kind: "contact" } : c.page === "press" ? { kind: "press" } : c.page === "updates" ? { kind: "updates" } : c.page === "circuits" ? { kind: "circuits", id: c.id } : c.page === "trivia" ? { kind: "trivia", id: c.id } : c.page === "learn" ? { kind: "learn", slug: c.slug } : c.page === "corners" ? { kind: "corners", slug: c.slug } : { kind: "howto", game: c.game };
+  if (c) return c.page === "about" ? { kind: "about" } : c.page === "contact" ? { kind: "contact" } : c.page === "press" ? { kind: "press" } : c.page === "prize-rules" ? { kind: "prize-rules" } : c.page === "updates" ? { kind: "updates" } : c.page === "circuits" ? { kind: "circuits", id: c.id } : c.page === "trivia" ? { kind: "trivia", id: c.id } : c.page === "learn" ? { kind: "learn", slug: c.slug } : c.page === "corners" ? { kind: "corners", slug: c.slug } : { kind: "howto", game: c.game };
   return null;
 }
 function asContent(s: Screen): ContentPage | null {
   if (s.kind === "about") return { page: "about" };
   if (s.kind === "contact") return { page: "contact" };
   if (s.kind === "press") return { page: "press" };
+  if (s.kind === "prize-rules") return { page: "prize-rules" };
   if (s.kind === "howto") return { page: "howto", game: s.game };
   if (s.kind === "circuits") return { page: "circuits", id: s.id };
   if (s.kind === "trivia") return { page: "trivia", id: s.id };
@@ -346,6 +348,8 @@ export function App() {
           <Contact />
         ) : screen.kind === "press" ? (
           <Press />
+        ) : screen.kind === "prize-rules" ? (
+          <PrizeRules />
         ) : screen.kind === "howto" ? (
           screen.game ? <HowToPlayGuide id={screen.game} /> : <HowToPlayIndex />
         ) : screen.kind === "circuits" ? (

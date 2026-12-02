@@ -6,6 +6,7 @@ import { GAMES, type GamePage, type InfoPage, game, todayProgress } from "../gam
 import { playStreak } from "../games/profile";
 import { InstallBand } from "./Install";
 import { RoadBand } from "./RoadBand";
+import { CommunityBand } from "./CommunityBand";
 import { Championship } from "./Championship";
 import type { GameTrack } from "@apex/engine";
 import { CATALOG } from "../game/catalog";
@@ -766,6 +767,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
     <div className="hub relative h-full overflow-x-hidden overflow-y-auto">
       <TodayBar daily={daily} onAction={onAction} />
       <StreakRisk day={today} onAction={onAction} />
+      <CommunityBand />
       <VegasBand />
       {week && (
         <p className="border-b border-line bg-board px-4 py-2 text-center text-[13px] text-paint/90">

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { LANG, t } from "../i18n";
+import { LANG, t, withLang } from "../i18n";
 import { CATALOG } from "../game/catalog";
 import { OUTLINES } from "../game/outlines";
 import { dailyCondition, dailyNumber, dailyTrack, dateKey } from "../modes/schedule";
@@ -187,7 +187,7 @@ export function ChampionshipPage() {
   const value = (r: ChampionRow) => `${r.gps} GP`;
   const note = (r: ChampionRow) => (r.streak > 1 ? t("{n} in a row", { n: r.streak }) : undefined);
   return (
-    <Page title={`${t("Championship")} ${month.charAt(0).toUpperCase()}${month.slice(1)}`} kicker={t("Most Grands Prix this month")} note={t("A Grand Prix is a day you play a daily game. The winner gets €25 and a place in the Hall of Champions. Ties go to whoever brought more friends who played this month with their invite link, then to the longer run of days in a row.")}>
+    <Page title={`${t("Championship")} ${month.charAt(0).toUpperCase()}${month.slice(1)}`} kicker={t("Most Grands Prix this month")} note={t("A Grand Prix is a day you play a daily game. The winner gets $25 and a place in the Hall of Champions. Ties go to whoever completed more sets (all five daily games in a day), then to the longer run of days in a row.")}>
       {rows && rows.length > 0 ? (
         <>
           <Stats>
@@ -205,7 +205,10 @@ export function ChampionshipPage() {
       ) : (
         <Status state={rows === undefined ? undefined : rows === null ? null : "empty"} empty={t("No names in this month's standings yet. Be the first.")} />
       )}
-      <a href="/champions" className={`${secondaryBtn} mt-8 w-full`}>
+      <a href={withLang("/prize-rules")} className={`${secondaryBtn} mt-8 w-full`}>
+        {t("Prize rules")}
+      </a>
+      <a href="/champions" className={`${secondaryBtn} mt-3 w-full`}>
         {t("Hall of Champions")}
       </a>
       <Footer mine={mine} />
