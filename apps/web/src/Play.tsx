@@ -903,7 +903,7 @@ function ResultSheet({
     const top = s.mode === "daily" && !r.allPurple ? worst[0] : undefined;
     body = r.allPurple
       ? s.mode === "daily" && left > 0
-        ? t("Every corner perfect: pole is yours. {n} laps left to chase the perfect lap, {time}.", { n: left, time: lapTime(r.targetMs) })
+        ? t(left === 1 ? "Every corner perfect: pole is yours. {n} lap left to chase the perfect lap, {time}." : "Every corner perfect: pole is yours. {n} laps left to chase the perfect lap, {time}.", { n: left, time: lapTime(r.targetMs) })
         : t("Every corner perfect.")
       : s.mode === "season"
         ? t("Beat {time} to take pole.", { time: lapTime(s.rivalMs ?? 0) })
@@ -972,7 +972,7 @@ function ResultSheet({
             <Roll text={lapTime(r.lapTimeMs)} className="wide text-[34px] text-paint" />
           </div>
           <div className={`plate-in cut-l num px-3 py-1.5 text-[15px] font-bold ${r.allPurple ? "bg-purple text-night" : "bg-graphite text-paint"}`}>
-            {r.allPurple ? t("Perfect") : delta(r.deltaTargetMs)}
+            {delta(r.deltaTargetMs)}
           </div>
         </div>
     </>

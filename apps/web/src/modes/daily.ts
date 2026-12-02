@@ -8,8 +8,8 @@ export { LAUNCH, RACE_WEEKENDS, dailyCondition, dailyNumber, dailyTrack, dateKey
 
 /**
  * Daily Quali: one circuit per day for everyone, 6 laps. Each lap earns a medal
- * by lap time (Bronze, Silver, Gold); an all-purple lap is Pole and ends the
- * day. The streak counts days with at least Bronze.
+ * by lap time (Bronze, Silver, Gold); an all-purple lap is Pole, and the day
+ * goes on. The streak counts days with at least Bronze.
  */
 export const DAILY_LAPS = 6;
 const KEY = "apex.daily.v1";
