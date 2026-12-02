@@ -187,7 +187,7 @@ function Sheet({ rounds }: { rounds: DeepRound[] }) {
 }
 
 /**
- * Deep cut: five F1 questions a day, 25 seconds each. Type a name, pick it from the list; a right answer scores more
+ * Backmarker (first called Deep cut): five F1 questions a day, 25 seconds each. Type a name, pick it from the list; a right answer scores more
  * the fewer players gave it.
  */
 export function DeepCut() {
@@ -215,7 +215,7 @@ export function DeepCut() {
 
   const ask = () => {
     if (done || modalOpen()) return;
-    gameStarted("deep-cut", "daily");
+    gameStarted("backmarker", "daily");
     save(OPEN_KEY, { day: dateKey(), round: rounds.length });
     started.current = performance.now();
     setQuery("");
@@ -242,7 +242,7 @@ export function DeepCut() {
       });
     }
     if (deepDone(next)) {
-      gameFinished("deep-cut", "daily", { score: band(deepScore(next)) });
+      gameFinished("backmarker", "daily", { score: band(deepScore(next)) });
       window.setTimeout(() => setFinish(true), 4200); // after the climb and the day's sheet have played
     }
   };
@@ -282,8 +282,8 @@ export function DeepCut() {
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
-              <h1 className="wide text-[clamp(26px,6vw,52px)] leading-none text-paint">{t("Deep cut")}</h1>
-              <HowToPlay game="deep-cut" />
+              <h1 className="wide text-[clamp(26px,6vw,52px)] leading-none text-paint">{t("Backmarker")}</h1>
+              <HowToPlay game="backmarker" />
             </div>
             <p className="mt-1.5 text-[14px] text-steel md:mt-2 md:text-[15px]">{t("Any right answer scores. The rarer it is, the more.")}</p>
           </div>
@@ -374,7 +374,7 @@ export function DeepCut() {
                     <p className="text-[15px] text-paint">{last.top ?? common}</p>
                     {rare.length > 0 && (
                       <>
-                        <p className="caption mt-3">{t("Deep cuts you could have said")}</p>
+                        <p className="caption mt-3">{t("Rare answers you could have said")}</p>
                         <p className="text-[15px] text-paint">{rare.join(", ")}</p>
                       </>
                     )}
@@ -400,13 +400,13 @@ export function DeepCut() {
         {done && <Sheet rounds={rounds} />}
       </div>
 
-      <GameAbout id="deep-cut" />
+      <GameAbout id="backmarker" />
       <AdBelow />
 
       {finish && done && (
         <FinishCard
-          game="deep-cut"
-          eyebrow={t("Deep cut #{n}", { n: dailyNumber() })}
+          game="backmarker"
+          eyebrow={t("Backmarker #{n}", { n: dailyNumber() })}
           title={deepVerdict(score)}
           tone={score >= 300 ? "win" : score >= 180 ? "neutral" : "loss"}
           value={String(score)}
@@ -417,7 +417,7 @@ export function DeepCut() {
             [t("Average"), st.average !== null ? String(Math.round(st.average)) : "-"],
             [t("Best"), st.best !== null ? String(st.best) : "-"],
           ]}
-          shareText={deepShare(rounds, shareLink("/deep-cut", "share-deep-cut"))}
+          shareText={deepShare(rounds, shareLink("/backmarker", "share-backmarker"))}
           daily="set of questions"
           onClose={() => setFinish(false)}
         />
@@ -426,5 +426,5 @@ export function DeepCut() {
   );
 }
 
-const TIER_LINE: Record<DeepGrade, string> = { purple: "Podium. Hardly anyone said that.", green: "In the points: a good deep cut.", yellow: "Midfield: plenty said it too.", red: "Backmarker: everyone said it.", miss: "" };
+const TIER_LINE: Record<DeepGrade, string> = { purple: "Podium. Hardly anyone said that.", green: "In the points: a good rare answer.", yellow: "Midfield: plenty said it too.", red: "Stuck in the pack: everyone said it.", miss: "" };
 const band = (s: number) => (s >= 400 ? "400-500" : s >= 300 ? "300-399" : s >= 200 ? "200-299" : s >= 100 ? "100-199" : "0-99");

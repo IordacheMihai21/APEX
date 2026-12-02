@@ -25,7 +25,7 @@ import { ORDER_TRIES, orderDoneDays, orderOver, orderSolved, orderTries } from "
 import { ROUNDS as DEEP_ROUNDS, deepDone, deepDoneDays, deepRounds, deepScore } from "../modes/deepcut";
 import { contextoDay, contextoDoneDays, contextoOver } from "../modes/contexto";
 
-export type GameId = "quali" | "mystery" | "pit-stop" | "higher-lower" | "make-the-corner" | "corner-order" | "speed-trap" | "line-up" | "aerial" | "deep-cut" | "grid-contexto" | "reaction";
+export type GameId = "quali" | "mystery" | "pit-stop" | "higher-lower" | "make-the-corner" | "corner-order" | "speed-trap" | "line-up" | "aerial" | "backmarker" | "grid-contexto" | "reaction";
 
 /** Where a game stands today, for the "Today" bar and the hub. */
 export interface TodayStatus {
@@ -382,15 +382,15 @@ export const GAMES: GameDef[] = [
     doneDays: aerialDoneDays,
   },
   {
-    id: "deep-cut",
-    name: "Deep cut",
-    short: "Deep cut",
-    route: "/deep-cut",
+    id: "backmarker",
+    name: "Backmarker",
+    short: "Backmarker",
+    route: "/backmarker",
     cadence: "daily",
     inDailySet: false,
     tagline: "Five F1 questions: the rarer your answer, the more it scores",
     blurb: "Five Formula 1 questions, 25 seconds each. Any right answer scores, but the fewer players gave it, the more.",
-    title: "Deep cut: F1 questions where rare answers win | Lapdle",
+    title: "Backmarker: F1 questions where rare answers win | Lapdle",
     howTo: {
       steps: [
         "Each question asks for one name: a driver who won at Monaco, a team someone raced for, a circuit in a country.",
@@ -400,13 +400,13 @@ export const GAMES: GameDef[] = [
       tip: "Everyone says Hamilton. Think of the driver nobody else will.",
     },
     guide: {
-      intro: "Deep cut is a daily Formula 1 quiz where the obvious answer is the weakest one: any right answer scores, but rare ones score most.",
+      intro: "Backmarker is a daily Formula 1 quiz where the obvious answer is the weakest one: any right answer scores, but rare ones score most.",
       scoring:
         "Each day brings five questions, the same for everyone, with 25 seconds for each. Type a name and pick it from the list. A right answer scores up to 100 points, depending on how many other players gave the same answer that day: an answer nobody else gave scores 100, one that half the players gave scores about 30. Until enough players have answered, the share is estimated from how well known each answer is. A wrong answer or a timeout scores nothing. The facts come from F1DB, the open Formula 1 database (CC BY 4.0), and count World Championship races since 1950 (not the Indianapolis 500).",
       tips: [
         "The first name that comes to mind is the one everyone gives. Take a second and go deeper.",
         "Think of short careers, one-off winners and the drivers of the 1970s and 80s.",
-        "Don't run out the clock looking for the perfect deep cut: a common right answer still beats a wrong one.",
+        "Don't run out the clock looking for the perfect rare answer: a common right answer still beats a wrong one.",
       ],
     },
     today(day = dateKey()) {

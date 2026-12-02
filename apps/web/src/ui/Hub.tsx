@@ -322,7 +322,7 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
   const trapToday = game("speed-trap").today();
   const lineupToday = game("line-up").today();
   const aerialToday = game("aerial").today();
-  const deepToday = game("deep-cut").today();
+  const deepToday = game("backmarker").today();
   const contextoToday = game("grid-contexto").today();
   const reaction = loadReaction();
   const pit = loadPitStop();
@@ -453,9 +453,9 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
       ),
     },
     {
-      game: "deep-cut" as const,
-      title: game("deep-cut").name,
-      blurb: game("deep-cut").blurb,
+      game: "backmarker" as const,
+      title: game("backmarker").name,
+      blurb: game("backmarker").blurb,
       status: deepToday.state === "done" ? t("Today {result}. Back tomorrow.", { result: deepToday.label }) : deepToday.state === "playing" ? deepToday.label : t("New today"),
       cta: deepToday.state === "done" ? t("See today's answers") : t("Go deep"),
       art: (

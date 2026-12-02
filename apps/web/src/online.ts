@@ -425,7 +425,7 @@ export async function recordGame(day: string, game: string): Promise<void> {
   await rpc<null>("record_game", { p_day: day, p_device: id, p_game: game });
 }
 
-/** How a Deep cut answer compares with the other players' (null: offline or unreachable). */
+/** How a Backmarker answer compares with the other players' (null: offline or unreachable). */
 export interface AnswerCount {
   same: number;
   total: number;

@@ -68,10 +68,10 @@ export const GAME_ABOUT: Record<GameId, { about: string[]; learn: string[] }> = 
     ],
     learn: ["learning-a-circuit"],
   },
-  "deep-cut": {
+  "backmarker": {
     about: [
       "Every Formula 1 fan knows the famous names: the world champions, the record holders, the drivers on the posters. Behind them are more than seven hundred others who started a World Championship race since 1950, many of them for a season or two, some of them winners on one unforgettable afternoon.",
-      "Deep cut rewards knowing that wider grid. Each question has many right answers, and the one everybody gives is worth the least. The drivers who won a single Grand Prix, the teams a journeyman raced for, the circuits a country has long since stopped using: those are the answers that score.",
+      "Backmarker rewards knowing that wider grid. Each question has many right answers, and the one everybody gives is worth the least. The drivers who won a single Grand Prix, the teams a journeyman raced for, the circuits a country has long since stopped using: those are the answers that score.",
     ],
     learn: ["learning-a-circuit"],
   },

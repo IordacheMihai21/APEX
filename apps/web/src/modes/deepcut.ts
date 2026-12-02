@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { dailyNumber, dateKey } from "./daily";
 
 /**
- * Deep cut: five Formula 1 questions a day, the same for everyone, 25 seconds each. Any right answer scores, but the
+ * Backmarker (first called Deep cut): five Formula 1 questions a day, the same for everyone, 25 seconds each. Any right answer scores, but the
  * fewer players gave the same one, the more: Hamilton for "a world champion" scores little, Jochen Rindt a lot.
  * The questions and their right answers come from F1DB (game/deepcut.json, from
  * tools/track-builder/src/build-deepcut.ts), each answer with a guess at how often players would give it. That guess
@@ -115,9 +115,9 @@ export const deepGrade = (r: DeepRound): DeepGrade => (!r.right ? "miss" : r.poi
 
 const SQUARE: Record<DeepGrade, string> = { purple: "🟪", green: "🟩", yellow: "🟨", red: "🟥", miss: "⬛" };
 export function deepShare(rounds: DeepRound[], link: string, key = dateKey()): string {
-  return `${t("Lapdle Deep cut #{n}", { n: dailyNumber(key) })} ${deepScore(rounds)}/${ROUNDS * 100}\n${rounds.map((r) => SQUARE[deepGrade(r)]).join("")}\n${link}`;
+  return `${t("Lapdle Backmarker #{n}", { n: dailyNumber(key) })} ${deepScore(rounds)}/${ROUNDS * 100}\n${rounds.map((r) => SQUARE[deepGrade(r)]).join("")}\n${link}`;
 }
 
 export function deepVerdict(score: number): string {
-  return t(score >= 400 ? "Paddock historian" : score >= 300 ? "Deep cut" : score >= 180 ? "Knows the grid" : "Highlights viewer");
+  return t(score >= 400 ? "Paddock historian" : score >= 300 ? "Grid expert" : score >= 180 ? "Knows the grid" : "Highlights viewer");
 }

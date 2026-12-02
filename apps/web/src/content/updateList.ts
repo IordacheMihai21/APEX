@@ -7,6 +7,12 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-02",
+    title: "Deep cut is now Backmarker",
+    body: ["Same game, new name: five F1 questions a day where the answer hardly anyone gives scores the most, like spotting a backmarker. Your scores and streak carry over, and the old address still works."],
+    links: [["Play Backmarker", "/backmarker"]],
+  },
+  {
+    date: "2026-12-02",
     title: "Snappier taps on the circuit map",
     body: ["While you set your line, the 3D lap now gets ready only in the pauses between your taps, so the map and the corner buttons answer straight away, up to five times faster on slower phones."],
   },
@@ -79,11 +85,11 @@ export const UPDATES: Update[] = [
   },
   {
     date: "2026-11-29",
-    title: "New game: Deep cut",
+    title: "New game: Backmarker",
     body: [
       "Five Formula 1 questions a day, 25 seconds each: a driver who won at Monaco, a team someone raced for, a circuit in a country. Any right answer scores, but the fewer players gave the same one, the more it's worth, up to 100 points a question.",
     ],
-    links: [["Play Deep cut", "/deep-cut"]],
+    links: [["Play Backmarker", "/backmarker"]],
   },
   {
     date: "2026-11-24",

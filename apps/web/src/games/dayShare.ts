@@ -20,7 +20,7 @@ const DONE_MARK: Partial<Record<GameId, string>> = {
   "speed-trap": "📸",
   "line-up": "🧩",
   aerial: "🛰️",
-  "deep-cut": "🔎",
+  "backmarker": "🔎",
   "grid-contexto": "🎯",
 };
 

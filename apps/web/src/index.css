@@ -1249,7 +1249,7 @@ canvas {
   color: var(--color-ink);
 }
 
-/* ---- Deep cut (ui/DeepCut.tsx) ---------------------------------------------------------------------------------- */
+/* ---- Backmarker (ui/DeepCut.tsx) ---------------------------------------------------------------------------------- */
 /* the question stage: broadcast scanlines over slow speed streaks */
 .dc-stage {
   position: relative;

@@ -117,7 +117,7 @@ export function Legal() {
           </p>
           <p>Circuit facts (lengths, corners, first Grand Prix, race laps, 2025 pole times) are public facts, checked against official race pages and public references.</p>
           <p>
-            Line-up's and Deep cut's drivers, teams, cars, circuits and records come from{" "}
+            Line-up's and Backmarker's drivers, teams, cars, circuits and records come from{" "}
             <a className="underline decoration-line underline-offset-4 hover:decoration-paint" href="https://github.com/f1db/f1db" target="_blank" rel="noreferrer">
               F1DB
             </a>
