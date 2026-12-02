@@ -37,7 +37,7 @@ export const SOCIAL = (
     ["instagram", "Instagram", import.meta.env.VITE_SOCIAL_INSTAGRAM || "https://www.instagram.com/_lapdle_/"],
     ["tiktok", "TikTok", import.meta.env.VITE_SOCIAL_TIKTOK || "https://www.tiktok.com/@lapdle"],
     ["youtube", "YouTube", import.meta.env.VITE_SOCIAL_YOUTUBE || "https://www.youtube.com/channel/UClwpAdPnzT9MULmni5hQj_w"],
-    ["discord", "Discord", import.meta.env.VITE_SOCIAL_DISCORD],
+    ["discord", "Discord", import.meta.env.VITE_SOCIAL_DISCORD || "https://discord.gg/aJezacnX3z"],
   ] as const
 )
   .filter(([, , url]) => typeof url === "string" && /^https:\/\//.test(url))
