@@ -65,7 +65,7 @@ export function contentMeta(c: ContentPage): { title: string; description: strin
   if (c.page === "contact")
     return {
       title: "Contact Lapdle: bugs, ideas and questions | Lapdle",
-      description: "How to reach the people who make Lapdle: email, Instagram and TikTok, for bug reports, ideas, Championship prizes, press and partnerships.",
+      description: "How to reach the people who make Lapdle: email, Discord, Instagram and TikTok, for bug reports, ideas, Championship prizes, press and partnerships.",
     };
   if (c.page === "updates")
     return {
