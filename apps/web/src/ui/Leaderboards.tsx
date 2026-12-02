@@ -191,7 +191,8 @@ export function ChampionshipPage() {
       {rows && rows.length > 0 ? (
         <>
           <Stats>
-            <Stat label={t("Drivers")} value={String(rows.length)} />
+            {/* the page loads at most 500 rows: past that, "500+" */}
+            <Stat label={t("Drivers")} value={rows.length >= 500 ? "500+" : String(rows.length)} />
             <Stat label={t("Leader")} value={value(rows[0])} tone="var(--color-yellow)" />
             <Stat label={t("Days left")} value={String(daysLeft)} />
             <Stat label={t("Your place")} value={me ? `P${me.pos}` : "-"} tone={me ? "var(--color-ink)" : undefined} />
