@@ -7,6 +7,7 @@ import { playStreak } from "../games/profile";
 import { InstallBand } from "./Install";
 import { RoadBand } from "./RoadBand";
 import { CommunityBand } from "./CommunityBand";
+import { RecordChallenge } from "./RecordChallenge";
 import { Championship } from "./Championship";
 import type { GameTrack } from "@apex/engine";
 import { CATALOG } from "../game/catalog";
@@ -768,6 +769,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
       <TodayBar daily={daily} onAction={onAction} />
       <StreakRisk day={today} onAction={onAction} />
       <CommunityBand />
+      <RecordChallenge />
       <VegasBand />
       {week && (
         <p className="border-b border-line bg-board px-4 py-2 text-center text-[13px] text-paint/90">

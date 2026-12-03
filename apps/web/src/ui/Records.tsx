@@ -7,6 +7,7 @@ import { CONDITION_NAME, LAUNCH, dailyCondition, dailyNumber, dailyTrack } from 
 import { type BoardDay, type LapRecord, ONLINE, fetchRecentBoards, fetchRecords } from "../online";
 import { LANG, t, withLang } from "../i18n";
 import { delta, lapTime } from "./format";
+import { RecordChallenge } from "./RecordChallenge";
 
 const fmt = new Intl.DateTimeFormat(LANG === "es" ? "es" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
 const dateOf = (day: string) => fmt.format(new Date(`${day}T12:00:00`));
@@ -55,6 +56,8 @@ export function Records() {
         <p className="mt-3 max-w-[60ch] text-[15px] text-steel">
           {t("The fastest Daily Quali lap ever driven on each circuit, timed by the server, against the perfect lap the physics allows. A circuit gets a record the first day it comes up in those conditions.")}
         </p>
+
+        <div className="mt-6 -mx-4 md:-mx-8"><RecordChallenge /></div>
 
         <section aria-labelledby="records-h" className="mt-8">
           <h2 id="records-h" className="wide text-[24px] leading-none text-paint">
