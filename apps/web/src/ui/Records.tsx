@@ -8,6 +8,7 @@ import { type BoardDay, type LapRecord, ONLINE, fetchRecentBoards, fetchRecords 
 import { LANG, t, withLang } from "../i18n";
 import { delta, lapTime } from "./format";
 import { RecordChallenge } from "./RecordChallenge";
+import { SOCIAL } from "../legal";
 
 const fmt = new Intl.DateTimeFormat(LANG === "es" ? "es" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
 const dateOf = (day: string) => fmt.format(new Date(`${day}T12:00:00`));
@@ -58,6 +59,8 @@ export function Records() {
         </p>
 
         <div className="mt-6 -mx-4 md:-mx-8"><RecordChallenge /></div>
+
+        <ClaimCircuit records={records.state === "ok" ? records.data : []} />
 
         <section aria-labelledby="records-h" className="mt-8">
           <h2 id="records-h" className="wide text-[24px] leading-none text-paint">
@@ -121,6 +124,44 @@ export function Records() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Practice any other circuit against its live dry benchmark and share a challenge link for a community spotlight. */
+function ClaimCircuit({ records }: { records: LapRecord[] }) {
+  const [trackId, setTrackId] = useState("spa");
+  const circuits = CIRCUITS.filter((c) => c.id !== "monza");
+  const target = records.find((r) => r.trackId === trackId && r.condition === "dry");
+  const discord = SOCIAL.find((site) => site.id === "discord");
+  const name = nameOf(trackId);
+
+  return (
+    <section id="claim-circuit" aria-labelledby="claim-circuit-h" className="mt-6 scroll-mt-6 border border-line bg-board p-4 md:p-5">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h2 id="claim-circuit-h" className="wide text-[22px] leading-none text-paint">{t("Claim a circuit")}</h2>
+          <p className="mt-2 max-w-[65ch] text-[14px] leading-snug text-steel">
+            {t("Pick another circuit, chase its dry benchmark in Free Practice, and share your best lap for a community spotlight. Official records come from the scheduled Daily Quali.")}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex min-w-[170px] flex-col gap-1 text-[13px] text-steel">
+            {t("Circuit")}
+            <select value={trackId} onChange={(event) => setTrackId(event.target.value)} className="min-h-11 border border-paint/25 bg-night px-3 text-[15px] text-paint focus-visible:outline-2 focus-visible:outline-ink">
+              {circuits.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <div className="min-w-[105px] pb-1">
+            <span className="block text-[13px] text-steel">{t("Dry record")}</span>
+            <span className="num wide text-[20px] text-purple">{target ? lapTime(target.lapMs) : "—"}</span>
+          </div>
+          <a href={`${withLang("/")}?play=practice&track=${trackId}`} className="inline-flex min-h-11 items-center justify-center bg-ink px-4 text-[14px] font-bold text-night hover:bg-ink-hot">
+            {t("Drive {circuit}", { circuit: name })}
+          </a>
+        </div>
+      </div>
+      {discord && <a href={discord.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-[14px] text-paint underline decoration-paint/40 underline-offset-4 hover:decoration-paint">{t("Share your lap on Discord")}</a>}
+    </section>
   );
 }
 
