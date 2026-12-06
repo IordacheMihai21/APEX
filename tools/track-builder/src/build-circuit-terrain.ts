@@ -29,6 +29,102 @@ const COARSE = 20;
 const MARGIN = 500;
 const FLAT_IN = 24;
 const FLAT_TO = 75;
+/** how steep the ground beside the track may rise or fall from the road (per metre beyond FLAT_IN); null leaves it */
+const SIDE_SLOPE: Record<string, number | null> = { spa: 0.22, monaco: null };
+const SIDE_SLOPE_DEFAULT = 0.35;
+/** the steepest the road gets (rise per metre); real climbs above 10%: Spa's Raidillon, Monaco's Beau Rivage; Monza and Yas Marina are all but flat (the park's treetops and the hotel shook their profiles) */
+const MAX_GRADE: Record<string, number> = { spa: 0.15, monaco: 0.14, monza: 0.03, "yas-marina": 0.02 };
+
+/**
+ * Where the surface heights wobble under the trees (a forest circuit), the road is made to climb or fall steadily
+ * between its real high and low points (lap metres from the start line, each found as the profile's own extreme within
+ * 300 m of the given place), then lightly smoothed; `keep` stretches keep their own short-scale shape (Eau Rouge).
+ * Spa: a crest after the line before La Source, the Eau Rouge dip about 1.0 km, the top at Les Combes about 2.4 km, the bottom at Stavelot about 5.2 km
+ * (about 102 m between them; see docs/DATA_SOURCES.md).
+ */
+interface Shape {
+  /** turning points in order round the lap: [lap metres, "low" | "high"] */
+  turns: [number, "low" | "high"][];
+  /** stretches (lap metres) left as measured */
+  keep: [number, number][];
+}
+const SHAPES: Record<string, Shape> = {
+  spa: { turns: [[250, "high"], [1000, "low"], [2450, "high"], [5150, "low"]], keep: [[700, 1500]] },
+};
+
+/** No stretch steeper than `max` (rise per metre): an over-steep step is shared out between its neighbours, round the lap. */
+export function capGradient(profile: number[], step: number, max: number): void {
+  const N = profile.length;
+  const lim = max * step;
+  for (let pass = 0; pass < 400; pass++) {
+    let moved = false;
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      const d = profile[j] - profile[i];
+      if (Math.abs(d) <= lim) continue;
+      const fix = (Math.abs(d) - lim) / 2;
+      profile[i] += Math.sign(d) * fix;
+      profile[j] -= Math.sign(d) * fix;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+}
+
+/** Pool-adjacent-violators: the closest non-decreasing sequence (least squares) */
+function isotonic(v: number[]): number[] {
+  const blocks: { sum: number; n: number }[] = [];
+  for (const x of v) {
+    blocks.push({ sum: x, n: 1 });
+    while (blocks.length > 1 && blocks[blocks.length - 2].sum / blocks[blocks.length - 2].n > blocks[blocks.length - 1].sum / blocks[blocks.length - 1].n) {
+      const b = blocks.pop()!;
+      blocks[blocks.length - 1].sum += b.sum;
+      blocks[blocks.length - 1].n += b.n;
+    }
+  }
+  return blocks.flatMap((b) => Array(b.n).fill(b.sum / b.n));
+}
+
+export function reshape(profile: number[], step: number, shape: Shape): void {
+  const N = profile.length;
+  const at = (m: number) => ((Math.round(m / step) % N) + N) % N;
+  // the real extremes, near where they're expected
+  const idx = shape.turns.map(([m, kind]) => {
+    let best = at(m);
+    for (let k = at(m - 300); k !== at(m + 300); k = (k + 1) % N) if (kind === "low" ? profile[k] < profile[best] : profile[k] > profile[best]) best = k;
+    return { i: best, kind };
+  });
+  const kept = (i: number) => shape.keep.some(([a, b]) => i * step >= a && i * step <= b);
+  const orig = profile.slice();
+  // between each turning point and the next (round the lap), monotone towards it
+  for (let t = 0; t < idx.length; t++) {
+    const a = idx[t];
+    const b = idx[(t + 1) % idx.length];
+    const len = (b.i - a.i + N) % N;
+    const seg = Array.from({ length: len + 1 }, (_, k) => orig[(a.i + k) % N]);
+    const up = b.kind === "high";
+    const fit = up ? isotonic(seg) : isotonic(seg.map((x) => -x)).map((x) => -x);
+    for (let k = 0; k <= len; k++) {
+      const i = (a.i + k) % N;
+      if (!kept(i)) profile[i] = fit[k];
+    }
+  }
+  // smoothing (sigma 90 m) outside the kept stretches, blending into them: a long climb, not a cliff in the data
+  const s = 90 / step;
+  const w = Math.ceil(3 * s);
+  const flat = profile.slice();
+  for (let i = 0; i < N; i++) {
+    if (kept(i)) continue;
+    let sum = 0;
+    let wt = 0;
+    for (let k = -w; k <= w; k++) {
+      const g = Math.exp(-(k * k) / (2 * s * s));
+      sum += g * flat[(i + k + N) % N];
+      wt += g;
+    }
+    profile[i] = sum / wt;
+  }
+}
 
 const root = resolve(import.meta.dirname, "../../..");
 const outDir = resolve(root, "apps/web/src/game/circuit3d");
@@ -67,11 +163,16 @@ for (const id of ids) {
   // the lap's height profile
   const around = [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15], [10, 10], [-10, 10], [10, -10], [-10, -10]];
   const raw = await Promise.all(cl.map(async ([x, y]) => Math.min(...(await Promise.all(around.map(([a, b]) => elevation(...ll(x + a, y + b))))))));
-  const sigma = 18 / step;
+  // smoothed over 60 m (the surface heights carry roofs and treetops, which rocked the road up and down every 100 m on
+  // circuits that are really flat); a circuit with a shape of its own takes it after (Spa)
+  const sigma = (SHAPES[id] ? 18 : 60) / step;
   const w = Math.ceil(3 * sigma);
   const kernel = Array.from({ length: 2 * w + 1 }, (_, k) => Math.exp(-((k - w) ** 2) / (2 * sigma * sigma)));
   const ksum = kernel.reduce((a, b) => a + b, 0);
   const profile = raw.map((_, i) => kernel.reduce((a, kv, k) => a + kv * raw[(i + k - w + N) % N], 0) / ksum);
+  const shape = SHAPES[id];
+  if (shape) reshape(profile, step, shape);
+  capGradient(profile, step, MAX_GRADE[id] ?? 0.1);
   const zero = profile[0];
 
   // the grid
@@ -98,6 +199,30 @@ for (const id of ids) {
     v.sort((p, q) => p - q);
     return v[Math.floor(v.length / 4)];
   });
+  // Under a forest the surface heights are the treetops: the ground beside the track rose like a valley's sides. Within
+  // reach of the track the ground may climb or fall from the road by at most SIDE_SLOPE per metre beyond FLAT_IN (real
+  // banks and hillsides keep their shape, a wall of treetops doesn't)
+  const side = id in SIDE_SLOPE ? SIDE_SLOPE[id] : SIDE_SLOPE_DEFAULT;
+  if (side !== null) {
+    const sub = Array.from({ length: Math.ceil(N / 4) }, (_, k) => k * 4);
+    for (let j = 0; j < cny; j++)
+      for (let i = 0; i < cnx; i++) {
+        const x = x0 + i * COARSE;
+        const y = y0 + j * COARSE;
+        let best = 0;
+        let bd = Infinity;
+        for (const k of sub) {
+          const d = (cl[k][0] - x) ** 2 + (cl[k][1] - y) ** 2;
+          if (d < bd) {
+            bd = d;
+            best = k;
+          }
+        }
+        const reach = side * Math.max(0, Math.sqrt(bd) - FLAT_IN);
+        const k = j * cnx + i;
+        soft[k] = Math.min(profile[best] + reach, Math.max(profile[best] - reach, soft[k]));
+      }
+  }
   const softAt = (x: number, y: number) => {
     const fx = Math.min(cnx - 1.001, Math.max(0, (x - x0) / COARSE));
     const fy = Math.min(cny - 1.001, Math.max(0, (y - y0) / COARSE));

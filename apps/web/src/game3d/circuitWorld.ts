@@ -1,13 +1,18 @@
 import { yieldToPlayer } from "./quiet";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CONDITION_CARS, type GameTrack, prepareTrack, resolveLine, simulateLap } from "@apex/engine";
 import type { SceneryData } from "../game/surroundings";
 import { FLORA_BY_TRACK, type Species, pickSpecies } from "../game/trees";
 import { type StandParts, buildCrowd, buildGrandstand } from "./grandstand";
 import { type TreeInstance, type TreeKind, buildTreeImpostors } from "./treeImpostors";
+import { buildBanking, ovalChain } from "./monzaBanking";
+import { ferrisWheel, observationTower } from "./landmarks3d";
 import { type Station, extrude, groundAt, inside, polygon, setGround, smooth, strip, toWorld, wall } from "./geometry";
 import { type Surfaces, bandAlpha, boardTextures, distanceBoard, fenceAlpha, kerbTexture, surfaceTextures } from "./textures";
+import concreteBarrierUrl from "./assets/concrete-road-barrier-polyhaven.glb?url";
+import startGantryUrl from "./assets/start-finish-gantry-innerscene.glb?url";
 
 /**
  * A whole circuit in 3D, for the full lap (Daily Quali): the real ground under it, the road all the way round with its
@@ -107,7 +112,64 @@ export interface CircuitWorldOptions {
   city?: boolean;
   /** a night race: lit windows in the glazed blocks and the pit building */
   night?: boolean;
+  /** this circuit's own trackside colours: its kerb stripes and the painted strip outside the exit kerbs */
+  look?: TrackLook;
 }
+
+export interface TrackLook {
+  kerb: [string, string];
+  /** the painted run-off strip beyond the exit kerbs, and how far out it reaches (m) */
+  apron: string;
+  apronTo: number;
+  /** a dense forest (the Ardennes): woods planted closer together, and more trees drawn */
+  forest?: boolean;
+  /** the asphalt photo's brightness (r, g, b multipliers; 7 is the default grey): an older, darker, warmer surface */
+  asphalt?: [number, number, number];
+  /** the grass photo's tint: a lusher green */
+  grass?: string;
+  /** the trees' colour (r, g, b multipliers on the scanned trees) */
+  trees?: [number, number, number];
+  /** armco all round, no Tecpro blocks or boards (the Ardennes look) */
+  armco?: boolean;
+  /** asphalt run-off out to the barrier on the outside of corners, instead of gravel */
+  paved?: boolean;
+  /** the run-off asphalt's tint */
+  runoff?: string;
+  /** the grandstand seats' colour, how full the stands are (1 = the default crowd), the pit building's walls */
+  seats?: string;
+  crowd?: number;
+  pits?: string;
+  /** the houses' wall colour (default: the mixed building walls) */
+  houses?: string;
+}
+
+/** circuits with their own trackside paint (the others keep red and white kerbs and green astroturf) */
+export const TRACK_LOOKS: Record<string, TrackLook> = {
+  // Spa: red and yellow kerbs, and the wide green-blue painted run-off at the exits
+  spa: { kerb: ["#c8241c", "#e8c21a"], apron: "#4f9e8c", apronTo: 6, forest: true, asphalt: [4.85, 4.8, 4.7], grass: "#a8cdaa", trees: [0.92, 1.06, 0.86], armco: true, paved: true, runoff: "#9c968e", seats: "#5d636b", crowd: 0.3, pits: "#9a9fa3", houses: "#e9e6df" },
+  // Monza: red and white kerbs, the green scraping strip, in the woods of the royal park; a new, dark surface (2024); the tifosi fill it
+  monza: { kerb: ["#c8241c", "#e8e6df"], apron: "#3c8a4a", apronTo: 4, forest: true, asphalt: [5.6, 5.6, 5.6], grass: "#d4e2c4" },
+  // Imola: in the park beside the river, the hills wooded; red tiles on the houses
+  imola: { kerb: ["#c8241c", "#e8e6df"], apron: "#3c8a4a", apronTo: 3.5, forest: true, grass: "#d0e0c0", houses: "#e3d6bf" },
+  // Silverstone: old airfield, wide open, lush English grass, big paved run-offs
+  silverstone: { kerb: ["#c8241c", "#e8e6df"], apron: "#2f8a45", apronTo: 4, grass: "#cfe2bf", paved: true, runoff: "#b4b0aa" },
+  // Suzuka: red and white kerbs, gravel traps, wooded hills round the figure of eight
+  suzuka: { kerb: ["#c8241c", "#e8e6df"], apron: "#2f8a45", apronTo: 3.5, grass: "#cfe0bf", trees: [0.9, 1.02, 0.86] },
+  // Zandvoort: in the dunes by the North Sea: pale, sandy dune grass, gravel, few trees
+  zandvoort: { kerb: ["#c8241c", "#e8e6df"], apron: "#2f8a45", apronTo: 3.5, grass: "#e9e6c8", trees: [0.95, 0.98, 0.85] },
+  // Hungaroring: a dry bowl in summer: straw-coloured grass, dusty
+  hungaroring: { kerb: ["#c8241c", "#e8e6df"], apron: "#3a8a4c", apronTo: 3.5, grass: "#e8e2bc", trees: [1.02, 1.0, 0.84], houses: "#e6dccb" },
+  // Red Bull Ring: wide asphalt run-offs in the Styrian hills, forest on the slopes
+  "red-bull-ring": { kerb: ["#c8241c", "#e8e6df"], apron: "#2f8a45", apronTo: 4, forest: true, grass: "#d2e4c2", paved: true, runoff: "#a9a6a2" },
+  // Barcelona: Mediterranean, dry and pale, paved run-offs
+  barcelona: { kerb: ["#c8241c", "#e8e6df"], apron: "#2f8a45", apronTo: 4, grass: "#e6e2c2", paved: true, runoff: "#b8b2a8", houses: "#ece2cf" },
+  // Interlagos: green and yellow kerbs (Brazil's colours)
+  interlagos: { kerb: ["#2e8b3e", "#f0c81c"], apron: "#2f8a45", apronTo: 3.5, grass: "#d6e4c0" },
+  // Austin: red, white and blue stripes painted on the run-off; dry Texas grass
+  austin: { kerb: ["#c8241c", "#e8e6df"], apron: "#2c4f9e", apronTo: 5, grass: "#e6e2c2", paved: true, runoff: "#aaa59e" },
+  // Yas Marina: paved run-offs, desert all round
+  "yas-marina": { kerb: ["#c8241c", "#e8e6df"], apron: "#2f8a45", apronTo: 4, paved: true, runoff: "#b0aaa2" },
+};
 
 /** the circuits in the middle of a city, whose map stops at the circuit's edge */
 export const CITY_CIRCUITS = new Set(["interlagos"]);
@@ -309,7 +371,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
   await yieldToPage();
   mark("distance-ready");
   // ---- the ground: the real terrain, a fine mesh along the track and a coarse one to the edge, and a plain beyond
-  const grassMat = keep(new THREE.MeshStandardMaterial({ map: photo.grass.map, normalMap: photo.grass.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1, vertexColors: true, color: o.wet ? "#a0ae98" : "#e4ead5" }));
+  const grassMat = keep(new THREE.MeshStandardMaterial({ map: photo.grass.map, normalMap: photo.grass.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1, vertexColors: true, color: o.wet ? "#a0ae98" : o.look?.grass ?? "#e4ead5" }));
   // mown grass: as at a real circuit, the verges are cut in stripes that run with the track, light and dark by the way
   // the mower laid the blades; they fade out away from the circuit, where the grass is left longer
   grassMat.onBeforeCompile = (sh) => {
@@ -317,14 +379,19 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       .replace("#include <common>", "#include <common>\nattribute float trackDist;\nvarying float vTrackDist;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTrackDist = trackDist;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vTrackDist;")
+      .replace("#include <common>", "#include <common>\nvarying float vTrackDist;\nfloat gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gNoise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), u.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), u.x), u.y); }")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
         float band = vTrackDist / 7.5;
         float stripe = smoothstep(0.42, 0.58, abs(fract(band) - 0.5) * 2.0);
         float near = 1.0 - smoothstep(60.0, 95.0, vTrackDist);
-        diffuseColor.rgb *= mix(1.0, 0.9 + 0.17 * stripe, near * step(9.0, vTrackDist));`,
+        diffuseColor.rgb *= mix(1.0, 0.9 + 0.17 * stripe, near * step(9.0, vTrackDist));
+        // a meadow isn't one colour: drier and lusher patches over tens of metres, and greyer, duller with distance
+        vec2 gp = vMapUv;
+        float lush = gNoise(gp * 0.035) * 0.65 + gNoise(gp * 0.11) * 0.35;
+        diffuseColor.rgb *= 0.7 + 0.45 * lush;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), 0.24 + 0.16 * smoothstep(80.0, 400.0, vTrackDist));`,
       );
   };
   grassMat.customProgramCacheKey = () => "lapdle-mown-grass";
@@ -446,7 +513,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       normalScale: new THREE.Vector2(o.wet ? 0.35 : 0.8, o.wet ? 0.35 : 0.8),
       roughness: o.wet ? 0.4 : 0.86,
       envMapIntensity: o.wet ? 0.8 : 0.4,
-      color: new THREE.Color().setScalar(o.wet ? 2.6 : 7),
+      color: o.look?.asphalt && !o.wet ? new THREE.Color(...o.look.asphalt) : new THREE.Color().setScalar(o.wet ? 2.6 : 7),
     }),
   );
   // the photo repeats every 2.5 m, and a car at speed covers about that in a frame, so the road seemed to crawl: patches
@@ -471,16 +538,18 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         float patchy = aNoise(mUv * vec2(0.9, 0.035)) * 0.6 + aNoise(mUv * vec2(0.25, 0.11)) * 0.4;
         float fine = aNoise(mUv * vec2(3.0, 0.6));
         diffuseColor.rgb *= 0.82 + 0.3 * patchy + 0.06 * fine;`,
-      );
+      )
+      // older tarmac is polished smoother than new: a dull sheen in the worn patches, matt where it's fresh
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n        roughnessFactor *= 0.86 + 0.22 * patchy;");
   };
   asphaltMat.customProgramCacheKey = () => "lapdle-asphalt-patches";
-  const runoffMat = keep(new THREE.MeshStandardMaterial({ map: tex.runoff, roughness: wetRough(0.9), envMapIntensity: 0.3 }));
+  const runoffMat = keep(new THREE.MeshStandardMaterial({ map: tex.runoff, roughness: wetRough(0.9), envMapIntensity: 0.3, color: !o.wet ? o.look?.runoff ?? "#ffffff" : "#ffffff" }));
   const gravelMat = keep(new THREE.MeshStandardMaterial({ map: photo.gravel.map, normalMap: photo.gravel.normal, roughness: 1, color: o.wet ? "#a99a7c" : "#d6c4a0" }));
   const paintMat = keep(new THREE.MeshStandardMaterial({ color: "#efefea", roughness: wetRough(0.6), polygonOffset: true, polygonOffsetFactor: -2 }));
-  const kerbTex = keep(kerbTexture());
+  const kerbTex = keep(kerbTexture(o.look?.kerb));
   kerbTex.repeat.set(1 / 5, 1);
   const kerbMat = keep(new THREE.MeshStandardMaterial({ map: kerbTex, roughness: wetRough(0.55) }));
-  const astroMat = keep(new THREE.MeshStandardMaterial({ color: o.wet ? "#2c6a3c" : "#2f8a45", roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1 }));
+  const astroMat = keep(new THREE.MeshStandardMaterial({ color: o.look ? o.look.apron : o.wet ? "#2c6a3c" : "#2f8a45", roughness: o.look ? 0.7 : 0.85, polygonOffset: true, polygonOffsetFactor: -1 }));
   const band = keep(bandAlpha());
   band.repeat.set(1 / 2, 1);
   band.wrapS = THREE.RepeatWrapping;
@@ -623,7 +692,8 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       target.map((t, i) => Math.min(t, clear[i])),
       2,
     );
-    const tarmacTo = barrier.map((b, i) => (o.street ? b : Math.min(outside(i) ? 8 : 2.5, b - 0.4)));
+    // a paved circuit (Spa) runs asphalt out to the barrier on the outside of its corners, no gravel
+    const tarmacTo = barrier.map((b, i) => (o.street ? b : Math.min(outside(i) ? (o.look?.paved ? b - 1.2 : 8) : 2.5, b - 0.4)));
 
     mesh(strip(loop((i, k) => band_(sd, i, -0.42, -0.24, 0.033, 0.033, k))), paintMat);
     mesh(strip(loop((i, k) => band_(sd, i, 0, tarmacTo[i], 0.026, 0.026, k))), runoffMat);
@@ -642,16 +712,24 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       kerbMat,
       { cast: true },
     );
-    mesh(strip(loop((i, k) => (kerbHere(i) && sd.sign !== turn[i] ? band_(sd, i, 1.15, Math.min(3.2, tarmacTo[i]), 0.028, 0.028, k) : null))), astroMat);
+    mesh(strip(loop((i, k) => (kerbHere(i) && sd.sign !== turn[i] ? band_(sd, i, 1.15, Math.min(o.look?.apronTo ?? 3.2, tarmacTo[i]), 0.028, 0.028, k) : null))), astroMat);
 
     // the barrier line, and what stands on it
     const line = loop((i) => at(sd, i, barrier[i]));
     barriers.push(line);
-    const isTec = (i: number) => outside(i);
+    const isTec = (i: number) => !o.look?.armco && outside(i);
+    // a concrete wall, not armco, where a stand or the pits stand right behind the barrier
+    const walled = !o.street && osm
+      ? line.map((_, k) => {
+          const [x, y] = at(sd, k % N, barrier[k % N] + 6);
+          return osm.buildings.some((b) => b.k === "stand" && inside(b.p, x, y));
+        })
+      : null;
+    if (walled) mesh(wall(line.map((p, k) => (walled[k] ? p : null)), 0, 1.9, true), wallMat, { cast: true });
     if (o.street) {
       mesh(wall(line, 0, 1.05, true), wallMat, { cast: true });
     } else {
-      const armco = line.map((p, k) => (isTec(k % N) ? null : p));
+      const armco = line.map((p, k) => (isTec(k % N) || walled?.[k] ? null : p));
       for (const [h0, h1] of [
         [0.4, 0.68],
         [0.76, 1.04],
@@ -690,7 +768,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         posts.push({ x: fenceLine[i][0], y: fenceLine[i][1], h: 4.3 });
       }
     }
-    if (!o.street) {
+    if (!o.street && !o.look?.armco) {
       let run: [number, number][] = [];
       let len = 0;
       for (let i = 1; i < N; i++) {
@@ -725,6 +803,49 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     });
     blocks.castShadow = blocks.receiveShadow = true;
     group.add(blocks);
+  }
+  // Scanned concrete sections beside the start straight on street circuits. One light GLB is shared
+  // by every instance; the procedural wall stays behind it and remains the mobile fallback.
+  if (o.street && o.detail === "full") {
+    try {
+      const asset = await new GLTFLoader().loadAsync(concreteBarrierUrl);
+      let part: THREE.Mesh | null = null;
+      asset.scene.traverse((node) => {
+        if (!part && node instanceof THREE.Mesh) part = node;
+      });
+      if (part) {
+        const source = part as THREE.Mesh;
+        const geo = keep(source.geometry);
+        const mat = keep(source.material as THREE.MeshStandardMaterial);
+        for (const texture of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap]) if (texture && !disposables.includes(texture)) keep(texture);
+        const from = 8;
+        const countPerSide = 16;
+        const sections = new THREE.InstancedMesh(geo, mat, countPerSide * 2);
+        const matrix = new THREE.Matrix4();
+        const rotation = new THREE.Quaternion();
+        const up = new THREE.Vector3(0, 1, 0);
+        let placed = 0;
+        for (let side = 0; side < 2; side++) {
+          const edge = barriers[side];
+          const sd = sides[side];
+          for (let n = 0; n < countPerSide; n++) {
+            const i = Math.min(N - 2, Math.round((from + n * 1.58) / step));
+            const [bx, by] = edge[i];
+            const [ex, ey] = edge[i + 1];
+            const x = bx - sd.nx[i] * 0.18;
+            const y = by - sd.ny[i] * 0.18;
+            rotation.setFromAxisAngle(up, Math.atan2(ey - by, ex - bx));
+            matrix.compose(toWorld(x, y, -0.02), rotation, new THREE.Vector3(1, 1, 1));
+            sections.setMatrixAt(placed++, matrix);
+          }
+        }
+        sections.count = placed;
+        sections.castShadow = sections.receiveShadow = true;
+        group.add(sections);
+      }
+    } catch {
+      // Scenery can still load when this optional model is unavailable.
+    }
   }
   if (posts.length) {
     const inst = new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.045, 0.05, 1, 6)), postMat, posts.length);
@@ -857,6 +978,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     const [nx, ny] = lineNormal(0);
     const span = halfWidth + 3;
     const g = new THREE.Group();
+    const imolaSigns: THREE.Mesh[] = [];
     const beamH = 7;
     for (const sgn of [-1, 1]) {
       const post = new THREE.Mesh(keep(new THREE.BoxGeometry(0.6, beamH + 1.4, 0.6)), darkMat);
@@ -894,6 +1016,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         sign.position.set(0, beamH + 0.72, facing * 0.405);
         if (facing < 0) sign.rotation.y = Math.PI;
         g.add(sign);
+        imolaSigns.push(sign);
       }
     }
     for (let k = 0; k < 5; k++) {
@@ -909,13 +1032,44 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     g.traverse((m) => {
       if (m instanceof THREE.Mesh) m.castShadow = true;
     });
-    // its x along the normal (across the track), its +z towards the grid (back down the lap)
-    g.position.copy(toWorld(cl[0][0], cl[0][1], 0));
-    g.rotation.y = Math.atan2(ny, nx);
-    const back = toWorld(cl[N - 4][0], cl[N - 4][1]).sub(g.position);
-    const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion);
-    if (facing.dot(back) < 0) g.rotation.y += Math.PI;
-    group.add(g);
+    // The full scene uses a downloaded CC0 truss and light panel. Its painted start line was removed
+    // from the GLB so the existing road markings stay aligned with the lap. Phones keep the simpler gantry.
+    let gantry: THREE.Group = g;
+    if (o.detail === "full") {
+      try {
+        const asset = await new GLTFLoader().loadAsync(startGantryUrl);
+        const imported = asset.scene;
+        imported.scale.x = (span * 2) / 17.4;
+        const seen = new Set<THREE.BufferGeometry | THREE.Material>();
+        imported.traverse((node) => {
+          if (!(node instanceof THREE.Mesh)) return;
+          node.castShadow = true;
+          node.receiveShadow = true;
+          for (const resource of [node.geometry, ...(Array.isArray(node.material) ? node.material : [node.material])]) {
+            if (!seen.has(resource)) {
+              seen.add(resource);
+              keep(resource);
+            }
+          }
+        });
+        for (const sign of imolaSigns) {
+          imported.add(sign);
+          sign.position.y = 6.75;
+          sign.position.z = Math.sign(sign.position.z) * 0.405;
+          sign.scale.x = 1 / imported.scale.x;
+        }
+        gantry = imported;
+      } catch {
+        // The procedural gantry is ready if the optional scenery asset cannot load.
+      }
+    }
+    // Its x runs across the track; +z faces the grid behind the start line.
+    gantry.position.copy(toWorld(cl[0][0], cl[0][1], 0));
+    gantry.rotation.y = Math.atan2(ny, nx);
+    const back = toWorld(cl[N - 4][0], cl[N - 4][1]).sub(gantry.position);
+    const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(gantry.quaternion);
+    if (facing.dot(back) < 0) gantry.rotation.y += Math.PI;
+    group.add(gantry);
   }
 
   // the flags wave: one clock for all of them, set by update()
@@ -1070,19 +1224,84 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
   mark("surroundings-start");
   // ---- the surroundings (OpenStreetMap)
   const inBox = (x: number, y: number) => x > gx0 && x < gx1 && y > gy0 && y < gy1;
-  const offTrack = (x: number, y: number, r = 30) => trackDist(x, y) > r;
+  // trees keep 30 m from the centre line; in a dense forest (the Ardennes) they come in to the barrier line along the
+  // straights, where the barriers stand 13 m from the edge (never near a corner and its run-off)
+  const offTrack = (x: number, y: number, r = 30) => {
+    const d = trackDist(x, y);
+    if (d > r) return true;
+    if (!o.look?.forest || r !== 30 || d < halfWidth + 16) return false;
+    const [i] = nearestIndex(x, y, 40);
+    return i >= 0 && turn[i] === 0 && turn[(i + 10) % N] === 0 && turn[(i - 10 + N) % N] === 0;
+  };
   const flora = FLORA_BY_TRACK[track.id] ?? "temperate";
-  const trees: { x: number; y: number; s: Species; h: number; tint: number; d: number }[] = [];
+  const trees: { x: number; y: number; s: Species; h: number; tint: number; d: number; low?: boolean }[] = [];
   let seed = 7;
   const rnd = () => {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  const plant = (x: number, y: number) => {
+  // a dense forest is planted over the map's woods, which often run over houses: keep a yard clear round every building
+  const homes = o.look?.forest && osm
+    ? osm.buildings.map((b) => {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let i = 0; i < b.p.length; i += 2) [x0, x1, y0, y1] = [Math.min(x0, b.p[i]), Math.max(x1, b.p[i]), Math.min(y0, b.p[i + 1]), Math.max(y1, b.p[i + 1])];
+        return [x0 - 12, y0 - 12, x1 + 12, y1 + 12];
+      })
+    : [];
+  // Spa: the white house at the bottom of Eau Rouge, on the right beyond the stream (no map has it this close to the
+  // track, so it's placed from the onboard: 1,060 m into the lap, 30 m off the edge)
+  const eauRouge = o.look?.forest && track.id === "spa"
+    ? (() => {
+        const i = Math.round(1060 / step) % N;
+        const j = (i + 2) % N;
+        const dx = cl[j][0] - cl[i][0];
+        const dy = cl[j][1] - cl[i][1];
+        const l = Math.hypot(dx, dy) || 1;
+        const off = halfWidth + 30;
+        return { x: cl[i][0] + (dy / l) * off, y: cl[i][1] - (dx / l) * off, a: Math.atan2(dy, dx) };
+      })()
+    : null;
+  if (eauRouge) (homes as number[][]).push([eauRouge.x - 16, eauRouge.y - 16, eauRouge.x + 16, eauRouge.y + 16]);
+  // Monza: the old oval's banked curves, from the map's other raceway; no trees on them
+  const banking = track.id === "monza" && osm
+    ? buildBanking(ovalChain(osm.raceway.filter((r) => !r.pit).map((r) => r.p)), {
+        halfWidth,
+        near: (x, y) => {
+          const [i] = nearestIndex(x, y, 60);
+          if (i < 0) return null;
+          const j = (i + 2) % N;
+          const dx = cl[j][0] - cl[i][0];
+          const dy = cl[j][1] - cl[i][1];
+          const l = Math.hypot(dx, dy) || 1;
+          return { d: Math.hypot(x - cl[i][0], y - cl[i][1]), dir: [dx / l, dy / l] };
+        },
+      })
+    : null;
+  if (banking) for (const [x, y] of banking.footprint) (homes as number[][]).push([x - 12, y - 12, x + 12, y + 12]);
+  // the famous landmarks the map marks (as in 2D): big wheels, one per site; at Austin the observation tower, the mapped
+  // tower nearest the circuit. Wheels turned to face the track; no trees on them (Spielberg's bull is left out: it
+  // stands behind the main grandstand, out of sight from the track)
+  const toCl = (x: number, y: number) => {
+    let best = Infinity, bx = 0, by = 0;
+    for (const [cx, cy] of cl) {
+      const d = (cx - x) ** 2 + (cy - y) ** 2;
+      if (d < best) [best, bx, by] = [d, cx - x, cy - y];
+    }
+    return { d: Math.sqrt(best), dx: bx, dy: by };
+  };
+  const marks = osm ? osm.landmarks : [];
+  const wheelList = marks.filter((l) => l.k === "wheel").sort((a, b) => b.r - a.r);
+  const landmarks = [
+    ...wheelList.filter((w, i) => !wheelList.slice(0, i).some((q) => (q.x - w.x) ** 2 + (q.y - w.y) ** 2 < 120 * 120)),
+    ...(track.id === "austin" ? marks.filter((l) => l.k === "tower").sort((a, b) => toCl(a.x, a.y).d - toCl(b.x, b.y).d).slice(0, 1) : []),
+  ];
+  for (const l of landmarks) (homes as number[][]).push([l.x - 30, l.y - 30, l.x + 30, l.y + 30]);
+  const plant = (x: number, y: number, low = false) => {
     if (!inBox(x, y) || !offTrack(x, y)) return;
-    const s = pickSpecies(flora, rnd());
+    if (homes.some((h) => x > h[0] && x < h[2] && y > h[1] && y < h[3])) return;
+    const s = low ? "broad" : pickSpecies(flora, rnd());
     const h = s === "conifer" ? 16 + rnd() * 14 : s === "palm" ? 7 + rnd() * 7 : 11 + rnd() * 12;
-    trees.push({ x, y, s, h, tint: rnd(), d: trackDist(x, y) });
+    trees.push({ x, y, s, h, tint: rnd(), d: trackDist(x, y), low });
   };
   const blockers: number[][] = [];
   const standSpots: THREE.Vector3[] = [];
@@ -1115,7 +1334,11 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         const bx = area[(i + 2) % area.length];
         const by = area[(i + 3) % area.length];
         const len = Math.hypot(bx - ax, by - ay);
-        for (let d = 0; d < len; d += 6) plant(ax + ((bx - ax) * d) / len + (rnd() - 0.5) * 3, ay + ((by - ay) * d) / len + (rnd() - 0.5) * 3);
+        for (let d = 0; d < len; d += o.look?.forest ? 4 : 6) {
+          plant(ax + ((bx - ax) * d) / len + (rnd() - 0.5) * 3, ay + ((by - ay) * d) / len + (rnd() - 0.5) * 3);
+          // a dense forest's edge: a lower row of leafy trees in front, filling in under the crowns
+          if (o.look?.forest && d % 8 < 4) plant(ax + ((bx - ax) * d) / len + (rnd() - 0.5) * 2, ay + ((by - ay) * d) / len + (rnd() - 0.5) * 2, true);
+        }
       }
       let minX = Infinity;
       let minY = Infinity;
@@ -1129,7 +1352,8 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       }
       // row by row: where the row crosses the area's edge, once, then the points between the crossings (testing each
       // point against a forest of thousands of vertices held a phone for seconds)
-      for (let y = minY; y < maxY; y += 11) {
+      const gap = o.look?.forest ? 7 : 11;
+      for (let y = minY; y < maxY; y += gap) {
         const yr = y + 4;
         const xs: number[] = [];
         for (let i = 0, j = area.length - 2; i < area.length; j = i, i += 2) {
@@ -1139,14 +1363,35 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         }
         if (xs.length < 2) continue;
         xs.sort((a, b) => a - b);
-        for (let x = minX; x < maxX; x += 11) {
-          const px = x + rnd() * 8;
-          const py = y + rnd() * 8;
+        for (let x = minX; x < maxX; x += gap) {
+          const px = x + rnd() * (gap - 3);
+          const py = y + rnd() * (gap - 3);
           let inSpan = false;
           for (let k = 0; k + 1 < xs.length && xs[k] <= px; k += 2) if (px <= xs[k + 1]) inSpan = true;
           if (inSpan) plant(px, py);
         }
       }
+    }
+    // the Ardennes: where a wood reaches within 50 m of the track, it runs on to the barrier line instead of stopping at
+    // OpenStreetMap's edge, so the lap runs between walls of trees
+    if (o.look?.forest) {
+      const woods = (osm.areas.wood ?? []).map((a) => {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let i = 0; i < a.length; i += 2) [x0, x1, y0, y1] = [Math.min(x0, a[i]), Math.max(x1, a[i]), Math.min(y0, a[i + 1]), Math.max(y1, a[i + 1])];
+        return { a, box: [x0, y0, x1, y1] };
+      });
+      const inWood = (x: number, y: number) => woods.some(({ a, box }) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] && inside(a, x, y));
+      // the buildings aren't blockers yet (they come later), so their footprints are tested here too
+      const busy = (x: number, y: number) => blockers.some((b) => inside(b, x, y)) || osm.buildings.some((b) => inside(b.p, x, y));
+      for (const sd of sides)
+        for (let i = 0; i < N; i += Math.max(1, Math.round(5 / step))) {
+          const [wx, wy] = at(sd, i, 50);
+          if (!inWood(wx, wy)) continue;
+          for (let d = 16; d < 50; d += 5) {
+            const [x, y] = at(sd, i, d + (rnd() - 0.5) * 3);
+            if (!busy(x, y)) plant(x + (rnd() - 0.5) * 3, y + (rnd() - 0.5) * 3, d < 22 && rnd() < 0.5);
+          }
+        }
     }
     for (const area of osm.areas.scrub ?? []) for (let i = 0; i < area.length; i += 8) plant(area[i], area[i + 1]);
     for (let i = 0; i < osm.trees.length; i += 2) plant(osm.trees[i], osm.trees[i + 1]);
@@ -1188,11 +1433,18 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     const imolaTowerGlass = track.id === "imola" ? keep(new THREE.MeshStandardMaterial({ color: "#293b43", roughness: 0.28, metalness: 0.22, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })) : null;
     const imolaTowerRed = track.id === "imola" ? keep(new THREE.MeshStandardMaterial({ color: "#af2d2b", roughness: 0.62, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })) : null;
     const standWallMat = keep(new THREE.MeshStandardMaterial({ map: photo.architecture.concrete, color: "#c8cbca", roughness: 0.9, side: THREE.DoubleSide }));
-    const seatMat = keep(new THREE.MeshStandardMaterial({ color: "#284a86", roughness: 0.6 }));
+    // Spa: grey seats, half full (as the reference onboard looks under cloud), not a wall of colour
+    const seatMat = keep(new THREE.MeshStandardMaterial({ color: o.look?.seats ?? "#284a86", roughness: 0.6 }));
     const crowdStands: StandParts["people"][] = [];
     // a light roof: its underside is all in shade, so a little light of its own keeps it from going black
     const canopyMat = keep(new THREE.MeshStandardMaterial({ map: photo.architecture.roof, color: "#c9ced2", emissive: "#4a4e54", roughness: 0.72, metalness: 0.15, side: THREE.DoubleSide }));
-    const pitsMat = keep(new THREE.MeshStandardMaterial({ map: keep(glazingTexture()), color: "#e4e2dc", roughness: 0.6, side: THREE.DoubleSide }));
+    // southern Europe and Brazil roof their houses in red clay tiles; elsewhere slate grey
+    const tileRoof = ["imola", "monza", "barcelona", "interlagos", "hungaroring"].includes(track.id);
+    const houseRoofMat = keep(new THREE.MeshStandardMaterial({ color: tileRoof ? "#9a4a34" : "#4a4d52", roughness: 0.8, side: THREE.DoubleSide }));
+    const houseWallMat = keep(new THREE.MeshStandardMaterial({ color: o.look?.houses ?? "#e9e6df", roughness: 0.92, side: THREE.DoubleSide }));
+    const pitsMat = keep(new THREE.MeshStandardMaterial({ map: keep(glazingTexture()), color: o.look?.pits ?? "#e4e2dc", roughness: 0.6, side: THREE.DoubleSide }));
+    // a pit building: a dark band of glass along its upper floor
+    const pitGlass = !o.street ? keep(new THREE.MeshStandardMaterial({ color: "#252c31", roughness: 0.25, metalness: 0.3, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })) : null;
     if (o.night) {
       // after dark, the panes glow: most offices lit warm, the pit building's garages all bright
       officeMat.emissiveMap = keep(litWindowsTexture(0.55));
@@ -1221,7 +1473,15 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       cx /= flat.length / 2;
       cy /= flat.length / 2;
       blockers.push(flat);
-      if (b.k === "stand") {
+      // a "stand" hundreds of metres long beside the start line is the pit building with its roof terraces (Spa's is
+      // mapped so): built as the pits, not as seats
+      let kind = b.k;
+      if (kind === "stand") {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let i = 0; i < flat.length; i += 2) [x0, x1, y0, y1] = [Math.min(x0, flat[i]), Math.max(x1, flat[i]), Math.min(y0, flat[i + 1]), Math.max(y1, flat[i + 1])];
+        if (Math.hypot(x1 - x0, y1 - y0) > 250 && Math.hypot(cx - cl[0][0], cy - cl[0][1]) < 200) kind = "pits";
+      }
+      if (kind === "stand") {
         // a real grandstand: tiers of concrete, rows of seats, people in them, a roof on the deep ones
         const [ti] = nearestIndex(cx, cy, 400);
         const tx = ti >= 0 ? cl[ti][0] - cx : 0;
@@ -1229,7 +1489,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         const d = Math.hypot(tx, ty) || 1;
         let base = Infinity;
         for (let i = 0; i < flat.length; i += 2) base = Math.min(base, groundAt(flat[i], flat[i + 1]));
-        const stand = buildGrandstand(flat, [-tx / d, -ty / d], Math.max(6, b.h), base, rnd, o.detail === "full" ? 0.74 : 0.3);
+        const stand = buildGrandstand(flat, [-tx / d, -ty / d], Math.max(6, b.h), base, rnd, (o.detail === "full" ? 0.74 : 0.3) * (o.look?.crowd ?? 1));
         if (!stand) continue;
         for (const g of stand.concrete) bucket(standWallMat, g);
         for (const g of stand.seats) bucket(seatMat, g);
@@ -1237,15 +1497,25 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         for (const g of stand.roof) bucket(canopyMat, g);
         if (stand.people.length) crowdStands.push(stand.people);
       } else {
-        const h = Math.max(3, b.h);
+        let area2 = 0;
+        for (let i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) area2 += flat[j] * flat[i + 1] - flat[i] * flat[j + 1];
+        const footprint = Math.abs(area2) / 2;
+        // a small building out in the country is a house with a pitched roof, not a flat-topped block
+        const house = !o.street && !CITY_CIRCUITS.has(track.id) && kind !== "pits" && footprint < 700;
+        const h = house ? (footprint < 30 ? 2.8 : Math.min(b.h, 6.5)) : Math.max(3, b.h);
         const e = extrude(flat, () => h);
         if (!e) continue;
         const imolaTower = track.id === "imola" && h > 20 && Math.hypot(cx - cl[0][0], cy - cl[0][1]) < 350;
-        bucket(imolaTower ? imolaTowerWall! : b.k === "pits" ? pitsMat : h >= 7 ? officeMat : wallMats[Math.floor(Math.abs(cx * 7 + cy * 13)) % wallMats.length], e.walls);
+        if (house && footprint >= 30 && flat.length <= 48 && inside(flat, cx, cy)) {
+          const base = Math.min(...Array.from({ length: flat.length / 2 }, (_, k) => groundAt(flat[2 * k], flat[2 * k + 1])));
+          bucket(houseRoofMat, hipRoof(flat, cx, cy, base + h, Math.min(5, Math.sqrt(footprint) * 0.35)));
+        }
+        bucket(imolaTower ? imolaTowerWall! : kind === "pits" ? pitsMat : house && o.look?.houses ? houseWallMat : h >= 7 ? officeMat : wallMats[Math.floor(Math.abs(cx * 7 + cy * 13)) % wallMats.length], e.walls);
         bucket(roofMat, e.roof);
         if (h >= 7) {
           const base = Math.min(...Array.from({ length: flat.length / 2 }, (_, k) => groundAt(flat[2 * k], flat[2 * k + 1])));
           bucket(fasciaMat, buildingFascia(flat, base + h - 0.45, base + h + 0.35));
+          if (kind === "pits" && pitGlass) bucket(pitGlass, buildingFascia(flat, base + h * 0.5, base + h - 0.9));
           if (imolaTower) {
             // White floor slabs, dark horizontal glazing and a red top echo Imola's control tower.
             for (let floor = 0; floor < 5; floor++) bucket(imolaTowerGlass!, buildingFascia(flat, base + 2.3 + floor * 3.4, base + 3.55 + floor * 3.4));
@@ -1321,6 +1591,62 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       for (const g of flat) if (!geos.includes(g)) g.dispose();
       if (merged) mesh(merged, m, { cast: true });
     }
+    if (eauRouge) group.add(chalet(eauRouge.x, eauRouge.y, eauRouge.a, groundAt(eauRouge.x, eauRouge.y), keep));
+    for (const l of landmarks) {
+      const t = toCl(l.x, l.y);
+      const base = groundAt(l.x, l.y) - 0.1;
+      if (l.k === "wheel") group.add(ferrisWheel(l.x, l.y, base, Math.min(60, Math.max(36, l.r * 1.3)), Math.atan2(t.dx, -t.dy), keep));
+      else group.add(observationTower(l.x, l.y, base, keep));
+    }
+    if (banking) {
+      // weathered concrete, out of use since 1969: the running surface a little darker than its walls
+      const bankMat = keep(new THREE.MeshStandardMaterial({ map: photo.architecture.concrete, color: "#9a9890", roughness: 0.95, side: THREE.DoubleSide }));
+      const bankWall = keep(new THREE.MeshStandardMaterial({ map: photo.architecture.concrete, color: "#bdbab2", roughness: 0.92, side: THREE.DoubleSide }));
+      mesh(banking.surface, bankMat, { cast: true });
+      mesh(banking.walls, bankWall, { cast: true });
+      mesh(banking.rail, wallMat, { cast: true });
+    }
+    // Monza: the podium hung out over the main straight from the pit building, by the finish line
+    if (track.id === "monza") {
+      const pit = osm.raceway.find((r) => r.pit);
+      const i = 0;
+      const j = 3;
+      const dx = cl[j][0] - cl[i][0];
+      const dy = cl[j][1] - cl[i][1];
+      const l = Math.hypot(dx, dy) || 1;
+      const [nx, ny] = [dy / l, -dx / l]; // the right of the direction of travel
+      let side = 1;
+      if (pit) {
+        let best = Infinity;
+        for (let k = 0; k < pit.p.length; k += 2) {
+          const d = Math.hypot(pit.p[k] - cl[i][0], pit.p[k + 1] - cl[i][1]);
+          if (d < best) [best, side] = [d, Math.sign((pit.p[k] - cl[i][0]) * nx + (pit.p[k + 1] - cl[i][1]) * ny) || 1];
+        }
+      }
+      const reach = 22; // from beyond the pit lane out to over the near half of the track
+      const cx = cl[i][0] + nx * side * (halfWidth + 22 - reach / 2);
+      const cy = cl[i][1] + ny * side * (halfWidth + 22 - reach / 2);
+      const top = groundAt(cl[i][0], cl[i][1]) + 11;
+      const podium = new THREE.Group();
+      const slabMat = keep(new THREE.MeshStandardMaterial({ color: "#3b3f44", roughness: 0.5, metalness: 0.3 }));
+      const glassMat = keep(new THREE.MeshStandardMaterial({ color: "#9fb4bf", roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.45 }));
+      const add = (g: THREE.BufferGeometry, m: THREE.Material, y: number, z = 0, px = 0) => {
+        const x = new THREE.Mesh(keep(g), m);
+        x.position.set(px, y, z);
+        x.castShadow = x.receiveShadow = true;
+        podium.add(x);
+      };
+      // local x along the straight, z across it (towards the track at -z after the turn below)
+      add(new THREE.BoxGeometry(24, 1.4, reach), slabMat, top - 0.7);
+      add(new THREE.BoxGeometry(24, 1.1, 0.06), glassMat, top + 0.55, -reach / 2);
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.06, 1.1, reach), glassMat, top + 0.55, 0, sx * 12);
+      // a sign band along its front edge
+      add(new THREE.BoxGeometry(24, 1.2, 0.3), keep(new THREE.MeshStandardMaterial({ color: "#c8241c", roughness: 0.6 })), top - 1.9, -reach / 2 + 0.2);
+      podium.position.set(cx, 0, -cy);
+      // turn local -z to point from the pits to the track: world direction (-nx*side, ny*side) in three's (x, -z)
+      podium.rotation.y = Math.atan2(nx * side, -ny * side);
+      group.add(podium);
+    }
     // the crowd, stand by stand: people in full near the camera, simpler ones further off (THREE.LOD picks), each
     // stand culled on its own; the same seed for both, so nobody changes clothes as the camera comes closer
     let people = 0;
@@ -1352,16 +1678,16 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
   // ---- trees: impostors of real scanned trees (game3d/treeImpostors.ts), the nearest to the track first, up to what
   // the device draws easily
   trees.sort((a, b) => a.d - b.d);
-  trees.length = Math.min(trees.length, o.maxTrees ?? (o.detail === "full" ? 30000 : 6000));
+  trees.length = Math.min(trees.length, o.maxTrees ?? (o.detail === "full" ? (o.look?.forest ? 60000 : 30000) : 6000));
   if (o.treeAtlases) {
     const list: TreeInstance[] = trees.map((t) => {
       const conifer = t.s === "conifer";
       const kind: TreeKind = conifer ? (t.tint < 0.7 ? "fir-a" : "fir-b") : "broad-a";
-      const height = conifer ? 17 + t.tint * 12 : 9 + t.tint * 7;
+      const height = t.low ? 5 + t.tint * 4 : conifer ? 17 + t.tint * 12 : 9 + t.tint * 7;
       const p = toWorld(t.x, t.y, -0.15);
       return { kind, x: p.x, y: p.y, z: p.z, height, tint: (t.tint * 7.31) % 1 };
     });
-    const forest = buildTreeImpostors(list, o.treeAtlases);
+    const forest = buildTreeImpostors(list, o.treeAtlases, o.look?.trees);
     group.add(forest.group);
     disposables.push(forest);
   }
@@ -1385,6 +1711,70 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
 }
 
 /** The raised concrete-and-metal edge of a flat roof, following the building's actual OSM footprint. */
+/**
+ * A white two-storey house with a steep grey gable roof, two dormers and rows of dark windows (Spa's house at Eau Rouge).
+ * (x, y) in track metres, `a` the track's direction there (the long side faces the track).
+ */
+function chalet(x: number, y: number, a: number, base: number, keep: <T extends { dispose(): void }>(t: T) => T): THREE.Group {
+  const g = new THREE.Group();
+  const white = keep(new THREE.MeshStandardMaterial({ color: "#efede8", roughness: 0.9 }));
+  const roof = keep(new THREE.MeshStandardMaterial({ color: "#8e9296", roughness: 0.7, side: THREE.DoubleSide }));
+  const dark = keep(new THREE.MeshStandardMaterial({ color: "#2b3034", roughness: 0.35, metalness: 0.2 }));
+  const W = 16, D = 10, H = 6.4, R = 5.2;
+  const box = (w: number, h: number, d: number, m: THREE.Material, px: number, py: number, pz: number) => {
+    const mesh = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, d)), m);
+    mesh.position.set(px, py, pz);
+    mesh.castShadow = mesh.receiveShadow = true;
+    g.add(mesh);
+    return mesh;
+  };
+  box(W, H, D, white, 0, H / 2, 0);
+  // the gable roof: a triangle across the depth, run along the length, overhanging all round
+  const tri = new THREE.Shape([new THREE.Vector2(-D / 2 - 0.6, 0), new THREE.Vector2(D / 2 + 0.6, 0), new THREE.Vector2(0, R)]);
+  const rg = keep(new THREE.ExtrudeGeometry(tri, { depth: W + 1, bevelEnabled: false }));
+  rg.translate(0, 0, -(W + 1) / 2);
+  rg.rotateY(Math.PI / 2);
+  const rm = new THREE.Mesh(rg, roof);
+  rm.position.y = H;
+  rm.castShadow = true;
+  g.add(rm);
+  // white gable ends under the roof
+  const gable = keep(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-D / 2, 0), new THREE.Vector2(D / 2, 0), new THREE.Vector2(0, R - 0.6)])));
+  for (const sx of [-1, 1]) {
+    const m = new THREE.Mesh(gable, white);
+    m.rotation.y = (sx * Math.PI) / 2;
+    m.position.set(sx * (W / 2 + 0.01), H, 0);
+    g.add(m);
+  }
+  // windows: two rows on both long sides, and the dormers on the roof facing the track
+  for (const sz of [-1, 1])
+    for (const fy of [1.6, 4.4])
+      for (let k = -2; k <= 2; k++) box(1.1, 1.4, 0.08, dark, k * 3, fy, sz * (D / 2 + 0.03));
+  for (const k of [-3.5, 3.5]) {
+    box(2.2, 2.0, 2.4, white, k, H + 1.6, -D / 2 + 2.2);
+    box(1.0, 1.1, 0.08, dark, k, H + 1.6, -D / 2 + 0.98);
+  }
+  g.position.set(x, base, -y);
+  // the long side (local x) along the track, the dormer side (-z) towards it
+  g.rotation.y = a;
+  return g;
+}
+
+/** a hipped roof: a slope from every edge of the footprint up to a peak over its middle (houses, chalets) */
+function hipRoof(flat: number[], cx: number, cy: number, top: number, rise: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (let i = 0; i < flat.length; i += 2) {
+    const ax = flat[i], ay = flat[i + 1];
+    const bx = flat[(i + 2) % flat.length], by = flat[(i + 3) % flat.length];
+    pos.push(ax, top, -ay, bx, top, -by, cx, top + rise, -cy);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
+  g.computeVertexNormals();
+  return g;
+}
+
 function buildingFascia(flat: number[], y0: number, y1: number): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];

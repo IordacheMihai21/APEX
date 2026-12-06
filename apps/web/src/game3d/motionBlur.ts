@@ -37,7 +37,10 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   }
   vec4 prev = uPrevViewProj * world;
   vec2 prevUv = prev.xy / prev.w * 0.5 + 0.5;
-  vec2 vel = (uv - prevUv) * uShutter;
+  // sharper in the middle, where the eye is on the road ahead, streaking more towards the edges (the trees and the
+  // barriers going by), as the racing games keep the sense of speed without smearing the braking point
+  float edge = smoothstep(0.12, 0.6, length((uv - 0.5) * vec2(1.4, 1.0)));
+  vec2 vel = (uv - prevUv) * uShutter * mix(0.45, 1.6, edge);
   float len = length(vel);
   if (len < 0.0008) {
     outputColor = inputColor;

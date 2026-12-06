@@ -237,6 +237,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
         sh.uniforms.uHub = { value: hub };
         sh.uniforms.uBand = tyreBand;
         sh.uniforms.uSpin = spinBlur;
+        sh.uniforms.uTreadMid = { value: (box.min.x + box.max.x) / 2 };
         sh.uniforms.uLabel = label;
         sh.vertexShader = sh.vertexShader
           .replace("#include <common>", "#include <common>\nuniform mat4 uHub;\nvarying vec3 vHubPos;\nvarying vec3 vHubNrm;")
@@ -245,6 +246,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
           .replace("#include <common>", `#include <common>
 uniform vec3 uBand;
 uniform float uSpin;
+uniform float uTreadMid;
 varying vec3 vHubPos;
 varying vec3 vHubNrm;
 // The maker's name on the sidewall (a texture: LAPDLE twice round the tyre), large enough to read as it spins past.
@@ -272,6 +274,13 @@ float lettering(float a, float r, float flip) {
             for (int k = 0; k < 10; k++) lt += lettering(ang + uSpin * (float(k) / 9.0 - 0.5), r, flip);
             float sideFace = smoothstep(0.72, 0.9, abs(normalize(vHubNrm).x));
             diffuseColor.rgb = mix(diffuseColor.rgb, uBand, (lt / 10.0) * sideFace * 0.95);
+            // the tread, as on a broadcast: a used slick is matt charcoal, not black, with the grained and rubbered-up bands
+            // running round it (a tyre turning at 40 a second shows no marks along it, only across)
+            float tread = 1.0 - smoothstep(0.35, 0.65, abs(normalize(vHubNrm).x));
+            float across = vHubPos.x * 60.0;
+            float grain = fract(sin(floor(across) * 12.9898) * 43758.5453) * 0.6 + fract(sin(floor(across * 0.37) * 78.233) * 43758.5453) * 0.4;
+            float worn = smoothstep(0.08, 0.0, abs(abs(vHubPos.x - uTreadMid) - 0.08));
+            diffuseColor.rgb = mix(diffuseColor.rgb, max(diffuseColor.rgb, vec3(0.05)) * (1.25 + 0.5 * grain + 0.35 * worn), tread);
 `,
           );
       };
@@ -616,7 +625,8 @@ float lettering(float a, float r, float flip) {
     },
     /** advance the lights' flashing to time t (s) */
     updateLights(t: number) {
-      const level = lightMode === "on" ? 1 : lightMode === "harvest" ? (t * 4) % 1 < 0.5 ? 1 : 0 : lightMode === "clip" ? (t * 10) % 1 < 0.5 ? 1 : 0 : 0;
+      // a steady, readable flash (it strobed): harvesting twice a second, clipping a little quicker
+      const level = lightMode === "on" ? 1 : lightMode === "harvest" ? (t * 2) % 1 < 0.5 ? 1 : 0 : lightMode === "clip" ? (t * 3.5) % 1 < 0.5 ? 1 : 0 : 0;
       applyLights(level);
     },
     /** older name: braking lights the rear (flashing, as harvesting) */

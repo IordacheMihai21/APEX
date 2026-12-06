@@ -59,12 +59,12 @@ export function surfaceTextures(wet: boolean) {
 }
 
 /** Kerb blocks: red and white, 2.5 m each, with a worn, rubbered look and ridges across. */
-export function kerbTexture(): THREE.CanvasTexture {
+export function kerbTexture(colours: [string, string] = ["#c8241c", "#d8d7d0"]): THREE.CanvasTexture {
   const c = draw(128, 64, (g) => {
     const r = rng(5);
     for (const [x, col] of [
-      [0, "#c8241c"],
-      [64, "#d8d7d0"],
+      [0, colours[0]],
+      [64, colours[1]],
     ] as const) {
       g.fillStyle = col;
       g.fillRect(x, 0, 64, 64);

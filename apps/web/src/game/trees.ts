@@ -14,7 +14,7 @@ export type Flora = "temperate" | "conifer" | "mixed" | "mediterranean" | "tropi
 
 /** Share of each species around each circuit (the rest is broadleaf). */
 export const FLORA_BY_TRACK: Record<string, Flora> = {
-  spa: "conifer",
+  spa: "mixed",
   "red-bull-ring": "conifer",
   suzuka: "mixed",
   zandvoort: "mixed",

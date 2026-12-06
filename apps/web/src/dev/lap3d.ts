@@ -68,7 +68,7 @@ async function renderSound(t0: number, t1: number) {
     const t = t0 + f / 30;
     demoFrame(t * 1000);
     const tele = scene.telemetry;
-    snd.update(tele.v, tele.along, { distance: tele.cameraDistance, onboard: tele.onboard }, tele.crowdNear, f / 30);
+    snd.update(tele.v, tele.along, { distance: tele.cameraDistance, onboard: tele.onboard, wall: tele.wallNear }, tele.crowdNear, f / 30);
   }
   const buf = await off.startRendering();
   // 16-bit PCM WAV

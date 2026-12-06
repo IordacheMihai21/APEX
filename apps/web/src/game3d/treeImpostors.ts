@@ -88,6 +88,7 @@ const FRAG = /* glsl */ `
 #include <fog_pars_fragment>
 uniform sampler2D uMap;
 uniform float uFrames;
+uniform vec3 uGrade;
 varying vec3 vWorld;
 varying vec3 vCentre;
 varying float vR;
@@ -131,7 +132,7 @@ void main() {
   vec4 col = mix(mix(a, b, f.x), mix(c, e, f.x), f.y);
   if (col.a < 0.42) discard;
   // back to straight colour; a little variety from tree to tree
-  vec3 rgb = col.rgb / max(col.a, 1e-3) * (0.9 + vTint * 0.2);
+  vec3 rgb = col.rgb / max(col.a, 1e-3) * (0.9 + vTint * 0.2) * uGrade;
   gl_FragColor = vec4(rgb, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -140,7 +141,7 @@ void main() {
 `;
 
 /** One instanced mesh per kind of tree: a quad each, turned to the camera in the shader. */
-export function buildTreeImpostors(trees: TreeInstance[], atlases: Partial<Record<TreeKind, THREE.Texture>>): { group: THREE.Group; dispose(): void } {
+export function buildTreeImpostors(trees: TreeInstance[], atlases: Partial<Record<TreeKind, THREE.Texture>>, grade: [number, number, number] = [1, 1, 1]): { group: THREE.Group; dispose(): void } {
   const group = new THREE.Group();
   const disposables: { dispose(): void }[] = [];
   for (const kind of Object.keys(atlases) as TreeKind[]) {
@@ -172,7 +173,7 @@ export function buildTreeImpostors(trees: TreeInstance[], atlases: Partial<Recor
     const mat = new THREE.ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: FRAG,
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMap: { value: null }, uFrames: { value: m.frames }, uCentreY: { value: m.centreY }, uRadius: { value: m.radius } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMap: { value: null }, uFrames: { value: m.frames }, uCentreY: { value: m.centreY }, uRadius: { value: m.radius }, uGrade: { value: new THREE.Vector3(...grade) } }]),
       fog: true,
       side: THREE.DoubleSide,
     });

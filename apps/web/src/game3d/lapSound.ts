@@ -153,7 +153,7 @@ export class LapSound {
    * Follow the lap: the car's speed (m/s), its acceleration along the track (m/s², minus under braking), how far the
    * camera is from it (m) and whether it's on board, and how near the grandstands are (0 far, 1 beside them).
    */
-  update(v: number, along: number, camera: { distance: number; onboard: boolean }, crowdNear: number, at?: number) {
+  update(v: number, along: number, camera: { distance: number; onboard: boolean; wall?: number }, crowdNear: number, at?: number) {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = at ?? ctx.currentTime;
@@ -213,8 +213,10 @@ export class LapSound {
     if (this.wind) {
       const k = Math.min(1, v / 90);
       // the engine loops carry the onboard's own wind already: only a trace more, or it turns into a hoover
-      this.wind.gain.gain.setTargetAtTime((camera.onboard ? 0.06 : 0.04) * k * k * (camera.onboard ? 1 : far), t, 0.1);
-      this.wind.filter.frequency.setTargetAtTime(400 + 900 * k, t, 0.1);
+      // a barrier or a wall close by throws the rush of air back, louder and brighter (the whoosh along a wall of armco)
+      const wall = (camera.wall ?? 0) * k;
+      this.wind.gain.gain.setTargetAtTime((camera.onboard ? 0.06 : 0.04) * k * k * (camera.onboard ? 1 : far) * (1 + 1.8 * wall), t, 0.08);
+      this.wind.filter.frequency.setTargetAtTime(400 + 900 * k + 1800 * wall, t, 0.08);
     }
     if (this.crowd) {
       // a crowd's roar, swelling now and then
