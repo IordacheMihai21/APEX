@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { CONDITION_CARS, type GameTrack, prepareTrack, resolveLine, simulateLap } from "@apex/engine";
 import type { SceneryData } from "../game/surroundings";
 import { FLORA_BY_TRACK, type Species, pickSpecies } from "../game/trees";
-import { type StandParts, buildCrowd, buildGrandstand } from "./grandstand";
+import { type StandParts, buildCrowd, buildGrandstand, standPieces } from "./grandstand";
 import { type TreeInstance, type TreeKind, buildTreeImpostors } from "./treeImpostors";
 import { buildBanking, ovalChain } from "./monzaBanking";
 import { ferrisWheel, observationTower } from "./landmarks3d";
@@ -1483,19 +1483,22 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       }
       if (kind === "stand") {
         // a real grandstand: tiers of concrete, rows of seats, people in them, a roof on the deep ones
-        const [ti] = nearestIndex(cx, cy, 400);
-        const tx = ti >= 0 ? cl[ti][0] - cx : 0;
-        const ty = ti >= 0 ? cl[ti][1] - cy : 1;
-        const d = Math.hypot(tx, ty) || 1;
-        let base = Infinity;
-        for (let i = 0; i < flat.length; i += 2) base = Math.min(base, groundAt(flat[i], flat[i + 1]));
-        const stand = buildGrandstand(flat, [-tx / d, -ty / d], Math.max(6, b.h), base, rnd, (o.detail === "full" ? 0.74 : 0.3) * (o.look?.crowd ?? 1));
-        if (!stand) continue;
-        for (const g of stand.concrete) bucket(standWallMat, g);
-        for (const g of stand.seats) bucket(seatMat, g);
-        for (const g of stand.steel) bucket(postMat, g);
-        for (const g of stand.roof) bucket(canopyMat, g);
-        if (stand.people.length) crowdStands.push(stand.people);
+        // (a stand curved round a corner in pieces, each turned to its stretch of track)
+        const pieces = standPieces(flat, (x, y) => {
+          const [ti] = nearestIndex(x, y, 400);
+          return ti >= 0 ? { x: cl[ti][0], y: cl[ti][1], s: ti * step } : null;
+        });
+        for (const piece of pieces) {
+          let base = Infinity;
+          for (let i = 0; i < piece.flat.length; i += 2) base = Math.min(base, groundAt(piece.flat[i], piece.flat[i + 1]));
+          const stand = buildGrandstand(piece.flat, piece.away, Math.max(6, b.h), base, rnd, (o.detail === "full" ? 0.74 : 0.3) * (o.look?.crowd ?? 1));
+          if (!stand) continue;
+          for (const g of stand.concrete) bucket(standWallMat, g);
+          for (const g of stand.seats) bucket(seatMat, g);
+          for (const g of stand.steel) bucket(postMat, g);
+          for (const g of stand.roof) bucket(canopyMat, g);
+          if (stand.people.length) crowdStands.push(stand.people);
+        }
       } else {
         let area2 = 0;
         for (let i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) area2 += flat[j] * flat[i + 1] - flat[i] * flat[j + 1];

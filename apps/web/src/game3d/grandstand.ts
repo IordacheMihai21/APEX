@@ -39,6 +39,68 @@ interface Frame {
 }
 
 /**
+ * A grandstand is built as one rectangle turned to the track, which is right for a straight one but not for one curved
+ * round a hairpin (Yas Marina's): its rectangle covers the corner it wraps, track and all. Such a stand comes back in
+ * pieces about 30 m of track long, each the part of the footprint beside that stretch, turned to it.
+ * @param near the track point nearest a place and how far along the lap it is (m), or null
+ */
+export function standPieces(flat: number[], near: (x: number, y: number) => { x: number; y: number; s: number } | null): { flat: number[]; away: [number, number] }[] {
+  const n = flat.length / 2;
+  let cx = 0, cy = 0, area2 = 0;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    cx += flat[2 * i] / n;
+    cy += flat[2 * i + 1] / n;
+    area2 += flat[2 * j] * flat[2 * i + 1] - flat[2 * i] * flat[2 * j + 1];
+  }
+  const awayOf = (x: number, y: number, q: { x: number; y: number }): [number, number] => {
+    const d = Math.hypot(x - q.x, y - q.y) || 1;
+    return [(x - q.x) / d, (y - q.y) / d];
+  };
+  const q0 = near(cx, cy);
+  const away = q0 ? awayOf(cx, cy, q0) : ([0, -1] as [number, number]);
+  // how much of its rectangle the footprint fills: a straight stand nearly all of it
+  let fLo = Infinity, fHi = -Infinity, tLo = Infinity, tHi = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const f = flat[2 * i] * away[0] + flat[2 * i + 1] * away[1];
+    const t = -flat[2 * i] * away[1] + flat[2 * i + 1] * away[0];
+    [fLo, fHi, tLo, tHi] = [Math.min(fLo, f), Math.max(fHi, f), Math.min(tLo, t), Math.max(tHi, t)];
+  }
+  if (Math.abs(area2) / 2 >= 0.6 * (fHi - fLo) * (tHi - tLo)) return [{ flat, away }];
+  // the footprint's corners and a 2 m grid inside it, sorted by the stretch of track each is beside
+  const inside = (x: number, y: number) => {
+    let c = false;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const [xi, yi, xj, yj] = [flat[2 * i], flat[2 * i + 1], flat[2 * j], flat[2 * j + 1]];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const pts: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    pts.push([flat[2 * i], flat[2 * i + 1]]);
+    [x0, x1, y0, y1] = [Math.min(x0, flat[2 * i]), Math.max(x1, flat[2 * i]), Math.min(y0, flat[2 * i + 1]), Math.max(y1, flat[2 * i + 1])];
+  }
+  for (let x = x0; x <= x1; x += 2) for (let y = y0; y <= y1; y += 2) if (inside(x, y)) pts.push([x, y]);
+  const bins = new Map<number, { pts: number[]; ax: number; ay: number }>();
+  for (const [x, y] of pts) {
+    const q = near(x, y);
+    if (!q) continue;
+    const k = Math.floor(q.s / 30);
+    const bin = bins.get(k) ?? { pts: [], ax: 0, ay: 0 };
+    const [ax, ay] = awayOf(x, y, q);
+    bin.pts.push(x, y);
+    bin.ax += ax;
+    bin.ay += ay;
+    bins.set(k, bin);
+  }
+  return [...bins.values()].filter((b) => b.pts.length >= 8).map((b) => {
+    const l = Math.hypot(b.ax, b.ay) || 1;
+    return { flat: b.pts, away: [b.ax / l, b.ay / l] as [number, number] };
+  });
+}
+
+/**
  * @param flat the footprint (x, y pairs)
  * @param away the unit direction from the track towards the back of the stand (track metres)
  * @param height the stand's height (m)

@@ -690,7 +690,11 @@ export class Game {
   }
 
   // ------------------------------------------------------------ race
-  race() {
+  /**
+   * @param flyingMs in 3D, how long the car runs towards the line before the lights start lighting: a flying lap, as in
+   * qualifying, so it comes out of the last corners already at speed (the map has no run-up: 0)
+   */
+  race(flyingMs = 0) {
     if (this.phase !== "setup") return;
     const sim = simulateLap({ track: this.pt, line: { knotOffsets: this.z }, car: this.car });
     if (!sim.valid) return; // expandGates keeps lines valid; defensive only
@@ -709,7 +713,7 @@ export class Game {
       this.raceT = Math.max(0, this.window.startMs - 2500);
       this.phase = "race";
     }
-    this.lightsT0 = performance.now();
+    this.lightsT0 = performance.now() + (this.phase === "lights" ? flyingMs : 0);
     this.lightsLit = 0;
     // lights hold 0.2–1.0 s after the fifth, like the real start; shorter from the second lap on
     this.lightsHold = this.attempts === 0 ? 200 + Math.random() * 800 : 150 + Math.random() * 300;
@@ -1489,7 +1493,7 @@ export class Game {
     if (this.phase === "lights") {
       // Five lamps light one by one, hold, then black out: lights out and away we go.
       const t = now - this.lightsT0;
-      const lit = Math.min(5, Math.floor(t / this.lightMs));
+      const lit = Math.max(0, Math.min(5, Math.floor(t / this.lightMs)));
       if (lit !== this.lightsLit) {
         this.lightsLit = lit;
         this.emit();

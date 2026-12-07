@@ -104,6 +104,10 @@ canvas {
 }
 
 /* Panels wipe in from the left edge, like a broadcast graphic. */
+@keyframes loadbar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
 @keyframes wipe-in {
   from {
     clip-path: inset(0 100% 0 0);

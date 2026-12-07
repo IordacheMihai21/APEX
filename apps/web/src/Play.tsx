@@ -33,11 +33,14 @@ import { roadPlayed } from "./community";
 import { CORNER_MEDAL_MS, type CornerWeek, cornerMedal, cornerShare, daysLeft, loadCornerWeek, recordCornerRun, weekNumber, weeklyCorner } from "./modes/corner";
 import { shareLink } from "./shareLink";
 import { has3D, lap3DOn, setLap3D } from "./game3d/available";
+import { LoadingTips } from "./ui/LoadingTips";
 import { loadGarage } from "./game3d/garage";
 
 // the 3D view of a corner (three.js and the corner's surroundings) loads only when it is opened
 const Corner3D = lazy(() => import("./ui/Corner3D"));
 const Lap3D = lazy(() => import("./ui/Lap3D"));
+/** the flying lap's run towards the line in 3D before the lights start lighting (ms) */
+const FLYING_MS = 3000;
 const Garage3D = lazy(() => import("./ui/Garage3D").then((m) => ({ default: m.Garage3D })));
 /** The 3D view, live since 16 Nov 2026 on the circuits whose 3D world is built (has3D). */
 const SHOW_3D = true;
@@ -181,6 +184,7 @@ function GameView({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const tower = useRef<HTMLDivElement>(null);
+  const raceRef = useRef(() => game.race());
   const s = useSnapshot(game);
   // lives here, not in the setup bar, so it sees the race start and can close itself
   const coach = useCoach(s);
@@ -218,12 +222,13 @@ function GameView({
       } else if (s.phase === "setup" && (k === "]" || k === "[")) {
         game.stepComplex(k === "]" ? 1 : -1);
       } else if (k === "Enter") {
-        if (s.phase === "setup") game.race();
+        if (s.phase === "setup") raceRef.current();
         else if (s.phase === "result" && !s.locked) game.adjust();
       } else if (k === "Escape" && (s.phase === "race" || s.phase === "lights")) game.skip();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // startRace (declared below) reads the 3D state: a ref keeps the latest
   }, [game, s.phase, s.locked]);
 
   const names = game.controls.complexes.map((c) => c.name);
@@ -248,6 +253,33 @@ function GameView({
     setView3D(false);
     setSlow3D(true);
   }, []);
+  // Lights out with the 3D lap still loading: the lap waits (tips on screen) until the scene is ready, then starts as a
+  // flying lap; it never begins on the map and switches over halfway
+  const [ready3D, setReady3D] = useState(false);
+  const [waiting3D, setWaiting3D] = useState(false);
+  const onReady3D = useCallback(() => setReady3D(true), []);
+  const onFailed3D = useCallback(() => setView3D(false), []);
+  useEffect(() => setReady3D(false), [carRev]);
+  const use3D = can3D && view3D;
+  const startRace = () => {
+    if (use3D && !ready3D) {
+      setPrepare3D(true);
+      setWaiting3D(true);
+      return;
+    }
+    game.race(use3D ? FLYING_MS : 0);
+  };
+  raceRef.current = startRace;
+  useEffect(() => {
+    if (!waiting3D) return;
+    if (use3D && !ready3D) {
+      // a phone that takes too long: race on the map rather than keep the player waiting
+      const id = setTimeout(() => setView3D(false), 20000);
+      return () => clearTimeout(id);
+    }
+    setWaiting3D(false);
+    game.race(use3D ? FLYING_MS : 0);
+  }, [waiting3D, ready3D, use3D, game]);
   // Scene construction can hold the main thread for seconds on a phone. Wait until the
   // player has stopped touching the map before starting it; a race tap still starts
   // the game at once, with the map visible until the 3D scene is ready.
@@ -290,9 +322,10 @@ function GameView({
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-label={t("{circuit} circuit", { circuit: game.track.name })} />
       {view3D && (prepare3D || racing) && (
         <Suspense fallback={null}>
-          <Lap3D key={carRev} game={game} visible={racing} onTooSlow={tooSlow} />
+          <Lap3D key={carRev} game={game} visible={racing} onTooSlow={tooSlow} onReady={onReady3D} onFailed={onFailed3D} />
         </Suspense>
       )}
+      {waiting3D && use3D && <LoadingTips onSkip={() => setView3D(false)} />}
       {slow3D && (
         <p className="absolute top-14 left-1/2 z-10 w-[min(92%,420px)] -translate-x-1/2 border border-line bg-night/90 px-3 py-2 text-center text-[13px] text-paint" role="status">
           {t("3D was too slow on this device just now, so this lap plays on the map. Your time isn't affected.")}
@@ -341,7 +374,7 @@ function GameView({
           <Garage3D onClose={() => { setGarage(false); setCarRev((r) => r + 1); }} />
         </Suspense>
       )}
-      {s.phase === "setup" && !s.locked && <ControlBar s={s} game={game} coach={coach} />}
+      {s.phase === "setup" && !s.locked && <ControlBar s={s} game={game} coach={coach} onRace={startRace} />}
       {s.phase === "setup" && s.locked && daily && <LockedNote daily={daily} game={game} onHub={() => onNext(null)} />}
       {racing && <RaceHud s={s} onSkip={() => game.skip()} />}
       {s.phase === "result" && s.result && s.mode === "corner" && <CornerResult game={game} week={week} onGrid={() => onNext(null)} />}
@@ -499,7 +532,7 @@ function useCoach(s: Snapshot) {
   return { step, active: step < COACH.length && s.mode !== "corner", picked: () => step === 0 && setStep(1), skip: finish };
 }
 
-function ControlBar({ s, game, coach }: { s: Snapshot; game: Game; coach: ReturnType<typeof useCoach> }) {
+function ControlBar({ s, game, coach, onRace }: { s: Snapshot; game: Game; coach: ReturnType<typeof useCoach>; onRace: () => void }) {
   const phone = usePhone();
   const ref = useInset(game, "bottom");
   const [fine, setFine] = useFineTune();
@@ -657,7 +690,7 @@ function ControlBar({ s, game, coach }: { s: Snapshot; game: Game; coach: Return
               {t("Best line")}
             </button>
           )}
-          <button className={`${primaryBtn} flex-1 basis-40 ${coach.active && coach.step === 2 ? "coach-ring" : ""}`} onClick={() => game.race()}>
+          <button className={`${primaryBtn} flex-1 basis-40 ${coach.active && coach.step === 2 ? "coach-ring" : ""}`} onClick={onRace}>
             {t("Lights out")}
           </button>
         </div>
@@ -697,7 +730,7 @@ function ControlBar({ s, game, coach }: { s: Snapshot; game: Game; coach: Return
           <>
             {headRow}
             <div className="mt-3 flex">
-          <button className={`${primaryBtn} w-full ${coach.active && coach.step === 2 ? "coach-ring" : ""}`} onClick={() => game.race()}>
+          <button className={`${primaryBtn} w-full ${coach.active && coach.step === 2 ? "coach-ring" : ""}`} onClick={onRace}>
             {t("Lights out")}
           </button>
             </div>

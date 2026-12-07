@@ -45,7 +45,7 @@ const savedSpeed = () => {
  * game's own race clock, so the timing tower and the sectors above stay in step. A button cycles the cameras.
  * Loaded only when the player watches in 3D, with three.js.
  */
-export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visible: boolean; onTooSlow?: () => void }) {
+export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: { game: Game; visible: boolean; onTooSlow?: () => void; onReady?: () => void; onFailed?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [scene, setScene] = useState<LapScene | null>(null);
   const [cam, setCam] = useState<LapCamera>("chase");
@@ -120,11 +120,15 @@ export default function Lap3D({ game, visible, onTooSlow }: { game: Game; visibl
         if (!live) return;
         mark("scene-visible");
         setScene(s);
+        onReady?.();
       })
       .catch((error) => {
         mark("create-error");
         if (debug) console.error("Lap3D preparation failed", error);
-        if (live) setFailed(true);
+        if (live) {
+          setFailed(true);
+          onFailed?.();
+        }
       });
     return () => {
       live = false;
