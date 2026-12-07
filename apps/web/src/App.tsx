@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState, useRef } from "react"
 import { ChallengeBanner } from "./ui/ChallengeBanner";
 import { Pitlane } from "./ui/Pitlane";
 import { InAppBanner, RestoreArrival } from "./ui/Restore";
-import { GAME_PAGES, type GameId, type GamePage, type InfoPage, PAGES, game } from "./games/registry";
+import { CLUBS, GAME_PAGES, type GameId, type GamePage, type InfoPage, PAGES, game } from "./games/registry";
 import { type ContentPage, contentMeta, contentPath, parseContent } from "./content/meta";
 import { flushSync } from "react-dom";
 import { colourBlind, setColourBlind } from "./game/palette";
@@ -70,6 +70,7 @@ const ChampionshipPage = lazy(() => fresh(() => import("./ui/Leaderboards")).the
 const HallOfChampions = lazy(() => fresh(() => import("./ui/HallOfChampions")).then((m) => ({ default: m.HallOfChampions })));
 const SiteStats = lazy(() => fresh(() => import("./ui/SiteStats")).then((m) => ({ default: m.SiteStats })));
 const FastestPage = lazy(() => fresh(() => import("./ui/Leaderboards")).then((m) => ({ default: m.FastestPage })));
+const ClubPage = lazy(() => fresh(() => import("./ui/Leaderboards")).then((m) => ({ default: m.ClubPage })));
 const Team = lazy(() => fresh(() => import("./ui/Team")).then((m) => ({ default: m.Team })));
 const OrderCorners = lazy(() => fresh(() => import("./ui/OrderCorners")).then((m) => ({ default: m.OrderCorners })));
 const SpeedTrap = lazy(() => fresh(() => import("./ui/SpeedTrap")).then((m) => ({ default: m.SpeedTrap })));
@@ -81,7 +82,7 @@ const HigherLower = lazy(() => fresh(() => import("./ui/HigherLower")).then((m) 
 
 /** A screen with its own address: a game's page or an info page (both declared in games/registry). */
 type Mini = GamePage | InfoPage;
-type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "prize-rules" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { kind: "reaction" } | { kind: "mystery" } | { kind: "higher-lower" } | { kind: "make-the-corner" } | { kind: "corner-order" } | { kind: "speed-trap" } | { kind: "line-up" } | { kind: "aerial" } | { kind: "backmarker" } | { kind: "grid-contexto" } | { kind: "pit-stop" } | { kind: "archive" } | { kind: "records" } | { kind: "championship" } | { kind: "champions" } | { kind: "numbers" } | { kind: "fastest" } | { kind: "team" } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
+type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "prize-rules" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { kind: "reaction" } | { kind: "mystery" } | { kind: "higher-lower" } | { kind: "make-the-corner" } | { kind: "corner-order" } | { kind: "speed-trap" } | { kind: "line-up" } | { kind: "aerial" } | { kind: "backmarker" } | { kind: "grid-contexto" } | { kind: "pit-stop" } | { kind: "archive" } | { kind: "records" } | { kind: "championship" } | { kind: "champions" } | { kind: "numbers" } | { kind: "fastest" } | { kind: "team" } | { kind: "club"; id: string } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
 
 /** A practice link (?play=practice&track=…&cond=…), as the circuit guides use. */
 function practiceFromQuery(search: string): Screen | null {
@@ -118,6 +119,8 @@ function screenFromPath(pathname: string): Screen | null {
   if (p === "") return { kind: "hub" };
   if (p === "corner") return { kind: "play", mode: "corner", trackId: weeklyCorner().trackId };
   if (isMini(p)) return { kind: p };
+  const club = /^club\/([a-z0-9-]+)$/.exec(p)?.[1];
+  if (club && club in CLUBS) return { kind: "club", id: club };
   const c = parseContent(p);
   if (c) return c.page === "about" ? { kind: "about" } : c.page === "contact" ? { kind: "contact" } : c.page === "press" ? { kind: "press" } : c.page === "prize-rules" ? { kind: "prize-rules" } : c.page === "updates" ? { kind: "updates" } : c.page === "circuits" ? { kind: "circuits", id: c.id } : c.page === "trivia" ? { kind: "trivia", id: c.id } : c.page === "learn" ? { kind: "learn", slug: c.slug } : c.page === "corners" ? { kind: "corners", slug: c.slug } : { kind: "howto", game: c.game };
   return null;
@@ -177,8 +180,8 @@ export function App() {
     const mini = isMini(screen.kind) ? screen.kind : null;
     const corner = screen.kind === "play" && screen.mode === "corner";
     const content = asContent(screen);
-    url.pathname = withLang(mini ? `/${mini}` : corner ? "/corner" : content ? contentPath(content) : "/");
-    document.title = content ? contentMeta(content).title : mini ? miniTitle(mini) : corner ? t("Corner of the week: {corner} | Lapdle", { corner: weeklyCorner().name }) : game("quali").title;
+    url.pathname = withLang(mini ? `/${mini}` : corner ? "/corner" : content ? contentPath(content) : screen.kind === "club" ? `/club/${screen.id}` : "/");
+    document.title = screen.kind === "club" ? t("{club}: the club leaderboard | Lapdle", { club: CLUBS[screen.id] }) : content ? contentMeta(content).title : mini ? miniTitle(mini) : corner ? t("Corner of the week: {corner} | Lapdle", { corner: weeklyCorner().name }) : game("quali").title;
     // each page is its own canonical address (practice and challenge links point back at the page they belong to)
     const canonical = `https://lapdle.com${url.pathname === "/" ? "/" : url.pathname}`;
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", canonical);
@@ -270,7 +273,7 @@ export function App() {
   // (150 px or more): the side rails stay off the race screen, where you drag
   // points across the whole map, and show everywhere else.
   // no ads while racing, nor on the archive and records (the player's own data, little text of their own)
-  const adFree = screen.kind === "play" || screen.kind === "archive" || screen.kind === "records" || screen.kind === "team";
+  const adFree = screen.kind === "play" || screen.kind === "archive" || screen.kind === "records" || screen.kind === "team" || screen.kind === "club";
   const rails = ADS_ON && !adFree;
   const track = screen.kind === "play" ? CATALOG.find((t) => t.id === screen.trackId) : null;
 
@@ -374,6 +377,8 @@ export function App() {
           <FastestPage />
         ) : screen.kind === "team" ? (
           <Team />
+        ) : screen.kind === "club" ? (
+          <ClubPage id={screen.id} />
         ) : screen.kind === "legal" ? (
           <Legal />
         ) : screen.kind === "privacy" ? (

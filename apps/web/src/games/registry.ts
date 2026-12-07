@@ -524,8 +524,12 @@ export type InfoPage = keyof typeof PAGES;
 /** Pre-rendered content pages (static HTML at build time, see src/ssg). */
 export const CONTENT_ROUTES = ["/about", "/contact", "/press", "/prize-rules", "/how-to-play", ...GAMES.map((g) => `/how-to-play/${g.id}`), "/circuits", ...GUIDE_CIRCUITS.map((c) => `/circuits/${circuitSlug(c.id)}`), "/trivia", ...CIRCUITS.map((c) => `/trivia/${circuitSlug(c.id)}`), "/learn", ...ARTICLES.map((a) => `/learn/${a.slug}`), "/corners", ...Object.values(CORNER_TEXT).map((c) => `/corners/${c.slug}`), "/updates"];
 
+/** Clubs with a leaderboard of their own at /club/<id> (their members only; supabase/migrations/20261207_clubs.sql). */
+export const CLUBS: Record<string, string> = { setu: "SETU Formula Student" };
+export const CLUB_ROUTES = Object.keys(CLUBS).map((id) => `/club/${id}`);
+
 /** Pages that show the player's own data with little text of their own: no ads on them, and kept out of search (noindex, not in the sitemap). */
-export const NOINDEX_ROUTES = ["/archive", "/records", "/championship", "/fastest", "/team"];
+export const NOINDEX_ROUTES = ["/archive", "/records", "/championship", "/fastest", "/team", ...CLUB_ROUTES];
 
 /** Every public address of the app itself; each is a pre-rendered page (content/Landing.tsx) that the app takes over. */
-export const PUBLIC_ROUTES = ["/", ...GAMES.flatMap((g) => (g.route ? [g.route] : [])), "/corner", ...Object.keys(PAGES).map((p) => `/${p}`)];
+export const PUBLIC_ROUTES = ["/", ...GAMES.flatMap((g) => (g.route ? [g.route] : [])), "/corner", ...Object.keys(PAGES).map((p) => `/${p}`), ...CLUB_ROUTES];

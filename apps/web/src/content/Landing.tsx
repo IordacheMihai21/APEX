@@ -1,4 +1,4 @@
-import { GAMES, type GameDef, type GameId, PAGES, type InfoPage, PUBLIC_ROUTES, game } from "../games/registry";
+import { CLUBS, GAMES, type GameDef, type GameId, PAGES, type InfoPage, PUBLIC_ROUTES, game } from "../games/registry";
 import { t, withLang } from "../i18n";
 import { Page, Section, link } from "./Guides";
 import { GameAbout } from "./GameAbout";
@@ -209,6 +209,20 @@ export function landing(route: string): { node: React.ReactNode; title: string; 
       node: <Corner />,
       title: t("Corner of the week: master one famous corner | Lapdle"),
       description: t("One famous corner a week from a real circuit. Set your line through it as often as you like and chase the perfect time. Free, no sign-up."),
+    };
+  const club = /^\/club\/([a-z0-9-]+)$/.exec(route)?.[1];
+  if (club && club in CLUBS)
+    return {
+      node: (
+        <div className="mx-auto max-w-[68ch] px-4 pt-8 pb-16 md:px-8">
+          <p className="text-[14px] text-steel">{t("Club leaderboard")}</p>
+          <h1 className="wide mt-1 text-[clamp(34px,7vw,58px)] leading-none text-paint">{CLUBS[club]}</h1>
+          <p className="mt-3 text-[15px] leading-snug text-steel">{t("Today's Daily Quali with only the club's members on it. Join with your racing name, then race the daily lap as usual.")}</p>
+          <MoreLinks />
+        </div>
+      ),
+      title: t("{club}: the club leaderboard | Lapdle", { club: CLUBS[club] }),
+      description: t("Today's Daily Quali with only the club's members on it. Join with your racing name, then race the daily lap as usual."),
     };
   const key = route.slice(1);
   if (key in PAGES) {

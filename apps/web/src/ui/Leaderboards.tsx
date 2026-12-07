@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { LANG, t, withLang } from "../i18n";
 import { CATALOG } from "../game/catalog";
+import { CLUBS } from "../games/registry";
 import { OUTLINES } from "../game/outlines";
 import { dailyCondition, dailyNumber, dailyTrack, dateKey } from "../modes/schedule";
-import { type ChampionRow, type DayRow, ONLINE, fetchChampionship, fetchDayBoard, myNickname } from "../online";
+import { type ChampionRow, type ClubInfo, type ClubWeekRow, type DayRow, ONLINE, fetchChampionship, fetchClubBoard, fetchClubInfo, fetchClubWeek, fetchDayBoard, joinClub, myNickname } from "../online";
 import { lapTime } from "./format";
 import { openPitlane } from "./Pitlane";
 import { Podium, Stat } from "./Podium";
@@ -211,6 +212,109 @@ export function ChampionshipPage() {
       <a href="/champions" className={`${secondaryBtn} mt-3 w-full`}>
         {t("Hall of Champions")}
       </a>
+      <Footer mine={mine} />
+    </Page>
+  );
+}
+
+/**
+ * /club/<id>: a club's leaderboard of its own (first: SETU Formula Student). A named player joins with one tap; the
+ * page shows today's Daily Quali among the members only and, once the club has a challenge week, the week's table
+ * scored with F1 points for each day's places.
+ */
+export function ClubPage({ id }: { id: string }) {
+  const today = dateKey();
+  const trackId = dailyTrack(today);
+  const cond = dailyCondition(today);
+  const circuit = CATALOG.find((c) => c.id === trackId);
+  const mine = useMyName();
+  const [info, setInfo] = useState<ClubInfo | null | undefined>(undefined);
+  const [rows, setRows] = useState<DayRow[] | null | undefined>(undefined);
+  const [week, setWeek] = useState<ClubWeekRow[] | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = () => {
+    void fetchClubInfo(id).then(setInfo);
+    void fetchClubBoard(id, today, trackId, cond).then(setRows);
+    void fetchClubWeek(id).then(setWeek);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [id, today, trackId, cond, mine]);
+  if (!ONLINE) return null;
+  const name = info?.name ?? CLUBS[id] ?? id.toUpperCase();
+  const join = async (club: string | null) => {
+    setBusy(true);
+    setError(null);
+    const r = await joinClub(club);
+    setBusy(false);
+    if (r === "noname") return openPitlane(true);
+    if (r !== "ok") return setError(t("That didn't go through. Try again in a moment."));
+    load();
+  };
+  const lead = rows?.[0]?.lapMs ?? 0;
+  const me = mine ? rows?.find((r) => r.nickname === mine) : undefined;
+  const condName = cond === "wet" ? t("wet") : cond === "lowdf" ? t("low downforce") : t("dry");
+  const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(LANG === "es" ? "es" : "en-GB", { day: "numeric", month: "short" });
+  const weekEnd = info?.weekStart ? dateKey(new Date(new Date(`${info.weekStart}T12:00:00`).getTime() + 6 * 86400000)) : null;
+  return (
+    <Page title={name} kicker={t("Club leaderboard")} note={t("Today's Daily Quali with only the club's members on it. Join with your racing name, then race the daily lap as usual.")}>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        {info === null ? (
+          <p className="text-[14px] text-steel">{t("The standings can't be reached right now.")}</p>
+        ) : !mine ? (
+          <button className={primaryBtn} onClick={() => openPitlane(true)}>
+            {t("Pick a racing name to join")}
+          </button>
+        ) : info?.joined ? (
+          <>
+            <p className="text-[15px] font-semibold text-paint">{t("You're in the {club} club as {name}.", { club: name, name: mine })}</p>
+            <button className="text-[13px] text-steel underline underline-offset-4 hover:text-paint" disabled={busy} onClick={() => void join(null)}>
+              {t("Leave the club")}
+            </button>
+          </>
+        ) : (
+          <button className={primaryBtn} disabled={busy || info === undefined} onClick={() => void join(id)}>
+            {t("Join {club}", { club: name })}
+          </button>
+        )}
+        {error && <p className="text-[14px] text-red-400" role="alert">{error}</p>}
+      </div>
+      <Stats>
+        <Stat label={t("Members")} value={info ? String(info.members) : "-"} />
+        <Stat label={t("Raced today")} value={rows ? String(rows.length) : "-"} />
+        <Stat label={t("Fastest lap")} value={lead ? lapTime(lead) : "-"} tone="var(--color-purple)" />
+        <Stat label={t("Your place")} value={me ? `P${me.pos}` : "-"} tone={me ? "var(--color-ink)" : undefined} />
+      </Stats>
+      <h2 className="mt-10 text-[13px] font-semibold tracking-[0.1em] text-steel uppercase">
+        {t("Today")} · {t("Daily Quali #{n}", { n: dailyNumber(today) })} · {circuit?.flag ?? ""} {circuit?.name ?? ""}, {condName}
+      </h2>
+      {rows && rows.length > 0 ? (
+        <>
+          <div className="mt-6">
+            <Podium hot="var(--color-purple)" entries={rows.slice(0, 3).map((r) => ({ name: r.nickname, value: lapTime(r.lapMs), sub: gap(r.lapMs, lead), mine: !!mine && r.nickname === mine, paint: r.paint, paint2: r.paint2 }))} />
+          </div>
+          <Classification
+            rows={rows.map((r) => ({ pos: r.pos, name: r.nickname, value: lapTime(r.lapMs), note: gap(r.lapMs, lead) || undefined, mine: !!mine && r.nickname === mine, badge: r.badge, paint: r.paint, paint2: r.paint2 }))}
+            hot="var(--color-purple)"
+            label={t("{club} today", { club: name })}
+            mine={mine}
+          />
+        </>
+      ) : (
+        <Status state={rows === undefined ? undefined : rows === null ? null : "empty"} empty={t("No member has set a lap today yet. Be the first.")} />
+      )}
+      <h2 className="mt-12 text-[13px] font-semibold tracking-[0.1em] text-steel uppercase">
+        {info?.weekStart && weekEnd ? `${t("Challenge week")} · ${fmtDay(info.weekStart)} – ${fmtDay(weekEnd)}` : t("Challenge week")}
+      </h2>
+      {!info?.weekStart ? (
+        <p className="mt-4 bg-board px-4 py-4 text-[14px] text-steel">{t("The challenge week hasn't been set yet. Each day's places will score F1 points: 25, 18, 15, 12, 10, 8, 6, 4, 2, 1.")}</p>
+      ) : week && week.length > 0 ? (
+        <div className="mt-4">
+          <Tower rows={week.map((r) => ({ pos: r.pos, name: r.nickname, value: t("{n} pts", { n: r.points }), note: r.wins ? t("{n} wins", { n: r.wins }) : undefined, mine: !!mine && r.nickname === mine, badge: r.badge, paint: r.paint, paint2: r.paint2 }))} hot="var(--color-yellow)" label={t("Challenge week")} />
+        </div>
+      ) : (
+        <Status state={week === undefined ? undefined : week === null ? null : "empty"} empty={t("No points yet. Each day's places score F1 points: 25, 18, 15 and down to 1 for tenth.")} />
+      )}
       <Footer mine={mine} />
     </Page>
   );

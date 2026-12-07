@@ -412,6 +412,51 @@ export interface DayRow {
   paint2?: string;
 }
 
+// ---- clubs: a leaderboard of a group's own (supabase/migrations/20261207_clubs.sql) ------------------------------------
+
+export interface ClubInfo {
+  name: string;
+  /** the challenge week's first day (null: none set yet) */
+  weekStart: string | null;
+  members: number;
+  joined: boolean;
+}
+
+export async function fetchClubInfo(club: string): Promise<ClubInfo | null> {
+  const id = existingDeviceId();
+  const rows = await rpc<{ name: string; week_start: string | null; members: number; joined: boolean }[]>("club_info", { p_club: club, p_device: id ?? null });
+  const r = rows?.[0];
+  return r ? { name: r.name, weekStart: r.week_start, members: r.members, joined: r.joined } : null;
+}
+
+/** Join a club (null: leave it). "noname": a racing name first. */
+export async function joinClub(club: string | null): Promise<"ok" | "noname" | "unknown" | "failed"> {
+  const r = await rpc<string>("join_club", { p_device: deviceId(), p_club: club });
+  return r === "ok" || r === "noname" || r === "unknown" ? r : "failed";
+}
+
+/** A day's Daily Quali among the club's members only. */
+export async function fetchClubBoard(club: string, day: string, trackId: string, condition: Condition): Promise<DayRow[] | null> {
+  const rows = await rpc<{ pos: number; nickname: string; lap_ms: number; badge: boolean }[]>("club_board", { p_club: club, p_day: day, p_track: trackId, p_condition: condition });
+  return withGarageLooks(rows ? rows.map((r) => ({ pos: r.pos, nickname: r.nickname, lapMs: r.lap_ms, badge: r.badge })) : null);
+}
+
+export interface ClubWeekRow {
+  pos: number;
+  nickname: string;
+  points: number;
+  wins: number;
+  days: number;
+  badge: boolean;
+  paint?: string;
+  paint2?: string;
+}
+
+/** The club's challenge week so far, scored with F1 points for each day's places. */
+export async function fetchClubWeek(club: string): Promise<ClubWeekRow[] | null> {
+  return withGarageLooks(await rpc<ClubWeekRow[]>("club_week", { p_club: club }));
+}
+
 /** Everyone who set a lap on a day's Daily Quali, one place each (the standings page). */
 export async function fetchDayBoard(day: string, trackId: string, condition: Condition, limit = 200): Promise<DayRow[] | null> {
   const rows = await rpc<{ pos: number; nickname: string | null; lap_ms: number; badge: boolean }[]>("day_board", { p_day: day, p_track: trackId, p_condition: condition, p_limit: limit });
