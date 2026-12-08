@@ -12,10 +12,44 @@ import { dateKey } from "../modes/schedule";
 export interface Garage {
   paint: string;
   paint2: string;
+  /** a third colour, on the 1992 car's top (none: its main colour) */
+  paint3?: string;
   /** the player's own number, 2-99 (null: none chosen yet) */
   number: number | null;
   /** run number 1 on the days they've earned it */
   useOne: boolean;
+  /** the swappable parts (cosmetic only: the lap is the same) */
+  parts: CarParts;
+  /** which car (cosmetic only: the lap is the same) */
+  model: CarModel;
+}
+
+/** the cars on offer: the 2026 car (with its parts), the 1988 turbo car, the 1992 active-suspension car, the 2004 V10 car, the 2009 car, the 2020 car and the 2023 car */
+export const CAR_MODELS = ["2026", "1988", "1992", "2004", "2009", "2020", "2023"] as const;
+export type CarModel = (typeof CAR_MODELS)[number];
+
+/** the front wing: the 2026 car's own, a straight 1990s two-element wing, or a 2000s wing with a dipped centre */
+export const FRONT_WINGS = ["2026", "1990s", "2000s"] as const;
+/** the rear wing: the 2026 car's own, a steep high-downforce stack (Monaco) or a thin low-drag plane (Monza) */
+export const REAR_WINGS = ["2026", "high", "low"] as const;
+export interface CarParts {
+  halo: boolean;
+  /** rim size in inches: 18 since 2022, 13 before */
+  wheels: 13 | 18;
+  frontWing: (typeof FRONT_WINGS)[number];
+  rearWing: (typeof REAR_WINGS)[number];
+}
+export const DEFAULT_PARTS: CarParts = { halo: true, wheels: 18, frontWing: "2026", rearWing: "2026" };
+
+/** the saved parts, each checked (an unknown value falls back to the 2026 car's) */
+export function validParts(p: unknown): CarParts {
+  const o = (p && typeof p === "object" ? p : {}) as Partial<CarParts>;
+  return {
+    halo: o.halo !== false,
+    wheels: o.wheels === 13 ? 13 : 18,
+    frontWing: FRONT_WINGS.includes(o.frontWing as CarParts["frontWing"]) ? (o.frontWing as CarParts["frontWing"]) : "2026",
+    rearWing: REAR_WINGS.includes(o.rearWing as CarParts["rearWing"]) ? (o.rearWing as CarParts["rearWing"]) : "2026",
+  };
 }
 
 /** the paints on offer: no team's colours copied, all bright enough to read on a track */
@@ -26,21 +60,37 @@ export const PULSE_LIVERY = { paint: "#6945ff", paint2: "#b8ff3b" };
 /** the special livery, for three friends who played from your link: hot pink with turquoise, as the Neon grid car */
 export const NEON_LIVERY = { paint: "#ff2d95", paint2: "#19e3d6" };
 
+/**
+ * The old cars' period colours (no names or logos: the colours alone), put on when the car is picked: the 1988 car
+ * white with a fluorescent red top, the 1992 car white with a dark blue nose and floor and a yellow top, the 2004 car white with dark blue wings, the 2009 car white with fluorescent yellow, the 2020 car black with silver wings, the 2023 car dark blue.
+ */
+export const CLASSIC_LOOKS: Partial<Record<CarModel, Pick<Garage, "paint" | "paint2" | "paint3">>> = {
+  "1988": { paint: "#f4f4f0", paint2: "#f0461e", paint3: undefined },
+  "1992": { paint: "#f4f4f0", paint2: "#0d2a6c", paint3: "#f2c200" },
+  "2004": { paint: "#f4f4f0", paint2: "#0d2a6c", paint3: undefined },
+  "2009": { paint: "#f4f4f0", paint2: "#d8f000", paint3: undefined },
+  "2020": { paint: "#141518", paint2: "#c3c7cc", paint3: undefined },
+  "2023": { paint: "#1b2a5c", paint2: "#141518", paint3: undefined },
+};
+
 const KEY = "apex.garage";
-export const DEFAULT_GARAGE: Garage = { paint: PAINTS[0], paint2: PAINTS2[0], number: null, useOne: true };
+export const DEFAULT_GARAGE: Garage = { paint: PAINTS[0], paint2: PAINTS2[0], number: null, useOne: true, parts: DEFAULT_PARTS, model: "2026" };
 
 export function loadGarage(): Garage {
   try {
     const g = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Garage> | null;
-    if (!g) return { ...DEFAULT_GARAGE };
+    if (!g) return { ...DEFAULT_GARAGE, parts: { ...DEFAULT_PARTS } };
     return {
       paint: typeof g.paint === "string" && /^#[0-9a-f]{6}$/i.test(g.paint) ? g.paint : DEFAULT_GARAGE.paint,
       paint2: typeof g.paint2 === "string" && /^#[0-9a-f]{6}$/i.test(g.paint2) ? g.paint2 : DEFAULT_GARAGE.paint2,
+      paint3: typeof g.paint3 === "string" && /^#[0-9a-f]{6}$/i.test(g.paint3) ? g.paint3 : undefined,
       number: validNumber(g.number) ? g.number : null,
       useOne: g.useOne !== false,
+      parts: validParts(g.parts),
+      model: CAR_MODELS.includes(g.model as CarModel) ? (g.model as CarModel) : "2026",
     };
   } catch {
-    return { ...DEFAULT_GARAGE };
+    return { ...DEFAULT_GARAGE, parts: { ...DEFAULT_PARTS } };
   }
 }
 

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 import type { Condition, SimulationResult } from "@apex/engine";
 import { CATALOG, loadScenery, loadTrack } from "../game/catalog";
+import type { CarModel, CarParts } from "./garage";
 import { DEFAULT_LOOK, type RearLights, buildCarF1, carDetail } from "./carF1";
 import { CITY_CIRCUITS, TRACK_LOOKS, buildCircuitWorld, loadCircuitGround } from "./circuitWorld";
 import { buildFloodlights } from "./floodlights";
@@ -134,7 +135,7 @@ export class LapScene {
   /** what the sound follows: the car's speed and acceleration, the camera's distance, how near the crowd is */
   readonly telemetry = { v: 0, along: 0, vertical: 0, decel: 0, cameraDistance: 0, onboard: false, crowdNear: 0, wallNear: 0, racing: false };
 
-  static async create(canvas: HTMLCanvasElement, trackId: string, condition: Condition, hour = 16.8, look: { paint: string; paint2: string } | null = null): Promise<LapScene> {
+  static async create(canvas: HTMLCanvasElement, trackId: string, condition: Condition, hour = 16.8, look: { paint: string; paint2: string; paint3?: string; parts?: CarParts; model?: CarModel } | null = null): Promise<LapScene> {
     const debug = new URLSearchParams(location.search).has("perf") || (window as Window & { __lap3dDebug?: boolean }).__lap3dDebug === true;
     const mark = (stage: string) => { if (debug) performance.mark(`lap3d:${stage}`); };
     const detail = carDetail();

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { buildCarF1 } from "../game3d/carF1";
+import type { CarModel } from "../game3d/garage";
 import skyGolden from "../game3d/assets/sky-spruit_sunrise.hdr?url";
 import asphaltUrl from "../game3d/assets/asphalt-color.webp?url";
 
@@ -47,7 +48,10 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const built = buildCarF1();
+// ?model=1988|1992 &paint=hex&paint2=hex (no #) picks the car and its colours
+const q = new URLSearchParams(location.search);
+const hex = (k: string, d: string) => (/^[0-9a-f]{6}$/i.test(q.get(k) ?? "") ? `#${q.get(k)}` : d);
+const built = buildCarF1(undefined, { paint: hex("paint", "#ff6a13"), paint2: hex("paint2", "#141518"), paint3: q.get("paint3") ? hex("paint3", "") : undefined, model: (q.get("model") ?? "2026") as CarModel });
 scene.add(built.car);
 const t0 = performance.now();
 let tris = 0;
@@ -79,11 +83,13 @@ function setView(pos: number[], target: number[], fov: number) {
 }
 (window as unknown as { view: (n: string) => void }).view = (n) => VIEWS[n]?.();
 (window as unknown as { built: typeof built }).built = built;
+(window as unknown as { three: unknown }).three = { THREE, camera, scene };
 (window as unknown as { num: (n: number | null) => void }).num = (n) => built.setNumber(n);
 (window as unknown as { steer: (r: number) => void }).steer = (r) => built.setSteer(r);
 (window as unknown as { aero: (o: number) => void }).aero = (o) => built.setAero(o);
 (window as unknown as { attitude: (p: number, r: number, h: number) => void }).attitude = (p, r, h) => built.setAttitude(p, r, h);
 (window as unknown as { cam: (p: number[], t: number[], fov: number) => void }).cam = setView;
+(window as unknown as { parts: typeof built.setParts }).parts = (p) => built.setParts(p);
 (window as unknown as { paint: (h: string, h2?: string, a?: string) => void }).paint = (paint, paint2, accent) => built.setLook({ paint, paint2, accent });
 const ui = document.getElementById("ui") as HTMLElement;
 for (const n of Object.keys(VIEWS)) {

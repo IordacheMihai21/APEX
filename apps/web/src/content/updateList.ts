@@ -6,6 +6,19 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-08",
+    title: "Seven cars in the Garage",
+    body: [
+      "The Garage now has seven cars from different eras of the sport: 1988, 1992, 2004, 2009, 2020, 2023 and the 2026 car. Each comes in its period colours, with no names or logos, and you can repaint it. The driver sits in each car's own cockpit, and the cockpit camera follows.",
+      "The 2026 car also takes swappable parts: the halo, 13 or 18-inch wheels, and three front and rear wings. Your choice is cosmetic: the lap and its times are the same in every car.",
+    ],
+  },
+  {
+    date: "2026-12-04",
+    title: "More detail around the 3D lap",
+    body: ["The full 3D view now has a detailed start-light gantry on every circuit. Monaco and Las Vegas also use scanned concrete barrier sections along the opening straight. The assets are compressed for the web; phones keep the lighter scenery."],
+  },
+  {
     date: "2026-12-02",
     title: "Championship prize rules, and a new tie-break",
     body: ["The rules of the monthly $25 prize now have their own page. From this month, drivers level on Grands Prix are split by complete sets: days with all five daily games finished. This replaces the friends tie-break announced on 1 December."],

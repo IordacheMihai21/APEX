@@ -7,6 +7,20 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 MeshoptDecoder.useWorkers?.(2);
 import fullUrl from "./car-f1.glb?url";
 import liteUrl from "./car-f1-lite.glb?url";
+import url1988 from "./car-1988.glb?url";
+import liteUrl1988 from "./car-1988-lite.glb?url";
+import url1992 from "./car-1992.glb?url";
+import liteUrl1992 from "./car-1992-lite.glb?url";
+import url2009 from "./car-2009.glb?url";
+import liteUrl2009 from "./car-2009-lite.glb?url";
+import url2004 from "./car-2004.glb?url";
+import liteUrl2004 from "./car-2004-lite.glb?url";
+import url2020 from "./car-2020.glb?url";
+import liteUrl2020 from "./car-2020-lite.glb?url";
+import url2023 from "./car-2023.glb?url";
+import liteUrl2023 from "./car-2023-lite.glb?url";
+import { buildFrontWing, buildRearWing, type Built } from "./carParts";
+import type { CarModel, CarParts } from "./garage";
 
 /**
  * The 3D car of the games: "F1 2026 concept (polygon model)" by Qvist Designs, CC BY 4.0, with the steering wheel of
@@ -28,9 +42,17 @@ export const CAR_F1_CREDIT = [
     license: "CC BY 4.0",
   },
   { title: "AM26 - F1 25/F1 2026 DLC (steering wheel)", author: "DeX", url: "https://skfb.ly/pKNCK", license: "CC BY 4.0" },
+  { title: "McLaren MP4/4 1978 (the garage's 1988 car, decals removed)", author: "RickPG001", url: "https://sketchfab.com/3d-models/bb4fe0e40ee740d38be4696c1a75a05d", license: "CC BY 4.0" },
+  { title: "Williams FW14B (the garage's 1992 car)", author: "RubénGM14", url: "https://sketchfab.com/3d-models/e84d5941fd354881abdd97ca791e8e2a", license: "CC BY 4.0" },
+  { title: "Brawn GP (the garage's 2009 car, lettering removed)", author: "chwashere123", url: "https://sketchfab.com/3d-models/fe961100dcd140fb8d8e7545cbb10bd4", license: "CC BY 4.0" },
+  { title: "Oracle Red Bull F1 Car RB19 2023 (the garage's 2023 car, livery removed)", author: "Redgrund", url: "https://sketchfab.com/3d-models/e4afe46f3aab4b23a418da06fc163821", license: "CC BY 4.0" },
+  { title: "F1 BMW Williams FW26 2004 (the garage's 2004 car)", author: "Porterito27", url: "https://www.printables.com/model/1051127-f1-bmw-williams-fw26-2004", license: "CC BY 4.0" },
+  { title: "F1 Mercedes W11 2020 (the garage's 2020 car)", author: "Porterito27", url: "https://www.printables.com/model/1087865-f1-mercedes-w11-2020", license: "CC BY 4.0" },
 ] as const;
 
 export type CarDetail = "full" | "lite";
+/** each car's files: full detail, lite */
+const MODEL_URLS: Record<CarModel, [string, string]> = { "2026": [fullUrl, liteUrl], "1988": [url1988, liteUrl1988], "1992": [url1992, liteUrl1992], "2004": [url2004, liteUrl2004], "2009": [url2009, liteUrl2009], "2020": [url2020, liteUrl2020], "2023": [url2023, liteUrl2023] };
 export type RearLights = "off" | "on" | "harvest" | "clip";
 /** degrees at the steering wheel per degree at the front wheels */
 export const STEER_RATIO = 12;
@@ -50,15 +72,23 @@ export interface CarLook {
   paint: string;
   /** the lower bodywork, wings and halo */
   paint2?: string;
+  /** the 1992 car's top (the cockpit surround and engine cover; none: the main colour) */
+  paint3?: string;
   /** pinstripe, endplate tops, nose tip */
   accent?: string;
   /** the band on the tyres' sidewalls: the compound (yellow medium slicks, blue full wets) */
   tyreBand?: string;
+  /** the garage's parts (none: the 2026 car as it comes) */
+  parts?: CarParts;
+  /** which car: the 2026 car (default), or the 1988 or 1992 car (tools/track-builder/src/build-car-1988.ts, -1992.ts) */
+  model?: CarModel;
 }
 
 /** the soft tyre's red band, as the softs F1 cars qualify on */
 export const SOFT_RED = "#e8121b";
-export const DEFAULT_LOOK: Required<CarLook> = { paint: "#ff6a13", paint2: "#141518", accent: "#f2f2ee", tyreBand: SOFT_RED };
+/** the old cars' sidewall lettering */
+const ERA_LETTERING = "#d9d9d4";
+export const DEFAULT_LOOK: Required<Omit<CarLook, "parts" | "model" | "paint3">> = { paint: "#ff6a13", paint2: "#141518", accent: "#f2f2ee", tyreBand: SOFT_RED };
 
 export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFAULT_LOOK) {
   const car = new THREE.Group();
@@ -77,6 +107,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
     uPaint: { value: new THREE.Color(look.paint ?? DEFAULT_LOOK.paint) },
     uPaint2: { value: new THREE.Color(look.paint2 ?? DEFAULT_LOOK.paint2) },
     uAccent: { value: new THREE.Color(look.accent ?? DEFAULT_LOOK.accent) },
+    uPaint3: { value: new THREE.Color(look.paint3 ?? look.paint ?? DEFAULT_LOOK.paint) },
     uCarbon: { value: new THREE.Color("#0d0e10") },
     uInterior: { value: new THREE.Color("#09090a") },
     uMid: { value: -0.1955 },
@@ -111,6 +142,8 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
   return bodyMat;
   };
   const bodyMeshes: { mesh: THREE.Mesh; zone: THREE.Matrix4 }[] = [];
+  /** the meshes painted in two colours split by height (the 1992 car) */
+  const splitMeshes: { mesh: THREE.Mesh; zone: THREE.Matrix4 }[] = [];
   /** the sprung part of the car (everything but the wheels), which pitches, rolls and heaves on its suspension */
   const sprung = new THREE.Group();
   const sprungInner = new THREE.Group();
@@ -122,6 +155,17 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
   let helmet: THREE.Group | null = null;
   const tyreMeshes: THREE.Mesh[] = [];
   const rearLamps: THREE.MeshBasicMaterial[] = [];
+  /** the endplates' light strips (2026 rules), shown only on the 2026 rear wing */
+  const endplateLights: THREE.Object3D[] = [];
+  /** the model's own swappable parts (by node name: halo, front-wing, rear-wing, rear-flap) and the wings fitted instead */
+  const partNodes = new Map<string, THREE.Object3D>();
+  const swaps = new THREE.Group();
+  const fitted: Record<"front" | "rear", Built | null> = { front: null, rear: null };
+  let parts: CarParts | undefined = look.parts;
+  let partsKey = "";
+  // the fitted wings' paints: the same colours as the body's (repainting the body repaints them)
+  const wingMat = new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
+  const sideMat = new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
   const disposables: { dispose(): void }[] = [];
   /**
    * What the rear lights do, as on a 2026 car: "off"; "on", steady (on intermediate or wet tyres); "harvest", flashing
@@ -131,7 +175,9 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
   let lightMode: RearLights = "off";
   const rearGlows: THREE.SpriteMaterial[] = [];
   let rearGlowTexture: THREE.Texture | null = null;
-  const tyreBand = { value: new THREE.Color(look.tyreBand ?? DEFAULT_LOOK.tyreBand) };
+  /** the 1988 and 1992 cars: their tyres have no compound band, only the maker's name in pale grey (as then) */
+  const era = (look.model ?? "2026") !== "2026";
+  const tyreBand = { value: new THREE.Color(era ? ERA_LETTERING : (look.tyreBand ?? DEFAULT_LOOK.tyreBand)) };
   /** how far (rad) the wheels turn in one frame, for blurring the sidewall's lettering round the tyre */
   const spinBlur = { value: 0 };
   /** the sidewall lettering: LAPDLE twice round the tyre, in the band's colour, as a tyre maker's name */
@@ -147,9 +193,10 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
 
   let disposed = false;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const ready = loader.loadAsync(detail === "full" ? fullUrl : liteUrl).then((gltf) => {
+  const ready = loader.loadAsync(MODEL_URLS[look.model ?? "2026"][detail === "full" ? 0 : 1]).then((gltf) => {
     if (disposed) return;
-    const gRoot = gltf.scene.getObjectByName("car") ?? gltf.scene;
+    // the car node, the scene's one root (the loader renames it "car_1": the scene is "car" too)
+    const gRoot = gltf.scene.children[0] ?? gltf.scene;
     cameras = (gRoot.userData.cameras as typeof cameras) ?? {};
     gltf.scene.traverse((o) => {
       if (o instanceof THREE.Mesh) {
@@ -161,6 +208,52 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
           const zone = new THREE.Matrix4();
           o.material = m = makeBodyMat(zone);
           bodyMeshes.push({ mesh: o, zone });
+        } else if (name === "paint" || name === "paint2") {
+          // the 1988 car's bodywork: the player's colours (shared with the uniforms, so setLook repaints it)
+          const paint = new THREE.MeshPhysicalMaterial({ name, metalness: 0.05, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 0.8, side: m.side, aoMap: m.aoMap });
+          paint.color = name === "paint" ? uniforms.uPaint.value : uniforms.uPaint2.value;
+          const split = gRoot.userData.paintSplit;
+          if (name === "paint" && typeof split === "number") {
+            // three colours by place on the car, per pixel (the car's own frame, as the zones): the second colour below
+            // a height and on the nose, the third on top behind the nose (the cockpit surround, the engine cover)
+            const zone = new THREE.Matrix4();
+            splitMeshes.push({ mesh: o, zone });
+            const top = (gRoot.userData.paintTop as number | undefined) ?? 99;
+            const nose = (gRoot.userData.paintNose as number | undefined) ?? -99;
+            paint.onBeforeCompile = (sh) => {
+              Object.assign(sh.uniforms, { uZone: { value: zone }, uSplit: { value: split }, uTop: { value: top }, uNose: { value: nose }, uPaint2: uniforms.uPaint2, uPaint3: uniforms.uPaint3 });
+              sh.vertexShader = sh.vertexShader
+                .replace("#include <common>", "#include <common>\nuniform mat4 uZone;\nvarying vec3 vCarPos;")
+                .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCarPos = (uZone * vec4(position, 1.0)).xyz;");
+              sh.fragmentShader = sh.fragmentShader
+                .replace("#include <common>", "#include <common>\nuniform float uSplit;\nuniform float uTop;\nuniform float uNose;\nuniform vec3 uPaint2;\nuniform vec3 uPaint3;\nvarying vec3 vCarPos;")
+                .replace(
+                  "#include <color_fragment>",
+                  `#include <color_fragment>
+                  vec2 aa = fwidth(vCarPos.yz);
+                  float behind = smoothstep(uNose - aa.y, uNose + aa.y, vCarPos.z);
+                  diffuseColor.rgb = mix(diffuseColor.rgb, uPaint3, behind * smoothstep(uTop - aa.x, uTop + aa.x, vCarPos.y));
+                  diffuseColor.rgb = mix(uPaint2, diffuseColor.rgb, behind * smoothstep(uSplit - aa.x, uSplit + aa.x, vCarPos.y));`,
+                );
+            };
+            paint.customProgramCacheKey = () => "lapdle-paint-zones";
+          }
+          m.dispose();
+          o.material = m = paint;
+        } else if (name === "carbon" && era) {
+          // satin carbon with the 2026 car's weave (a strong lacquer catches the warm ground and turns the floor khaki)
+          const carbon = new THREE.MeshPhysicalMaterial({ name, color: uniforms.uCarbon.value, roughness: 0.4, clearcoat: 0.3, clearcoatRoughness: 0.3, envMapIntensity: 0.45, side: m.side, aoMap: m.aoMap });
+          carbon.onBeforeCompile = (sh) => {
+            sh.vertexShader = sh.vertexShader
+              .replace("#include <common>", "#include <common>\nvarying vec3 vObjPos;\nvarying vec3 vObjNrm;")
+              .replace("#include <begin_vertex>", "#include <begin_vertex>\nvObjPos = position;\nvObjNrm = normal;");
+            sh.fragmentShader = sh.fragmentShader
+              .replace("#include <common>", `#include <common>\nvarying vec3 vObjPos;\nvarying vec3 vObjNrm;\n${CARBON_GLSL}`)
+              .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= carbonWeave(vObjPos, normalize(vObjNrm));");
+          };
+          carbon.customProgramCacheKey = () => "lapdle-era-carbon";
+          m.dispose();
+          o.material = m = carbon;
         } else if (name === "light") {
           m.emissiveIntensity = 0.4;
           rainLight = m;
@@ -172,6 +265,12 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
           m.envMapIntensity = 1;
         }
         mats.add(m);
+        // the baked occlusion (the 1988 car): freed with the car
+        if (m.aoMap) {
+          // the bake goes black on thin sheets (wing endplates); keep only the crevice shading
+          m.aoMapIntensity = 0.6;
+          disposables.push(m.aoMap);
+        }
         o.castShadow = true;
         o.receiveShadow = true;
       }
@@ -185,6 +284,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
       if (o.name === "steering_wheel_generic_lcd_0") lcd = o as THREE.Mesh;
       if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === "vehicle_revs_type1") revMats.add(o.material as THREE.MeshStandardMaterial);
       if (o.name === "rear-flap") flap = o;
+      if (["halo", "front-wing", "rear-wing", "rear-flap"].includes(o.name)) partNodes.set(o.name, o);
     });
     if (typeof gRoot.userData.rigMid === "number") uniforms.uMid.value = gRoot.userData.rigMid;
     car.add(gltf.scene);
@@ -192,14 +292,14 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
     // shifts each mesh)
     car.updateMatrixWorld(true);
     const inv = car.matrixWorld.clone().invert();
-    for (const b of bodyMeshes) b.zone.multiplyMatrices(inv, b.mesh.matrixWorld);
+    for (const b of [...bodyMeshes, ...splitMeshes]) b.zone.multiplyMatrices(inv, b.mesh.matrixWorld);
     // everything but the wheels rides on the suspension (the zones were taken at rest, so the paint moves with it)
     const root = gltf.scene.getObjectByName("car") ?? gltf.scene;
     for (const c of [...root.children]) if (!c.name.startsWith("wheel-")) sprungInner.add(c);
     root.add(sprung);
     // the driver: a helmet in the cockpit, gloves on the steering wheel
     helmet = buildHelmet(look.paint ?? DEFAULT_LOOK.paint, mats, geos);
-    helmet.position.set(0, 0.748, -0.14);
+    helmet.position.set(...((gRoot.userData.helmet as [number, number, number] | undefined) ?? [0, 0.748, -0.14]));
     sprungInner.add(helmet);
     // gloves on the steering wheel's grips (its frame: x across the wheel, z along the column, the driver at -z); they
     // turn with it
@@ -226,6 +326,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
       const radius = Math.max(box.max.y, -box.min.y, box.max.z, -box.min.z);
       geos.add(o.geometry);
       o.geometry = tyreGeometry(radius, box.min.x, box.max.x);
+      o.userData.tyre = [radius, box.min.x, box.max.x];
       geos.add(o.geometry);
       o.position.set(0, 0, 0);
       o.quaternion.identity();
@@ -236,6 +337,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uHub = { value: hub };
         sh.uniforms.uBand = tyreBand;
+        sh.uniforms.uRing = { value: era ? 0 : 1 };
         sh.uniforms.uSpin = spinBlur;
         sh.uniforms.uTreadMid = { value: (box.min.x + box.max.x) / 2 };
         sh.uniforms.uLabel = label;
@@ -245,6 +347,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
         sh.fragmentShader = sh.fragmentShader
           .replace("#include <common>", `#include <common>
 uniform vec3 uBand;
+uniform float uRing;
 uniform float uSpin;
 uniform float uTreadMid;
 varying vec3 vHubPos;
@@ -266,7 +369,7 @@ float lettering(float a, float r, float flip) {
             float side = smoothstep(0.55, 0.75, abs(normalize(vHubNrm).x));
             float aa = fwidth(r);
             float band = smoothstep(0.296 - aa, 0.296 + aa, r) * (1.0 - smoothstep(0.312 - aa, 0.312 + aa, r));
-            diffuseColor.rgb = mix(diffuseColor.rgb, uBand, band * side);
+            diffuseColor.rgb = mix(diffuseColor.rgb, uBand, band * side * uRing);
             // the lettering, smeared round the tyre by how far it turns in a frame (as a camera's shutter sees it)
             float ang = atan(vHubPos.z, vHubPos.y);
             float lt = 0.0;
@@ -313,7 +416,8 @@ float lettering(float a, float r, float flip) {
     const ledTexture = new THREE.CanvasTexture(ledCanvas);
     ledTexture.wrapS = ledTexture.wrapT = THREE.RepeatWrapping;
     ledTexture.colorSpace = THREE.SRGBColorSpace;
-    for (const [x, y, z, width, height, halo] of [
+    // only the 2026 car has them
+    for (const [x, y, z, width, height, halo] of (look.model ?? "2026") !== "2026" ? [] : [
       // central: under the crash structure, 10 cm by 5.5 cm
       [0, 0.265, 2.452, 0.085, 0.05, 3.6],
       // endplates: 1.4 cm wide, 16 cm tall, on the trailing edge at the top of each endplate (where it's vertical, from
@@ -338,6 +442,7 @@ float lettering(float a, float r, float flip) {
       sprungInner.add(glow);
       mats.add(glowMat);
       rearGlows.push(glowMat);
+      if (x !== 0) endplateLights.push(led, glow);
     }
     applyLights(0);
 
@@ -369,6 +474,61 @@ float lettering(float a, float r, float flip) {
     };
     decal(0, 0, 2.1, 5.4, 0.42);
     for (const w of wheels) decal(w.position.x, w.position.z, 0.62, 0.95, 0.85);
+    sprungInner.add(swaps);
+    applyParts();
+  });
+
+  /** fit the garage's parts: hide the model's own, build the others (only when something changed) */
+  const applyParts = () => {
+    const p = parts;
+    const key = p ? `${p.halo}|${p.wheels}|${p.frontWing}|${p.rearWing}` : "";
+    if (key === partsKey || !partNodes.size) return;
+    partsKey = key;
+    const halo = partNodes.get("halo");
+    if (halo) halo.visible = p?.halo !== false;
+    // 13-inch rims: a smaller rim and a deeper sidewall, the tyre the same size
+    const small = p?.wheels === 13;
+    for (const w of wheels)
+      for (const c of w.children)
+        if (c.name.startsWith("rim-")) {
+          // the compressed file keeps its own scale on the node: scale from that
+          const base = (c.userData.baseScale ??= c.scale.clone()) as THREE.Vector3;
+          c.scale.set(base.x, base.y * (small ? 0.69 : 1), base.z * (small ? 0.69 : 1));
+        }
+    for (const o of tyreMeshes) {
+      const [r, x0, x1] = o.userData.tyre as [number, number, number];
+      o.geometry.dispose();
+      o.geometry = tyreGeometry(r, x0, x1, small ? 0.49 : 0.71);
+      geos.add(o.geometry);
+    }
+    wingMat.color.copy(uniforms.uPaint2.value);
+    sideMat.color.copy(uniforms.uPaint.value);
+    for (const end of ["front", "rear"] as const) {
+      const style = end === "front" ? (p?.frontWing ?? "2026") : (p?.rearWing ?? "2026");
+      const own = style === "2026";
+      for (const n of end === "front" ? ["front-wing"] : ["rear-wing", "rear-flap"]) {
+        const node = partNodes.get(n);
+        if (node) node.visible = own;
+      }
+      if (end === "rear") for (const l of endplateLights) l.visible = own;
+      const old = fitted[end];
+      if (old) {
+        swaps.remove(old.group);
+        for (const g of old.geos) g.dispose();
+        fitted[end] = null;
+      }
+      if (own) continue;
+      const built = end === "front" ? buildFrontWing(style as Exclude<CarParts["frontWing"], "2026">, wingMat, sideMat) : buildRearWing(style as Exclude<CarParts["rearWing"], "2026">, wingMat, sideMat);
+      swaps.add(built.group);
+      fitted[end] = built;
+    }
+  };
+  mats.add(wingMat);
+  mats.add(sideMat);
+  disposables.push({
+    dispose() {
+      for (const b of Object.values(fitted)) for (const g of b?.geos ?? []) g.dispose();
+    },
   });
 
   // ---- the race number: on the nose (read from in front) and on both sides of the engine cover, as the rules want it
@@ -637,12 +797,25 @@ float lettering(float a, float r, float flip) {
     setSpinBlur(rad: number) {
       spinBlur.value = rad;
     },
+    /** fit the garage's parts (applied once the model is in) */
+    setParts(p: CarParts) {
+      parts = p;
+      applyParts();
+    },
     /** repaint the car */
     setLook(next: CarLook) {
       if (next.paint) uniforms.uPaint.value.set(next.paint);
       if (next.paint2) uniforms.uPaint2.value.set(next.paint2);
+      // no third colour of its own: the top is the main colour
+      if (next.paint3 || next.paint) uniforms.uPaint3.value.set(next.paint3 ?? next.paint!);
+      if (next.paint) sideMat.color.set(next.paint);
+      if (next.paint2) wingMat.color.set(next.paint2);
+      if (next.parts) {
+        parts = next.parts;
+        applyParts();
+      }
       if (next.accent) uniforms.uAccent.value.set(next.accent);
-      if (next.tyreBand) tyreBand.value.set(next.tyreBand);
+      if (next.tyreBand && !era) tyreBand.value.set(next.tyreBand);
       // the number's shape doesn't change with the paint, only its ink (dark on a pale paint, white on a dark one):
       // swap the texture, never cut the decals from the body again (seconds on the full model)
       if (next.paint && numberMat && wantNumber != null) {
@@ -666,6 +839,20 @@ float lettering(float a, float r, float flip) {
     },
   };
 }
+
+const CARBON_GLSL = /* glsl */ `
+// a 2x2 twill weave, about 8 mm a tow, projected along the surface's main axis
+float carbonWeave(vec3 p, vec3 n) {
+  vec3 a = abs(n);
+  vec2 uv = a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy;
+  vec2 c = floor(uv / 0.008);
+  float tw = mod(c.x + c.y, 4.0) < 2.0 ? 1.0 : 0.0;
+  vec2 f = fract(uv / 0.008);
+  float along = tw > 0.5 ? f.x : f.y;
+  return 0.8 + 0.4 * (0.5 + 0.5 * sin(along * 3.14159)) * (0.6 + 0.4 * tw);
+}
+
+`;
 
 /**
  * The paint zones, per pixel, in the "rig" frame (metres, +X left, +Y up, +Z forward, front axle at z 1.5045, rear at
@@ -704,24 +891,16 @@ int carZone(vec3 p, vec3 n) {
   if (y > s && ax > 0.1) return 2;
   return y > s ? 0 : 1;
 }
-// a 2x2 twill weave, about 8 mm a tow, projected along the surface's main axis
-float carbonWeave(vec3 p, vec3 n) {
-  vec3 a = abs(n);
-  vec2 uv = a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy;
-  vec2 c = floor(uv / 0.008);
-  float tw = mod(c.x + c.y, 4.0) < 2.0 ? 1.0 : 0.0;
-  vec2 f = fract(uv / 0.008);
-  float along = tw > 0.5 ? f.x : f.y;
-  return 0.8 + 0.4 * (0.5 + 0.5 * sin(along * 3.14159)) * (0.6 + 0.4 * tw);
-}
+${CARBON_GLSL}
 `;
 
 /**
  * A racing slick about the x axis: the tread at full radius across most of the width, rounded shoulders, sidewalls
  * straight down to the rim. x0..x1 is its width (hub frame), the rim's radius about 70% of the tyre's.
  */
-function tyreGeometry(radius: number, x0: number, x1: number): THREE.BufferGeometry {
-  const rim = radius * 0.71;
+/** a slick about its hub; `rimFrac` is where the rim starts, as a share of the radius (0.71 an 18-inch rim) */
+function tyreGeometry(radius: number, x0: number, x1: number, rimFrac = 0.71): THREE.BufferGeometry {
+  const rim = radius * rimFrac;
   const width = x1 - x0;
   const sh = Math.min(0.06, width * 0.16);
   const pts: THREE.Vector2[] = [];

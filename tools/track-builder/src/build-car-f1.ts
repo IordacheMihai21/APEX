@@ -200,9 +200,32 @@ const isFlap = (t: number) => {
 };
 /** where the flap turns: its trailing edge, at the top (rig), as the real flaps pivot near it */
 const FLAP_PIVOT_RIG: [number, number, number] = [0, 0.9, -2.55];
-const zones: Record<"body" | "light" | "flap", number[]> = { body: [], light: [], flap: [] };
-for (const t of body.tris) zones[lightTris.has(t) ? "light" : isFlap(t) ? "flap" : "body"].push(t);
-for (const p of other) zones.body.push(...p.tris);
+/**
+ * The parts the garage can swap (game3d/carParts.ts), each its own mesh so the game can hide it: the halo over the
+ * cockpit, the front wing ahead of the front wheels (the nose stays), the rear wing's main plane and endplates.
+ */
+const PARTS = {
+  halo: (c: number[]) => c[1] > 0.74 && c[2] > -0.3 && c[2] < 0.62 && Math.abs(c[0]) < 0.4,
+  "front-wing": (c: number[]) => c[2] > 1.72 && (Math.abs(c[0]) > 0.16 ? c[1] < 0.46 : c[1] < 0.12),
+  "rear-wing": (c: number[]) => c[2] < -2.25 && c[1] > 0.6,
+};
+type Zone = "body" | "light" | "flap" | keyof typeof PARTS;
+const zones: Record<Zone, number[]> = { body: [], light: [], flap: [], halo: [], "front-wing": [], "rear-wing": [] };
+const zoneOf = (t: number): Zone => {
+  if (lightTris.has(t)) return "light";
+  if (isFlap(t)) return "flap";
+  const c = centroid(t);
+  for (const [k, f] of Object.entries(PARTS)) if (f(c)) return k as Zone;
+  return "body";
+};
+for (const t of body.tris) zones[zoneOf(t)].push(t);
+// the loose pieces (bolts, the halo's own shell, wing elements) go with the part they sit in
+for (const p of other)
+  for (const t of p.tris) {
+    const c = centroid(t);
+    const part = Object.entries(PARTS).find(([, f]) => f(c));
+    zones[part ? (part[0] as Zone) : "body"].push(t);
+  }
 console.log(Object.entries(zones).map(([k, v]) => `${k} ${v.length}`).join(", "));
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -361,7 +384,7 @@ async function build(file: string, lite: boolean) {
     }
     // small zones (the light, the interior) keep their shape
     const keep = z === "light" ? 1 : bodyKeep;
-    car.addChild(doc.createNode(z).setMesh(meshOf(z, tris, M[z], [0, 0, 0], keep)));
+    car.addChild(doc.createNode(z).setMesh(meshOf(z, tris, z === "light" ? M.light : M.body, [0, 0, 0], keep)));
   }
   mirrors.forEach((m, i) => car.addChild(doc.createNode(`mirror-${i}`).setMesh(meshOf(`mirror-${i}`, m.tris, M.mirror))));
   if (exhaust) car.addChild(doc.createNode("exhaust").setMesh(meshOf("exhaust", exhaust.tris, M.exhaust, [0, 0, 0], lite ? 0.3 : 1)));

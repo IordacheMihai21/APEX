@@ -30,6 +30,11 @@
     "build:corners": "tsx tools/track-builder/src/build-corners.ts",
     "build:car": "tsx tools/track-builder/src/build-car.ts",
     "build:car-f1": "tsx tools/track-builder/src/build-car-f1.ts",
+    "build:car-1988": "tsx tools/track-builder/src/build-car-1988.ts",
+    "build:car-1992": "tsx tools/track-builder/src/build-car-1992.ts",
+    "build:car-2009": "tsx tools/track-builder/src/build-car-2009.ts",
+    "build:car-2023": "tsx tools/track-builder/src/build-car-2023.ts",
+    "build:car-print": "tsx tools/track-builder/src/build-car-print.ts",
     "build:circuit-terrain": "tsx tools/track-builder/src/build-circuit-terrain.ts",
     "build:terrain": "tsx tools/track-builder/src/build-terrain.ts",
     "build:skyline": "tsx tools/track-builder/src/build-skyline.ts"

@@ -4,7 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { buildPaddock } from "../game3d/paddock";
 import { SOFT_RED, buildCarF1, carDetail } from "../game3d/carF1";
 import { refreshInvites, useCommunity } from "../community";
-import { type Garage, NEON_LIVERY, PULSE_LIVERY, PAINTS, PAINTS2, isChampion, loadGarage, numberToday, saveGarage, validNumber } from "../game3d/garage";
+import { type CarParts, type Garage, CAR_MODELS, CLASSIC_LOOKS, FRONT_WINGS, NEON_LIVERY, REAR_WINGS, PULSE_LIVERY, PAINTS, PAINTS2, isChampion, loadGarage, numberToday, saveGarage, validNumber } from "../game3d/garage";
 import { syncGarageLook } from "../online";
 import { t } from "../i18n";
 
@@ -53,17 +53,22 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
     room.dispose();
     pmrem.dispose();
     scene.environment = env;
-    scene.environmentIntensity = 0.55;
-    // the light panels' downlight (no real-time shadows: the paddock paints a soft one under the car)
-    const key = new THREE.DirectionalLight("#fff6ea", 2.2);
+    // reflections carry the paint's gloss; little flat fill, so white bodywork keeps its shape instead of washing out
+    scene.environmentIntensity = 0.95;
+    renderer.toneMappingExposure = 0.92;
+    // the light panels' downlight (no real-time shadows: the paddock paints a soft one under the car), and a cool
+    // light from the back of the garage that picks out the car's edges
+    const key = new THREE.DirectionalLight("#fff6ea", 1.9);
     key.position.set(1.5, 8, 2.5);
-    scene.add(key, new THREE.HemisphereLight("#f4f6fa", "#8a8f96", 0.8));
+    const rim = new THREE.DirectionalLight("#dfe8ff", 1.1);
+    rim.position.set(-3, 3, -6);
+    scene.add(key, rim, new THREE.HemisphereLight("#f4f6fa", "#8a8f96", 0.3));
     const paddock = buildPaddock();
     paddock.setLook(g.paint, numberToday(g, false));
     scene.add(paddock.group);
     look.current = paddock.setLook;
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    const built = buildCarF1(carDetail(), { paint: g.paint, paint2: g.paint2, accent: "#f2f2ee", tyreBand: SOFT_RED });
+    const built = buildCarF1(carDetail(), { paint: g.paint, paint2: g.paint2, paint3: g.paint3, accent: "#f2f2ee", tyreBand: SOFT_RED, parts: g.parts, model: g.model });
     built.car.rotation.y = 0.75;
     car.current = built;
     scene.add(built.car);
@@ -103,7 +108,7 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
       camera.aspect = w / Math.max(1, h);
       // the car (about 6 m long, turning) across the frame's width, and its height inside the frame's height
       const tan = Math.tan(THREE.MathUtils.degToRad(15));
-      dist = Math.max(3.3 / (tan * camera.aspect), 1.6 / tan);
+      dist = Math.max(2.9 / (tan * camera.aspect), 1.45 / tan);
       camera.updateProjectionMatrix();
       place();
     };
@@ -135,12 +140,13 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
       car.current = null;
       look.current = null;
     };
-    // the garage is built once; changes are applied below
+    // the garage is built again only for another car; the other changes are applied below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [g.model]);
 
   useEffect(() => {
-    car.current?.setLook({ paint: g.paint, paint2: g.paint2 });
+    car.current?.setLook({ paint: g.paint, paint2: g.paint2, paint3: g.paint3 });
+    car.current?.setParts(g.parts);
     car.current?.setNumber(numberToday(g, champion));
     look.current?.(g.paint, numberToday(g, champion));
     saveGarage(g);
@@ -154,6 +160,24 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
     setG((x) => ({ ...x, number: validNumber(n) ? n : null }));
   };
   const bad = typed !== "" && !validNumber(Number(typed));
+  const setPart = <K extends keyof CarParts>(k: K, v: CarParts[K]) => setG((x) => ({ ...x, parts: { ...x.parts, [k]: v } }));
+  /** one row of choices for a part */
+  const choice = <K extends keyof CarParts>(k: K, label: string, options: [CarParts[K], string][]) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-24 shrink-0 text-[13px] text-steel">{label}</span>
+      {options.map(([v, name]) => (
+        <button
+          key={String(v)}
+          className={`border px-3 py-1.5 text-[13px] font-semibold ${g.parts[k] === v ? "border-paint bg-paint text-night" : "border-paint/25"}`}
+          onClick={() => setPart(k, v)}
+          aria-pressed={g.parts[k] === v}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+  const wingName: Record<string, string> = { "2026": "2026", "1990s": t("1990s"), "2000s": t("2000s"), high: t("High downforce"), low: t("Low downforce") };
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-night text-paint" style={{ background: "#0a0b0d" }} role="dialog" aria-modal="true" aria-label={t("Garage")}>
@@ -176,7 +200,7 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
                 key={c}
                 className={`h-9 w-9 border-2 ${g.paint === c ? "border-paint" : "border-transparent"}`}
                 style={{ background: c }}
-                onClick={() => setG((x) => ({ ...x, paint: c }))}
+                onClick={() => setG((x) => ({ ...x, paint: c, paint3: undefined }))}
                 aria-label={c}
                 aria-pressed={g.paint === c}
               />
@@ -198,6 +222,33 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         </fieldset>
+        <fieldset>
+          <legend className="mb-2 text-[12px] font-semibold text-steel uppercase">{t("Car")}</legend>
+          <div className="flex flex-wrap gap-2">
+            {CAR_MODELS.map((m) => (
+              <button
+                key={m}
+                className={`border px-3 py-1.5 text-[13px] font-semibold ${g.model === m ? "border-paint bg-paint text-night" : "border-paint/25"}`}
+                onClick={() => setG((x) => ({ ...x, model: m, ...CLASSIC_LOOKS[m] }))}
+                aria-pressed={g.model === m}
+              >
+                {m}
+              </button>
+            ))}
+            {CLASSIC_LOOKS[g.model] && (
+              <button className="border border-paint/25 px-3 py-1.5 text-[13px] font-semibold" onClick={() => setG((x) => ({ ...x, ...CLASSIC_LOOKS[x.model] }))}>
+                {t("Classic colours")}
+              </button>
+            )}
+          </div>
+        </fieldset>
+        {g.model === "2026" && <fieldset className="space-y-2">
+          <legend className="mb-2 text-[12px] font-semibold text-steel uppercase">{t("Parts")}</legend>
+          {choice("frontWing", t("Front wing"), FRONT_WINGS.map((w) => [w, wingName[w]]))}
+          {choice("rearWing", t("Rear wing"), REAR_WINGS.map((w) => [w, wingName[w]]))}
+          {choice("wheels", t("Wheels"), [[18, t("18-inch")], [13, t("13-inch")]])}
+          {choice("halo", t("Halo"), [[true, t("On")], [false, t("Off")]])}
+        </fieldset>}
         <fieldset>
           <legend className="mb-2 text-[12px] font-semibold text-steel uppercase">{t("Special livery")}</legend>
           <div className="mb-3 flex items-center gap-3">

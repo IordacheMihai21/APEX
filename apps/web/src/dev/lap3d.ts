@@ -7,12 +7,14 @@ import { CONDITION_CARS, prepareTrack, simulateLap } from "@apex/engine";
 import { loadTrack } from "../game/catalog";
 import { type LapCamera, LapScene } from "../game3d/lapScene";
 import { LapSound } from "../game3d/lapSound";
+import { loadGarage } from "../game3d/garage";
 
 const params = new URLSearchParams(location.search);
 const trackId = params.get("track") ?? "spa";
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const condition = params.get("wet") === "1" ? "wet" : "dry";
-const scene = await LapScene.create(canvas, trackId, condition, Number(params.get("hour") ?? 16.8));
+// the car from this browser's garage, as in the game
+const scene = await LapScene.create(canvas, trackId, condition, Number(params.get("hour") ?? 16.8), loadGarage());
 // recordings: no racing line painted on the road (?line=1 shows it)
 scene.setLineVisible(new URLSearchParams(location.search).get("line") === "1");
 // recordings step frames slowly: keep the full resolution
