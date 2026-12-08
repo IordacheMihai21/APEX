@@ -11,6 +11,7 @@
   <url><loc>https://lapdle.com/aerial</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/backmarker</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/grid-contexto</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://lapdle.com/paddock-grid</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/reaction</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/corner</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/how-to-play</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
@@ -25,6 +26,7 @@
   <url><loc>https://lapdle.com/how-to-play/aerial</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/how-to-play/backmarker</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/how-to-play/grid-contexto</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://lapdle.com/how-to-play/paddock-grid</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/how-to-play/reaction</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/circuits</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/circuits/monza</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -99,6 +101,7 @@
   <url><loc>https://lapdle.com/es/aerial</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/backmarker</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/grid-contexto</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://lapdle.com/es/paddock-grid</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/reaction</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/corner</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/how-to-play</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
@@ -113,6 +116,7 @@
   <url><loc>https://lapdle.com/es/how-to-play/aerial</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/es/how-to-play/backmarker</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/es/how-to-play/grid-contexto</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://lapdle.com/es/how-to-play/paddock-grid</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/es/how-to-play/reaction</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/es/champions</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lapdle.com/es/contact</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>

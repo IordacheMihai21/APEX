@@ -22,6 +22,7 @@ const DONE_MARK: Partial<Record<GameId, string>> = {
   aerial: "🛰️",
   "backmarker": "🔎",
   "grid-contexto": "🎯",
+  "paddock-grid": "#️⃣",
 };
 
 /** Whether the day is worth sharing as a whole: two games or more done. */

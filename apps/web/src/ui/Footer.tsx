@@ -1,4 +1,5 @@
 import { DiscordLogo, EnvelopeSimple, type Icon, InstagramLogo, TiktokLogo, XLogo, YoutubeLogo } from "@phosphor-icons/react";
+import { KofiButton } from "./Kofi";
 import { t, withLang } from "../i18n";
 import { ADS_CONSENT, OPERATOR, SOCIAL, openConsent } from "../legal";
 import { GAMES, type GamePage } from "../games/registry";
@@ -44,8 +45,10 @@ export function Footer({ onAction }: { onAction: (a: HubAction) => void }) {
           <p className="mt-3 text-[13px] leading-relaxed text-steel">
             {t("An independent game, not affiliated with any racing series, governing body or team. Circuit names refer to the venues only. Map data © OpenStreetMap contributors.")}
           </p>
+          <p className="mt-5 text-[13px] leading-relaxed text-steel">{t("Lapdle is free to play. A coffee helps keep the servers running.")}</p>
+          <KofiButton className="mt-2.5" />
           {ADS_CONSENT && (
-            <button onClick={openConsent} className="mt-5 border border-paint/20 px-3 py-2 text-[13px] font-semibold text-paint/90 transition-colors hover:border-paint/50">
+            <button onClick={openConsent} className="mt-5 block border border-paint/20 px-3 py-2 text-[13px] font-semibold text-paint/90 transition-colors hover:border-paint/50">
               {t("Cookie choices")}
             </button>
           )}

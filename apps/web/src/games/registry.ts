@@ -24,8 +24,9 @@ import { MAX_POINTS as CORNER_MAX, RUNS_PER_DAY, cornerDoneDays, cornerDone, cor
 import { ORDER_TRIES, orderDoneDays, orderOver, orderSolved, orderTries } from "../modes/order";
 import { ROUNDS as DEEP_ROUNDS, deepDone, deepDoneDays, deepRounds, deepScore } from "../modes/deepcut";
 import { contextoDay, contextoDoneDays, contextoOver } from "../modes/contexto";
+import { CELLS as GRID_CELLS, dailyGrid, gridDoneDays, gridGuesses, gridState } from "../modes/paddockGrid";
 
-export type GameId = "quali" | "mystery" | "pit-stop" | "higher-lower" | "make-the-corner" | "corner-order" | "speed-trap" | "line-up" | "aerial" | "backmarker" | "grid-contexto" | "reaction";
+export type GameId = "quali" | "mystery" | "pit-stop" | "higher-lower" | "make-the-corner" | "corner-order" | "speed-trap" | "line-up" | "aerial" | "backmarker" | "grid-contexto" | "paddock-grid" | "reaction";
 
 /** Where a game stands today, for the "Today" bar and the hub. */
 export interface TodayStatus {
@@ -450,6 +451,41 @@ export const GAMES: GameDef[] = [
       return d.guesses.length ? { state: "playing", label: tn(d.guesses.length, "{n} guess", "{n} guesses") } : { state: "new", label: t("New today") };
     },
     doneDays: contextoDoneDays,
+  },
+  {
+    id: "paddock-grid",
+    name: "Paddock Grid",
+    short: "Grid",
+    route: "/paddock-grid",
+    cadence: "daily",
+    inDailySet: false,
+    tagline: "Nine squares, nine drivers: the rarer, the better",
+    blurb: "A 3x3 grid of teams, nationalities and records. Name a driver who fits each row and column; rare picks score more.",
+    title: "Paddock Grid: the daily F1 driver grid | Lapdle",
+    howTo: {
+      steps: [
+        "Three categories across the top, three down the side: teams, nationalities and records.",
+        "Tap a square and name a driver who fits both its row and its column. Each driver counts once.",
+        "Nine guesses for nine squares. A right answer scores up to 100: the less obvious the driver, the more.",
+      ],
+      tip: "Anyone fits, from 1950 to today. The champion everyone names scores little; the journeyman few remember scores big.",
+    },
+    guide: {
+      intro: "Paddock Grid is a daily Formula 1 grid puzzle: nine squares, each the meeting point of two categories, each wanting a driver who fits both.",
+      scoring:
+        "The rows and columns are teams, nationalities and records such as world champion, Grand Prix winner or 150 race starts. Every square has at least three drivers who fit, and the board can always be filled with nine different drivers. You get nine guesses; a wrong one still uses a guess, and each driver can only go on the grid once. A right answer scores up to 100 points by how rare it is: the better known a driver (wins, podiums, titles, recent seasons), the bigger their share of the square and the fewer points they bring. The facts come from F1DB, the open Formula 1 database (CC BY 4.0), and count World Championship races since 1950 (not the Indianapolis 500).",
+      tips: [
+        "Fill the hardest square first, while you still have every driver free.",
+        "Think of teammates: a driver who raced for two teams on the grid can unlock a square across them.",
+        "For points, skip the first name that comes to mind and go one or two seasons deeper.",
+      ],
+    },
+    today(day = dateKey()) {
+      const s = gridState(dailyGrid(day), gridGuesses(day));
+      if (s.over) return { state: "done", label: `${s.filled.size}/${GRID_CELLS} · ${s.points}` };
+      return s.left < GRID_CELLS ? { state: "playing", label: tn(s.left, "{n} guess left", "{n} guesses left") } : { state: "new", label: t("New today") };
+    },
+    doneDays: gridDoneDays,
   },
   {
     id: "reaction",

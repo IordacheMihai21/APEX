@@ -325,6 +325,7 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
   const aerialToday = game("aerial").today();
   const deepToday = game("backmarker").today();
   const contextoToday = game("grid-contexto").today();
+  const gridToday = game("paddock-grid").today();
   const reaction = loadReaction();
   const pit = loadPitStop();
   const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
@@ -465,6 +466,20 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
           <span className="wide text-paint">
             Jochen Rindt <span className="text-purple">+96</span>
           </span>
+        </span>
+      ),
+    },
+    {
+      game: "paddock-grid" as const,
+      title: game("paddock-grid").name,
+      blurb: game("paddock-grid").blurb,
+      status: gridToday.state === "done" ? t("Today {result}. Back tomorrow.", { result: gridToday.label }) : gridToday.state === "playing" ? gridToday.label : t("New today"),
+      cta: gridToday.state === "done" ? t("See today's grid") : t("Fill the grid"),
+      art: (
+        <span className="grid w-20 grid-cols-3 gap-0.5" aria-hidden="true">
+          {["var(--color-green)", "var(--color-graphite)", "var(--color-purple)", "var(--color-graphite)", "var(--color-green)", "var(--color-green)", "var(--color-purple)", "var(--color-graphite)", "var(--color-green)"].map((c, i) => (
+            <span key={i} className="aspect-square" style={{ background: c }} />
+          ))}
         </span>
       ),
     },

@@ -7,6 +7,7 @@ import { msToNextDay } from "../modes/daily";
 import { shared } from "../games/events";
 import { track } from "../analytics";
 import { ChevronRight, Share, Swords } from "./icons";
+import { KofiButton } from "./Kofi";
 import { ShareDayButton, canSharePicture, sharePicture, shareOrCopy } from "./ShareDay";
 import { primaryBtn, secondaryBtn } from "./styles";
 import { ReminderOffer } from "./Reminder";
@@ -279,6 +280,9 @@ export function FinishCard({
             </li>
           ))}
         </ul>
+        <div className="mt-4 text-center">
+          <KofiButton />
+        </div>
       </div>
     </div>
   );

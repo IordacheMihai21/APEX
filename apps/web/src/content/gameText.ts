@@ -82,6 +82,13 @@ export const GAME_ABOUT: Record<GameId, { about: string[]; learn: string[] }> = 
     ],
     learn: ["learning-a-circuit"],
   },
+  "paddock-grid": {
+    about: [
+      "More than seven hundred drivers have started a World Championship Grand Prix since 1950. Some spent a whole career at one team; others raced for five or six, crossing paths with half the paddock. Every one of them sits where a team, a country and a record meet.",
+      "Paddock Grid asks you to find those meeting points. Each square joins two categories, and any driver who fits both counts. The obvious name is right but cheap: the deeper you dig into the grid's history, the more each square is worth.",
+    ],
+    learn: [],
+  },
   reaction: {
     about: [
       "A Grand Prix starts from a standstill on five red lights. They come on one by one, a second apart, then go out together after an unpredictable pause, and the race is on. A good start can gain several places before the first corner; a jump start, moving before the lights go out, brings a penalty.",

@@ -7,6 +7,15 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-08",
+    title: "New daily game: Paddock Grid",
+    body: [
+      "A 3x3 grid of teams, nationalities and records. Fill each square with a driver who fits both its row and its column: nine guesses, each driver once. The obvious name is right but cheap; the rarer your pick, the more it scores, up to 100 a square.",
+      "Lapdle stays free to play. If you'd like to help with the servers, there is now a Ko-fi link at the bottom of the page and after each game.",
+    ],
+    links: [["Play Paddock Grid", "/paddock-grid"]],
+  },
+  {
+    date: "2026-12-08",
     title: "Seven cars in the Garage",
     body: [
       "The Garage now has seven cars from different eras of the sport: 1988, 1992, 2004, 2009, 2020, 2023 and the 2026 car. Each comes in its period colours, with no names or logos, and you can repaint it. The driver sits in each car's own cockpit, and the cockpit camera follows.",
