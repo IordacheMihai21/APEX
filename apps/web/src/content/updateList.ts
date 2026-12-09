@@ -7,6 +7,11 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-10",
+    title: "A smoother 3D lap and Garage",
+    body: ["The Garage and the 3D lap run faster, and on a laptop saving its battery the 3D lap looks sharper. The 3D lap also waits longer before it falls back to the map on a slow device."],
+  },
+  {
+    date: "2026-12-10",
     title: "A bonus Grand Prix for the full daily set",
     body: [
       "From today, every day you play still scores one Grand Prix in the monthly Championship, and finishing all five daily games that day scores a second one. Leaders can pull away faster, and anyone behind can catch up faster.",

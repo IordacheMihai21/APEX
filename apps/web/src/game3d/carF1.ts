@@ -26,8 +26,8 @@ import type { CarModel, CarParts } from "./garage";
  * The 3D car of the games: "F1 2026 concept (polygon model)" by Qvist Designs, CC BY 4.0, with the steering wheel of
  * "AM26 - F1 25/F1 2026 DLC" by DeX, CC BY 4.0. Both are credited on the Legal page and under the games.
  * tools/track-builder/src/build-car-f1.ts builds the two files:
- * - car-f1.glb: every triangle of the source, for desktops;
- * - car-f1-lite.glb: a lighter body for phones.
+ * - car-f1.glb: about a third of the source's triangles, for desktops;
+ * - car-f1-lite.glb: a lighter body for phones and the ghosts.
  *
  * Frame: metres, nose along -z, ground at y = 0, the middle of the wheelbase at the origin. Wheels are about their hubs,
  * named wheel-FL/FR/RL/RR. The steering wheel is the node "steer".

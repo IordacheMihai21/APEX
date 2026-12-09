@@ -241,6 +241,17 @@ function GameView({
   const [view3D, setView3D] = useState(() => can3D && lap3DOn());
   const [prepare3D, setPrepare3D] = useState(false);
   const [garage, setGarage] = useState(false);
+  // the garage has the graphics card to itself: the 3D lap, rebuilt with the new paint after it anyway, waits until it
+  // closes, and the map underneath isn't drawn
+  const openGarage = () => {
+    setPrepare3D(false);
+    setGarage(true);
+  };
+  useEffect(() => {
+    if (!garage) return;
+    game.setCovered(true);
+    return () => game.setCovered(false);
+  }, [garage, game]);
   // bumped when the garage closes, so the 3D lap rebuilds with the new paint and number
   const [carRev, setCarRev] = useState(0);
   const toggle3D = () => {
@@ -284,7 +295,7 @@ function GameView({
   // player has stopped touching the map before starting it; a race tap still starts
   // the game at once, with the map visible until the 3D scene is ready.
   useEffect(() => {
-    if (!can3D || !view3D || prepare3D || racing) return;
+    if (!can3D || !view3D || prepare3D || racing || garage) return;
     let timer = 0;
     let idle = 0;
     const schedule = () => {
@@ -307,7 +318,7 @@ function GameView({
       window.removeEventListener("pointermove", onPointerMove, true);
       window.removeEventListener("keydown", schedule, true);
     };
-  }, [can3D, view3D, prepare3D, racing]);
+  }, [can3D, view3D, prepare3D, racing, garage]);
   const showGrades = s.grades && (s.phase === "result" || s.phase === "setup");
   const rows = names.map((name, i) => {
     const g = s.grades?.[i];
@@ -368,7 +379,7 @@ function GameView({
       </div>
       {phone && game.scenery.hasOsm && <OsmCredit />}
       </div>
-      {s.phase === "setup" && !s.locked && <ViewControls game={game} view3D={can3D ? view3D : null} onToggle3D={toggle3D} onGarage={() => setGarage(true)} />}
+      {s.phase === "setup" && !s.locked && <ViewControls game={game} view3D={can3D ? view3D : null} onToggle3D={toggle3D} onGarage={openGarage} />}
       {garage && (
         <Suspense fallback={null}>
           <Garage3D onClose={() => { setGarage(false); setCarRev((r) => r + 1); }} />

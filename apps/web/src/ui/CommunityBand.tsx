@@ -4,32 +4,17 @@ import { LANG, t, withLang } from "../i18n";
 import { SOCIAL } from "../legal";
 
 const SLIDE_MS = 20_000;
-const SEEN_KEY = "lapdle.community.seen";
 const slide = "w-full shrink-0 snap-start items-center pt-2.5 pb-px";
 
 /**
  * At the top of the hub, one at a time like a carousel: the full-set bonus GP, the Discord server, then this month's
- * Championship prize. It
- * moves on every 20 s, waits while pointed at or focused, and stops once the player swipes or picks a dot.
- * Shown once per visit: coming back from a game, or closing it, leaves it away until the next one.
+ * Championship prize. It moves
+ * on every 20 s, waits while pointed at or focused, and stops once the player swipes or picks a dot.
+ * Always there: it has no close button.
  */
 export function CommunityBand() {
   const discord = SOCIAL.find((s) => s.id === "discord");
   const month = new Date().toLocaleDateString(LANG === "es" ? "es" : "en-GB", { month: "long" });
-  const [shown, setShown] = useState(() => {
-    try {
-      return sessionStorage.getItem(SEEN_KEY) !== "1";
-    } catch {
-      return true;
-    }
-  });
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(SEEN_KEY, "1");
-    } catch {
-      /* it shows again on the way back to the grid */
-    }
-  }, []);
   const strip = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [hold, setHold] = useState(false);
@@ -41,17 +26,15 @@ export function CommunityBand() {
     strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: still ? "instant" : "smooth" });
   };
   useEffect(() => {
-    if (!shown || hold || stopped || names.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (hold || stopped || names.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setTimeout(() => show((at + 1) % names.length), SLIDE_MS);
     return () => clearTimeout(timer);
-  }, [at, shown, hold, stopped, names.length]);
-
-  if (!shown) return null;
+  }, [at, hold, stopped, names.length]);
 
   return (
     <section
       aria-label={t("Community and prize")}
-      className="relative border-b border-line bg-board"
+      className="border-b border-line bg-board"
       onMouseEnter={() => setHold(true)}
       onMouseLeave={() => setHold(false)}
       onFocus={() => setHold(true)}
@@ -63,7 +46,7 @@ export function CommunityBand() {
         className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
       >
-        <a href={withLang("/updates")} className={`group flex gap-3 pr-10 pl-4 ${slide}`}>
+        <a href={withLang("/updates")} className={`group flex gap-3 px-4 ${slide}`}>
           <span className="wide grid h-10 w-10 shrink-0 place-items-center bg-yellow text-[15px] leading-none text-night" aria-hidden="true">
             +1
           </span>
@@ -74,7 +57,7 @@ export function CommunityBand() {
           <span className="shrink-0 border border-paint/20 px-3 py-2 text-[14px] font-semibold text-paint group-hover:border-paint/50">{t("Details")}</span>
         </a>
         {discord && (
-          <a href={discord.url} target="_blank" rel="noreferrer me" className={`group flex gap-3 pr-10 pl-4 ${slide}`}>
+          <a href={discord.url} target="_blank" rel="noreferrer me" className={`group flex gap-3 px-4 ${slide}`}>
             <DiscordLogo weight="fill" className="h-10 w-10 shrink-0 text-white" aria-hidden="true" />
             <span className="min-w-0 flex-1 leading-snug">
               <span className="block text-[15px] font-semibold text-paint">{names[1]}</span>
@@ -110,9 +93,6 @@ export function CommunityBand() {
             </button>
           ))}
       </div>
-      <button onClick={() => setShown(false)} aria-label={t("Close")} className="absolute top-0 right-0 grid h-9 w-8 place-items-center text-[20px] leading-none text-steel hover:text-paint">
-        ×
-      </button>
     </section>
   );
 }

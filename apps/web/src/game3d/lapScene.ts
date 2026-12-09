@@ -513,6 +513,7 @@ export class LapScene {
     this.disposables.push(g);
     void g.ready.then(() => {
       g.car.traverse((o) => {
+        o.castShadow = false; // see-through, and each one's shadow would be drawn again
         const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
         for (const mat of m ? (Array.isArray(m) ? m : [m]) : []) {
           mat.transparent = true;
@@ -621,9 +622,11 @@ export class LapScene {
 
   /**
    * Resolution that follows the frame rate: below about 52 fps for a second it steps down (a quarter of the screen's
-   * pixel ratio at a time, to 1), and back up after sustained near-60 fps.
+   * pixel ratio at a time, to 1), and back up after sustained near-60 fps. A browser saving battery runs the page at 30
+   * fps whatever is drawn: still at a steady 30 at the lowest resolution, it's that, so the resolution climbs
+   * back, up to where a frame no longer fits in 30 fps.
    */
-  private adapt = { max: 1, ratio: 1, ema: 16.7, last: 0, slowFor: 0, fastFor: 0 };
+  private adapt = { max: 1, ratio: 1, ema: 16.7, last: 0, slowFor: 0, fastFor: 0, capped: false };
   /** off for recordings, which draw their frames slowly one by one */
   adaptive = true;
   private adaptResolution() {
@@ -633,13 +636,19 @@ export class LapScene {
     const ms = a.last ? Math.min(100, now - a.last) : 16.7;
     a.last = now;
     a.ema += (ms - a.ema) * 0.1;
-    a.slowFor = a.ema > 19 ? a.slowFor + ms : 0;
+    a.slowFor = a.ema > (a.capped ? 38 : 19) ? a.slowFor + ms : 0;
     // A 60 Hz screen reports ~16.7 ms between frames, so a 13 ms recovery
     // threshold could never restore full resolution on those devices.
-    a.fastFor = a.ema < 17.2 ? a.fastFor + ms : 0;
+    a.fastFor = a.ema < (a.capped ? 36 : 17.2) ? a.fastFor + ms : 0;
     let next = a.ratio;
-    if (a.slowFor > 1000 && a.ratio > 1) next = Math.max(1, a.ratio - 0.25);
-    else if (a.fastFor > 4000 && a.ratio < a.max) next = Math.min(a.max, a.ratio + 0.25);
+    // far too slow: straight to the lowest, not a step a second
+    if (a.slowFor > 1000 && a.ratio > 1) {
+      next = a.ema > 60 ? 1 : Math.max(1, a.ratio - 0.25);
+      if (a.capped) a.max = next;
+    } else if (a.slowFor > 1000 && !a.capped && a.ema > 31 && a.ema < 36) {
+      a.capped = true;
+      next = Math.min(a.max, a.ratio + 0.25);
+    } else if (a.fastFor > (a.capped ? 2000 : 4000) && a.ratio < a.max) next = Math.min(a.max, a.ratio + 0.25);
     if (next === a.ratio) return;
     a.ratio = next;
     a.slowFor = a.fastFor = 0;

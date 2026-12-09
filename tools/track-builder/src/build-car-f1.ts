@@ -15,8 +15,9 @@
  * (https://github.com/KhazP/librecorsa).
  *
  * Two files are written:
- * - car-f1.glb: every triangle of the source (1.16 M), only welded and compressed. Used on desktop.
- * - car-f1-lite.glb: the body simplified for phones.
+ * - car-f1.glb: the source (1.16 M triangles) simplified to about a third. Used on desktop. Every triangle of the source
+ *   was most of a frame's work on a laptop: the car is drawn twice a frame, once for its shadow.
+ * - car-f1-lite.glb: lighter still, for phones and for the ghosts.
  *
  * Frame: metres, Y up, nose towards -Z, the middle of the wheelbase at the origin, the ground at y = 0. The front
  * wheels are wheel-FL / wheel-FR, about their hubs.
@@ -45,8 +46,9 @@ const OUT = resolve(root, "apps/web/src/game3d");
 const FRONT_AXLE_Z = 1.5045;
 /** tyre / rim boundary, metres from the axle */
 const TYRE_MIN_RADIUS = 0.25;
-/** the lite body's triangle budget (the wheels keep a share of theirs) */
-const LITE = { body: 160_000, tyre: 0.25, rim: 0.2 };
+/** each file's triangle budget for the body, and the share of theirs the wheels and the exhaust keep (the game swaps the tyres for its own) */
+const FULL = { body: 280_000, tyre: 0.25, rim: 0.3, exhaust: 1 };
+const LITE = { body: 80_000, tyre: 0.25, rim: 0.12, exhaust: 0.3 };
 
 await MeshoptEncoder.ready;
 await MeshoptSimplifier.ready;
@@ -291,7 +293,7 @@ const srgb = (hex: string): [number, number, number] =>
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   }) as [number, number, number];
 
-async function build(file: string, lite: boolean) {
+async function build(file: string, budget: typeof FULL) {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const mat = (name: string, hex: string, metal: number, rough: number): Material =>
@@ -373,7 +375,7 @@ async function build(file: string, lite: boolean) {
   }
 
   const bodyTris = Object.values(zones).reduce((s, z) => s + z.length, 0);
-  const bodyKeep = lite ? Math.min(1, LITE.body / bodyTris) : 1;
+  const bodyKeep = Math.min(1, budget.body / bodyTris);
   for (const [z, tris] of Object.entries(zones)) {
     if (!tris.length) continue;
     if (z === "flap") {
@@ -387,11 +389,11 @@ async function build(file: string, lite: boolean) {
     car.addChild(doc.createNode(z).setMesh(meshOf(z, tris, z === "light" ? M.light : M.body, [0, 0, 0], keep)));
   }
   mirrors.forEach((m, i) => car.addChild(doc.createNode(`mirror-${i}`).setMesh(meshOf(`mirror-${i}`, m.tris, M.mirror))));
-  if (exhaust) car.addChild(doc.createNode("exhaust").setMesh(meshOf("exhaust", exhaust.tris, M.exhaust, [0, 0, 0], lite ? 0.3 : 1)));
+  if (exhaust) car.addChild(doc.createNode("exhaust").setMesh(meshOf("exhaust", exhaust.tris, M.exhaust, [0, 0, 0], budget.exhaust)));
   for (const w of wheels) {
     const node = doc.createNode(`wheel-${w.id}`).setTranslation(w.hub);
-    node.addChild(doc.createNode(`tyre-${w.id}`).setMesh(meshOf(`tyre-${w.id}`, w.tyre, M.tyre, w.hub, lite ? LITE.tyre : 1)));
-    node.addChild(doc.createNode(`rim-${w.id}`).setMesh(meshOf(`rim-${w.id}`, w.rim, M.rim, w.hub, lite ? LITE.rim : 1)));
+    node.addChild(doc.createNode(`tyre-${w.id}`).setMesh(meshOf(`tyre-${w.id}`, w.tyre, M.tyre, w.hub, budget.tyre)));
+    node.addChild(doc.createNode(`rim-${w.id}`).setMesh(meshOf(`rim-${w.id}`, w.rim, M.rim, w.hub, budget.rim)));
     car.addChild(node);
   }
 
@@ -413,5 +415,5 @@ async function build(file: string, lite: boolean) {
   console.log(`${file}: ${Math.round(tris)} triangles, ${(statSync(file).size / 1048576).toFixed(2)} MB`);
 }
 
-await build(resolve(OUT, "car-f1.glb"), false);
-await build(resolve(OUT, "car-f1-lite.glb"), true);
+await build(resolve(OUT, "car-f1.glb"), FULL);
+await build(resolve(OUT, "car-f1-lite.glb"), LITE);

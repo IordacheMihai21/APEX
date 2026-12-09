@@ -5,11 +5,10 @@ import { CommunityBand } from "./CommunityBand";
 describe("community band", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows on the first look of a visit and not again", () => {
-    const seen = (v: string | null) => vi.stubGlobal("sessionStorage", { getItem: () => v, setItem: () => {} });
-    seen(null);
-    expect(renderToString(<CommunityBand />)).toContain("discord.gg");
-    seen("1");
-    expect(renderToString(<CommunityBand />)).toBe("");
+  it("shows on every visit, also to someone who saw or closed it before", () => {
+    vi.stubGlobal("sessionStorage", { getItem: () => "1", setItem: () => {} });
+    const html = renderToString(<CommunityBand />);
+    expect(html).toContain("/updates");
+    expect(html).toContain("discord.gg");
   });
 });

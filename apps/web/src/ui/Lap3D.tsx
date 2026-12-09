@@ -69,7 +69,7 @@ export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: {
     if (!scene || !visible) return;
     if (typeof PerformanceObserver === "undefined" || !PerformanceObserver.supportedEntryTypes?.includes("longtask")) return;
     const watch = new PerformanceObserver((list) => {
-      if (list.getEntries().some((e) => e.duration > 6000)) {
+      if (list.getEntries().some((e) => e.duration > 8000)) {
         watch.disconnect();
         onTooSlow?.();
       }
@@ -145,7 +145,8 @@ export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: {
     let raf = 0;
     let lapOf: unknown = null;
     let towerAt = 0;
-    // too slow to watch: under about 15 frames a second for two seconds of the lap, or one frame held 3 s
+    // too slow to watch: under about 15 frames a second for six seconds of the lap (the resolution drops first, see
+    // adaptResolution), or one frame held 8 s
     let last = 0;
     let slowFor = 0;
     let gaveUp = false;
@@ -163,7 +164,7 @@ export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: {
       if (last) {
         const dt = now - last;
         slowFor = dt > 66 ? slowFor + dt : Math.max(0, slowFor - dt);
-        if (!gaveUp && (slowFor > 2000 || dt > 3000)) {
+        if (!gaveUp && (slowFor > 6000 || dt > 8000)) {
           gaveUp = true;
           onTooSlow?.();
         }
@@ -240,9 +241,9 @@ export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: {
   return (
     <div className={`absolute inset-0 ${visible && scene ? "" : "pointer-events-none invisible"}`} aria-hidden={!visible || !scene}>
       <canvas ref={canvas} className="h-full w-full" aria-label={t("The lap in 3D")} />
-      {!scene && !failed && visible && <p className="absolute inset-0 grid place-items-center bg-night/70 text-[14px] text-steel">{t("Loading the circuit in 3D…")}</p>}
+      {!scene && !failed && visible && <p className="absolute inset-0 grid place-items-center bg-night/80 text-[14px] text-steel">{t("Loading the circuit in 3D…")}</p>}
       {scene && visible && tower && (
-        <ol className="absolute top-2 left-2 min-w-[150px] border border-paint/15 bg-night/70 py-1 text-[12px] backdrop-blur-sm" aria-label={t("Running order")}>
+        <ol className="absolute top-2 left-2 min-w-[150px] border border-paint/15 bg-night/80 py-1 text-[12px]" aria-label={t("Running order")}>
           {tower.map((r, i) => (
             <li key={r.name + i} className={`flex items-baseline gap-2 px-2 py-0.5 ${r.me ? "bg-ink/25 text-paint" : "text-paint/85"}`}>
               <span className="num w-4 text-steel">{i + 1}</span>
@@ -256,15 +257,15 @@ export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: {
       {scene && visible && (
         <div className="absolute right-2 bottom-[calc(max(12px,env(safe-area-inset-bottom))+52px)] flex flex-col items-end gap-1.5">
           {ghostName !== null && !tower && (
-            <p className="wide border border-paint/20 bg-night/65 px-2 py-1 text-[11px] uppercase tracking-wide text-paint backdrop-blur-sm normal-case">{t("Ghost: {name}, the day's fastest", { name: ghostName || t("the leader") })}</p>
+            <p className="wide border border-paint/20 bg-night/80 px-2 py-1 text-[11px] uppercase tracking-wide text-paint normal-case">{t("Ghost: {name}, the day's fastest", { name: ghostName || t("the leader") })}</p>
           )}
           <div className="flex gap-1.5">
-            <button className="wide border border-paint/20 bg-night/65 px-2 py-1 text-[11px] uppercase tracking-wide text-paint backdrop-blur-sm" onClick={() => setCam((c) => CAMERAS[(CAMERAS.indexOf(c) + 1) % CAMERAS.length])} aria-label={`${t("Change camera")}: ${t(CAMERA_NAME[cam])}`}>
+            <button className="wide border border-paint/20 bg-night/80 px-2 py-1 text-[11px] uppercase tracking-wide text-paint" onClick={() => setCam((c) => CAMERAS[(CAMERAS.indexOf(c) + 1) % CAMERAS.length])} aria-label={`${t("Change camera")}: ${t(CAMERA_NAME[cam])}`}>
               <span className="text-steel">{t("Cam")} </span>
               {t(CAMERA_NAME[cam])}
             </button>
             <button
-              className="wide border border-paint/20 bg-night/65 px-2 py-1 text-[11px] uppercase tracking-wide text-paint backdrop-blur-sm"
+              className="wide border border-paint/20 bg-night/80 px-2 py-1 text-[11px] uppercase tracking-wide text-paint"
               onClick={() => {
                 const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
                 setSpeed(next);
@@ -279,7 +280,7 @@ export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: {
               {speed}×
             </button>
             <button
-              className={`wide border border-paint/20 bg-night/65 px-2 py-1 text-[11px] uppercase tracking-wide text-paint backdrop-blur-sm ${lineOn ? "" : "text-steel line-through"}`}
+              className={`wide border border-paint/20 bg-night/80 px-2 py-1 text-[11px] uppercase tracking-wide text-paint ${lineOn ? "" : "text-steel line-through"}`}
               onClick={() => {
                 const next = !lineOn;
                 setLineOn(next);
@@ -295,7 +296,7 @@ export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: {
               {t("Line")}
             </button>
             <button
-              className={`wide border border-paint/20 bg-night/65 px-2 py-1 text-[11px] uppercase tracking-wide text-paint backdrop-blur-sm ${muted ? "text-steel line-through" : ""}`}
+              className={`wide border border-paint/20 bg-night/80 px-2 py-1 text-[11px] uppercase tracking-wide text-paint ${muted ? "text-steel line-through" : ""}`}
               onClick={() => {
                 const next = !muted;
                 sound.current?.setMuted(next);
