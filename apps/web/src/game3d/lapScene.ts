@@ -253,6 +253,40 @@ export class LapScene {
   private blocks: { p: number[]; box: readonly [number, number, number, number] }[] = [];
 
   /** whether a trackside camera sees the car: no building or grandstand on the line between them */
+  private tvTick = 0;
+  private ray = new THREE.Raycaster();
+  private rayList: THREE.Object3D[] | null = null;
+  private rayListFor = -1;
+  /**
+   * nothing solid between a trackside camera and the car: walls, barriers, roofs. The big merged meshes (terrain,
+   * buildings) are left out: ground() and the footprints in sightClear already cover them, and raycasting them costs
+   * tens of milliseconds (meshes over 8000 triangles are skipped). See-through meshes (fences, glass) and instanced props don't count either.
+   */
+  private unblocked(c: THREE.Vector3, p: THREE.Vector3) {
+    // rebuilt when scenery that loads later joins the scene
+    if (!this.rayList || this.rayListFor !== this.scene.children.length) {
+      this.rayListFor = this.scene.children.length;
+      const car = new Set<THREE.Object3D>();
+      this.car.car.traverse((o) => car.add(o));
+      const list: THREE.Object3D[] = [];
+      this.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || car.has(o) || (o as THREE.InstancedMesh).isInstancedMesh) return;
+        const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+        if (!mat || mat.transparent || mat.alphaTest > 0) return;
+        const g = m.geometry;
+        if ((g.index ? g.index.count : g.attributes.position.count) / 3 > 8000) return;
+        list.push(o);
+      });
+      this.rayList = list;
+    }
+    const to = p.clone().add(new THREE.Vector3(0, 0.6, 0));
+    const d = c.distanceTo(to);
+    this.ray.set(c, to.sub(c).normalize());
+    this.ray.far = d - 3;
+    return this.ray.intersectObjects(this.rayList, false).length === 0;
+  }
+
   private sightClear(c: THREE.Vector3, p: THREE.Vector3) {
     // every 2 m along the line (a stand's footprint can be narrow), a stand's roof reaching a few metres past it
     const n = Math.max(8, Math.ceil(c.distanceTo(p) / 2));
@@ -260,6 +294,8 @@ export class LapScene {
       const t = k / n;
       const x = c.x + (p.x - c.x) * t;
       const y = -(c.z + (p.z - c.z) * t);
+      // the hillside in between (Monaco's cliffs, Spa's valley sides) hides the car as well as a building
+      if (this.ground(x, y) > c.y + (p.y + 0.6 - c.y) * t - 0.5) return false;
       for (const { p: poly, box } of this.blocks) {
         if (x < box[0] - 4 || x > box[2] + 4 || y < box[1] - 4 || y > box[3] + 4) continue;
         let hit = false;
@@ -805,20 +841,21 @@ export class LapScene {
     } else {
       // the nearest trackside camera ahead of the car, held until the car is past it
       let best = this.tvAt;
-      if (best < 0 || this.tvCams[best].distanceTo(p) > 170 || !this.sightClear(this.tvCams[best], p)) {
-        let bd = Infinity;
-        this.tvCams.forEach((c, i) => {
-          const dd = c.distanceTo(p);
-          const toCam = c.clone().sub(p).setY(0).normalize();
-          if (dd < bd && dd < 220 && toCam.dot(flat) > -0.2 && this.sightClear(c, p)) {
-            bd = dd;
-            best = i;
-          }
-        });
+      // the real scene (walls, cliffs, roofs) is checked once a second (a few ms; more on phones); the footprints every frame
+      const recheck = ++this.tvTick % 30 === 0;
+      if (best < 0 || this.tvCams[best].distanceTo(p) > 170 || !this.sightClear(this.tvCams[best], p) || (recheck && !this.unblocked(this.tvCams[best], p))) {
+        // a camera that lost the car is dropped even when no other one sees it (the helicopter shot below takes over)
+        best = -1;
+        const near = this.tvCams
+          .map((c, i) => ({ c, i, dd: c.distanceTo(p) }))
+          .filter(({ c, dd }) => dd < 220 && c.clone().sub(p).setY(0).normalize().dot(flat) > -0.2 && this.sightClear(c, p))
+          .sort((a, b) => a.dd - b.dd);
+        best = near.slice(0, 2).find(({ c }) => this.unblocked(c, p))?.i ?? -1;
         if (best !== this.tvAt) this.blur?.reset();
         this.tvAt = best;
       }
-      const c = this.tvCams[Math.max(0, best)];
+      // no trackside camera sees the car here: a helicopter shot from behind and above instead of a blind one
+      const c = best >= 0 ? this.tvCams[best] : p.clone().addScaledVector(flat, -16).setY(p.y + 9);
       this.camera.position.copy(c);
       this.camera.lookAt(p.clone().add(new THREE.Vector3(0, 0.6, 0)));
       // a long lens, framing the car about the same size whatever the distance
