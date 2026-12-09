@@ -8,7 +8,8 @@ const SEEN_KEY = "lapdle.community.seen";
 const slide = "w-full shrink-0 snap-start items-center pt-2.5 pb-px";
 
 /**
- * At the top of the hub, one at a time like a carousel: the Discord server, then this month's Championship prize. It
+ * At the top of the hub, one at a time like a carousel: the full-set bonus GP, the Discord server, then this month's
+ * Championship prize. It
  * moves on every 20 s, waits while pointed at or focused, and stops once the player swipes or picks a dot.
  * Shown once per visit: coming back from a game, or closing it, leaves it away until the next one.
  */
@@ -33,7 +34,7 @@ export function CommunityBand() {
   const [at, setAt] = useState(0);
   const [hold, setHold] = useState(false);
   const [stopped, setStopped] = useState(false);
-  const names = [...(discord ? [t("Lapdle is on Discord")] : []), t("{month} Championship prize", { month })];
+  const names = [t("New: a bonus GP for the full daily set"), ...(discord ? [t("Lapdle is on Discord")] : []), t("{month} Championship prize", { month })];
 
   const show = (i: number) => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -62,11 +63,21 @@ export function CommunityBand() {
         className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
       >
+        <a href={withLang("/updates")} className={`group flex gap-3 pr-10 pl-4 ${slide}`}>
+          <span className="wide grid h-10 w-10 shrink-0 place-items-center bg-yellow text-[15px] leading-none text-night" aria-hidden="true">
+            +1
+          </span>
+          <span className="min-w-0 flex-1 leading-snug">
+            <span className="block text-[15px] font-semibold text-paint">{names[0]}</span>
+            <span className="block text-[13px] text-steel">{t("Finish all five daily games in a day: it counts as two Grands Prix.")}</span>
+          </span>
+          <span className="shrink-0 border border-paint/20 px-3 py-2 text-[14px] font-semibold text-paint group-hover:border-paint/50">{t("Details")}</span>
+        </a>
         {discord && (
           <a href={discord.url} target="_blank" rel="noreferrer me" className={`group flex gap-3 pr-10 pl-4 ${slide}`}>
             <DiscordLogo weight="fill" className="h-10 w-10 shrink-0 text-white" aria-hidden="true" />
             <span className="min-w-0 flex-1 leading-snug">
-              <span className="block text-[15px] font-semibold text-paint">{names[0]}</span>
+              <span className="block text-[15px] font-semibold text-paint">{names[1]}</span>
               <span className="block text-[13px] text-steel">{t("First 100 get the First Lapper role")}</span>
             </span>
             <span className="shrink-0 border border-paint/20 px-3 py-2 text-[14px] font-semibold text-paint group-hover:border-paint/50">{t("Join")}</span>

@@ -49,6 +49,17 @@ export function playedDays(): Map<string, (GameId | "braking-point")[]> {
   return days;
 }
 
+/** From this day a full daily set scores a second Grand Prix (the server's championship() uses the same date). */
+export const SET_BONUS_FROM = "2026-12-10";
+
+/** This month's Grands Prix as the Championship counts them: one a day played, two for a full set from SET_BONUS_FROM. */
+export function monthGps(today = dateKey()): number {
+  let n = 0;
+  for (const [day, games] of playedDays())
+    if (day.slice(0, 7) === today.slice(0, 7) && day <= today) n += day >= SET_BONUS_FROM && DAILY_SET.every((g) => games.includes(g.id)) ? 2 : 1;
+  return n;
+}
+
 export function playStreak(today = dateKey()): PlayStreak {
   const days = playedDays();
   const played = (d: string) => days.has(d);

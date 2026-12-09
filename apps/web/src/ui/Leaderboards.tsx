@@ -188,7 +188,7 @@ export function ChampionshipPage() {
   const value = (r: ChampionRow) => `${r.gps} GP`;
   const note = (r: ChampionRow) => (r.streak > 1 ? t("{n} in a row", { n: r.streak }) : undefined);
   return (
-    <Page title={`${t("Championship")} ${month.charAt(0).toUpperCase()}${month.slice(1)}`} kicker={t("Most Grands Prix this month")} note={t("A Grand Prix is a day you play a daily game. The winner gets $25 and a place in the Hall of Champions. Ties go to whoever completed more sets (all five daily games in a day), then to the longer run of days in a row.")}>
+    <Page title={`${t("Championship")} ${month.charAt(0).toUpperCase()}${month.slice(1)}`} kicker={t("Most Grands Prix this month")} note={t("A Grand Prix is a day you play a daily game; finish all five daily games that day and it counts as two. The winner gets $25 and a place in the Hall of Champions. Ties go to whoever completed more sets, then to the longer run of days in a row.")}>
       {rows && rows.length > 0 ? (
         <>
           <Stats>

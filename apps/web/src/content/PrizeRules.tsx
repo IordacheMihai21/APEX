@@ -19,6 +19,7 @@ export function PrizeRules() {
 
       <Section title={t("How to win")}>
         <p>{t("The Championship runs from the 1st to the last day of the month. A Grand Prix is a day you play a daily game. The driver with the most Grands Prix wins.")}</p>
+        <p>{t("From 10 December 2026, a day with the complete set (all five daily games finished, as below) counts as two Grands Prix.")}</p>
         <p>{t("If drivers are level, these decide it, in this order:")}</p>
         <ol className="list-decimal space-y-2 pl-6">
           <li>{t("The most complete sets. A set is all five daily games finished on the same day: {games}. The Daily Quali counts as finished when you have driven all its laps or ended your day.", { games: DAILY_SET.map((g) => g.name).join(", ") })}</li>

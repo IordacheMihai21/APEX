@@ -3,7 +3,7 @@ import { LANG, t } from "../i18n";
 import { CATALOG } from "../game/catalog";
 import { dailyCondition, dailyNumber, dailyTrack, dateKey } from "../modes/schedule";
 import { type ChampionRow, type DayRow, ONLINE, fetchChampionship, fetchDayBoard, myNickname } from "../online";
-import { playStreak, playedDays } from "../games/profile";
+import { monthGps, playStreak } from "../games/profile";
 import { lapTime } from "./format";
 import { openPitlane } from "./Pitlane";
 import { TowerPanel } from "./Tower";
@@ -43,7 +43,7 @@ export function Championship() {
   if (!ONLINE) return null;
 
   const month = new Date(`${today}T12:00:00`).toLocaleDateString(LANG === "es" ? "es" : "en-GB", { month: "long" });
-  const myGps = [...playedDays().keys()].filter((d) => d.slice(0, 7) === today.slice(0, 7)).length;
+  const myGps = monthGps(today);
   const streak = playStreak().current;
   const lead = fast?.[0]?.lapMs ?? 0;
   const condName = cond === "wet" ? t("wet") : cond === "lowdf" ? t("low downforce") : t("dry");
@@ -60,7 +60,7 @@ export function Championship() {
                 {t("Championship")} <span className="text-steel capitalize">{month}</span>
               </>
             }
-            subtitle={t("A Grand Prix is a day you play a daily game. The winner gets $25. Resets on the 1st.")}
+            subtitle={t("1 GP for each day you play, +1 for the full daily set. The winner gets $25. Resets on the 1st.")}
             accent="var(--color-ink)"
             rows={rows?.map((r) => ({ pos: r.pos, name: r.nickname, value: `${r.gps} GP`, note: r.streak > 1 ? t("{n} in a row", { n: r.streak }) : undefined, mine: r.nickname === mine, badge: r.badge, paint: r.paint, paint2: r.paint2 }))}
             empty={t("No names in this month's standings yet. Be the first.")}

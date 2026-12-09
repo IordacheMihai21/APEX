@@ -6,6 +6,15 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-10",
+    title: "A bonus Grand Prix for the full daily set",
+    body: [
+      "From today, every day you play still scores one Grand Prix in the monthly Championship, and finishing all five daily games that day scores a second one. Leaders can pull away faster, and anyone behind can catch up faster.",
+      "Days before today count as they did. From January, the day's fastest Daily Quali lap will score one more.",
+    ],
+    links: [["See the Championship", "/championship"], ["Prize rules", "/prize-rules"]],
+  },
+  {
     date: "2026-12-08",
     title: "New daily game: Paddock Grid",
     body: [
