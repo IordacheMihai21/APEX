@@ -1,5 +1,5 @@
 import type { Condition } from "@apex/engine";
-import { CornerScene } from "../game3d/cornerScene";
+import { type CornerView, createCornerView } from "../game3d/cornerView";
 import { CornerRun, type CornerData, DT, idealCalls, perfectRun, scoreRun } from "../modes/makeCorner";
 import index from "../game/corners/index.json";
 
@@ -19,7 +19,7 @@ for (const c of index) pick.add(new Option(c.name, c.id));
 pick.value = params.get("corner") ?? index[0].id;
 cond.value = params.get("cond") ?? "dry";
 
-let scene: CornerScene | null = null;
+let scene: CornerView | null = null;
 let run: CornerRun | null = null;
 let data: CornerData | null = null;
 let auto = false;
@@ -29,9 +29,9 @@ let last = 0;
 async function load() {
   data = await files[`../game/corners/${pick.value}.json`]();
   scene?.dispose();
-  scene = await CornerScene.create(canvas, data, cond.value as Condition);
+  scene = await createCornerView(canvas, data, cond.value as Condition);
   scene.resize(innerWidth, innerHeight);
-  (window as unknown as { scene: CornerScene }).scene = scene; // for poking at in the console
+  (window as unknown as { scene: CornerView }).scene = scene; // for poking at in the console
   restart();
 }
 function restart() {

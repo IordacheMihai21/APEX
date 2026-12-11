@@ -32,6 +32,39 @@ interface Side {
   ny: number[];
 }
 
+/**
+ * The corner's distance boards: 300, 200, 100 and 50 m before the turn-in, on the outside of the corner, on the shared
+ * ground. (ox, oy) moves the corner's own coordinates onto the circuit's.
+ */
+export function distanceBoards(c: CornerData, street: boolean, keep: <T extends { dispose(): void }>(x: T) => T, [ox, oy]: [number, number] = [0, 0]) {
+  const group = new THREE.Group();
+  const n = c.s.length;
+  const dry = c.conditions.dry;
+  // the inside of the corner is the side it bends to at the apex (kappa > 0 bends left)
+  const turnsLeft = (smooth(dry.kappa, 5)[dry.apex] || 1) > 0;
+  const [px, py, qx, qy] = turnsLeft ? [c.rx, c.ry, c.lx, c.ly] : [c.lx, c.ly, c.rx, c.ry];
+  const postMat = keep(new THREE.MeshStandardMaterial({ color: "#7d8288", metalness: 0.5, roughness: 0.5 }));
+  const ideal = idealCalls(c, "dry");
+  for (const d of [300, 200, 100, 50]) {
+    const k = c.s.findIndex((s) => s >= ideal.releaseS - d);
+    if (k <= 0) continue;
+    const mat = keep(new THREE.MeshStandardMaterial({ map: keep(distanceBoard(String(d))), roughness: 0.6 }));
+    const board = new THREE.Mesh(keep(new THREE.BoxGeometry(2.2, 1.4, 0.1)), mat);
+    const w = Math.hypot(px[k] - qx[k], py[k] - qy[k]) || 1;
+    const out = street ? 0.6 : 2.2;
+    const bx = ox + px[k] + ((px[k] - qx[k]) / w) * out;
+    const by = oy + py[k] + ((py[k] - qy[k]) / w) * out;
+    board.position.copy(toWorld(bx, by, 1.75));
+    const j = Math.min(n - 1, k + 1);
+    board.rotation.y = Math.atan2(-(c.x[j] - c.x[k]), c.y[j] - c.y[k]);
+    board.castShadow = true;
+    const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.06, 1.05)), postMat);
+    post.position.copy(toWorld(bx, by, 0.52));
+    group.add(board, post);
+  }
+  return group;
+}
+
 export function buildTrackside(c: CornerData, o: TracksideOptions) {
   const group = new THREE.Group();
   const disposables: { dispose(): void }[] = [];
@@ -323,24 +356,7 @@ export function buildTrackside(c: CornerData, o: TracksideOptions) {
     add(wall(mine.flatMap((run) => [...run, null]), 0.12, 1.02), mat, { cast: true });
   });
 
-  // braking boards before the turn-in, on the outside, counting down
-  const ideal = idealCalls(c, "dry");
-  const boardSide = sides.find((s) => s.sign === -turnSign) ?? sides[0];
-  for (const d of [300, 200, 100, 50]) {
-    const k = c.s.findIndex((s) => s >= ideal.releaseS - d);
-    if (k <= 0) continue;
-    const t = keep(distanceBoard(String(d)));
-    const mat = keep(new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }));
-    const board = new THREE.Mesh(keep(new THREE.BoxGeometry(2.2, 1.4, 0.1)), mat);
-    const [bx, by] = at(boardSide, k, o.street ? 0.6 : 2.2);
-    board.position.copy(toWorld(bx, by, 1.75));
-    const ahead = toWorld(c.x[Math.min(n - 1, k + 1)], c.y[Math.min(n - 1, k + 1)]).sub(toWorld(c.x[k], c.y[k]));
-    board.rotation.y = Math.atan2(-ahead.x, -ahead.z);
-    board.castShadow = true;
-    const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.06, 1.05)), postMat);
-    post.position.copy(toWorld(bx, by, 0.52));
-    group.add(board, post);
-  }
+  group.add(distanceBoards(c, o.street, keep));
 
   return {
     group,

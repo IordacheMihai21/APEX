@@ -6,6 +6,12 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-11",
+    title: "Make the corner, now in full 3D",
+    body: ["Make the corner now runs on the same 3D circuits as Daily Quali, in the car you painted in the Garage, with its engine sound, sparks and rain. Switch between the chase camera, the T-cam and the cockpit. The corners, the braking and the scores are unchanged."],
+    links: [["Play Make the corner", "/make-the-corner"]],
+  },
+  {
     date: "2026-12-10",
     title: "A smoother 3D lap and Garage",
     body: ["The Garage and the 3D lap run faster, and on a laptop saving its battery the 3D lap looks sharper. The 3D lap also waits longer before it falls back to the map on a slow device."],

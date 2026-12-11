@@ -909,6 +909,9 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
   }
 
   // braking boards before the tight corners, on the outside, counting down
+  const boards = new THREE.Group();
+  boards.name = "distance-boards";
+  group.add(boards);
   for (const c of track.corners) {
     const a = cl[c.startIndex];
     const b = cl[c.apexIndex];
@@ -932,7 +935,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       board.castShadow = true;
       const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.06, 1.05)), postMat);
       post.position.copy(toWorld(bx, by, 0.52));
-      group.add(board, post);
+      boards.add(board, post);
     }
   }
 

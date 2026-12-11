@@ -29,15 +29,28 @@ import {
   recordCornerPractice,
   recordRun,
 } from "../modes/makeCornerDay";
-import { CornerScene } from "../game3d/cornerScene";
-import { CAR_CREDIT } from "../game3d/car";
-import { EngineSound, soundMuted } from "../game3d/engineSound";
+import { type CornerView, createCornerView, keepLightCorner } from "../game3d/cornerView";
+import { CAR_F1_CREDIT } from "../game3d/carF1";
+import type { LapCamera } from "../game3d/lapScene";
+import { LapSound, soundMuted } from "../game3d/lapSound";
 import { SoundOff, SoundOn } from "./icons";
 import { primaryBtn, secondaryBtn } from "./styles";
 import { shareLink } from "../shareLink";
 
 const files = import.meta.glob<CornerData>("../game/corners/*-*.json", { import: "default" });
 const loadCorner = (id: string) => files[`../game/corners/${id}.json`]();
+
+const CAMERAS: LapCamera[] = ["chase", "tcam", "cockpit"];
+const CAMERA_NAME: Partial<Record<LapCamera, string>> = { chase: "Chase", tcam: "T-cam", cockpit: "Cockpit" };
+const CAM_KEY = "apex.corner3d.camera";
+const savedCam = (): LapCamera => {
+  try {
+    const c = localStorage.getItem(CAM_KEY) as LapCamera;
+    return CAMERAS.includes(c) ? c : "chase";
+  } catch {
+    return "chase";
+  }
+};
 
 const kmh = (v: number) => Math.round(v * 3.6);
 const GRADE_BG: Record<CallGrade, string> = { purple: "bg-purple", green: "bg-green", yellow: "bg-yellow", red: "bg-kerb", none: "bg-asphalt" };
@@ -90,15 +103,17 @@ export function MakeCorner() {
   const [finish, setFinish] = useState(false);
   const [noGl, setNoGl] = useState(false);
   const [muted, setMuted] = useState(soundMuted);
-  const engine = useRef<EngineSound | null>(null);
+  const engine = useRef<LapSound | null>(null);
+  const [cam, setCam] = useState(savedCam);
+  const [cams, setCams] = useState(false);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const cluster = useRef<ClusterApi>(null);
   const resultBox = useRef<HTMLDivElement>(null);
-  const scene = useRef<CornerScene | null>(null);
+  const scene = useRef<CornerView | null>(null);
   const perfect = useRef<CornerRun | null>(null);
-  const sim = useRef({ run: null as CornerRun | null, last: 0, acc: 0, raf: 0, needsUp: false, endAt: 0, off: null as (OffStart & { at: number }) | null, lastV: 0 });
+  const sim = useRef({ run: null as CornerRun | null, last: 0, acc: 0, raf: 0, needsUp: false, endAt: 0, off: null as (OffStart & { at: number }) | null, lastV: 0, frames: 0, startedAt: 0 });
 
   // the day's (or practice) corner: its data, and the perfect run to score against
   useEffect(() => {
@@ -123,13 +138,15 @@ export function MakeCorner() {
     const box = view.current;
     if (!c || !box || !data) return;
     let live = true;
-    let s: CornerScene | null = null;
+    let s: CornerView | null = null;
     let ro: ResizeObserver | null = null;
-    CornerScene.create(c, data, condition).then(
+    createCornerView(c, data, condition).then(
       (made) => {
         if (!live) return made.dispose();
         s = made;
         scene.current = made;
+        setCams(made.setCamera !== null);
+        made.setCamera?.(camNow.current);
         const fit = () => {
           made.resize(box.clientWidth, box.clientHeight);
           const run = sim.current.run;
@@ -154,6 +171,25 @@ export function MakeCorner() {
 
   useEffect(() => {
     if (screen === "result") resultBox.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [screen]);
+
+  const camNow = useRef(cam);
+  camNow.current = cam;
+  useEffect(() => scene.current?.setCamera?.(cam), [cam]);
+
+  // before the start the car waits, with the rain and the crowd moving round it
+  useEffect(() => {
+    if (screen !== "ready") return;
+    let raf = 0;
+    let last = performance.now();
+    const idle = (now: number) => {
+      raf = requestAnimationFrame(idle);
+      const run = sim.current.run;
+      if (run && !document.hidden) scene.current?.render(run.pose(), 0, false, Math.min(0.1, (now - last) / 1000));
+      last = now;
+    };
+    raf = requestAnimationFrame(idle);
+    return () => cancelAnimationFrame(raf);
   }, [screen]);
 
   /** Bring the run up to `now` in fixed steps (so a press lands where the car is, between frames). */
@@ -209,7 +245,10 @@ export function MakeCorner() {
       if (run.outcome && !st.endAt) st.endAt = now + (st.off ? offDuration(st.off) * 1000 + 250 : 300);
       const off = st.off ? offRoadPose(st.off, (now - st.off.at) / 1000) : null;
       s.render(off ?? run.pose(), off ? off.v : run.v, off ? true : run.phase === "braking" && !run.outcome, dt);
-      engine.current?.update(s.crashed ? 0 : off ? off.v : run.v, run.outcome === "off" || run.outcome === "stopped" ? run.outcome : run.phase);
+      st.frames++;
+      // on the power, on the brakes, or holding the speed: what the engine's loops follow
+      const along = off || run.outcome === "off" || run.phase === "braking" ? -30 : run.phase === "rolling" ? -3 : 8;
+      engine.current?.update(s.crashed ? 0 : off ? off.v : run.v, along, { distance: 5, onboard: camNow.current !== "chase" }, s.crowd);
       // into the barrier: the speed drops to nothing and the result comes sooner
       if (s.crashed && st.endAt > now + 700) st.endAt = now + 700;
       // the dash: the speed, and the pedal the run is on (flat out on the run-up and the exit, the brake in between)
@@ -223,6 +262,8 @@ export function MakeCorner() {
       if (st.endAt && now >= st.endAt) {
         st.raf = 0;
         engine.current?.fade();
+        // under 18 frames a second all run long, at the lowest resolution: the light scene from the next corner on
+        if (s.setCamera && (now - st.startedAt) / st.frames > 55) keepLightCorner();
         end(run);
         return;
       }
@@ -246,9 +287,12 @@ export function MakeCorner() {
     setPhase("approach");
     setScreen("run");
     // the engine: sound may only start from a tap or a key, which is what started the run
-    const eng = (engine.current ??= new EngineSound());
-    const v0 = st.run.v;
-    void eng.unlock().then(() => eng.start(v0));
+    const eng = (engine.current ??= new LapSound());
+    void eng.start();
+    eng.resume();
+    scene.current?.reset();
+    st.frames = 0;
+    st.startedAt = st.last;
     view.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     cancelAnimationFrame(st.raf);
     st.raf = requestAnimationFrame(loop);
@@ -300,7 +344,7 @@ export function MakeCorner() {
     setPhase("approach");
     setScreen("ready");
     const s = scene.current;
-    if (s) s.render(st.run.pose(), st.run.v, false, 0);
+    s?.reset();
   };
 
   const practiceNew = () => {
@@ -413,14 +457,14 @@ export function MakeCorner() {
               {t("Boards at 300, 200, 100 and 50 m before the turn-in")}
             </p>
           )}
-          {screen === "loading" && <p className="absolute inset-0 grid place-items-center text-[14px] text-steel">{t("Loading the corner…")}</p>}
+          {screen === "loading" && <p className="absolute inset-0 grid place-items-center bg-night text-[14px] text-steel">{t("Loading the corner…")}</p>}
           <button
             type="button"
             data-ui
             onClick={() => {
               const next = !muted;
               setMuted(next);
-              (engine.current ??= new EngineSound()).setMuted(next);
+              (engine.current ??= new LapSound()).setMuted(next);
             }}
             aria-label={muted ? t("Turn the engine sound on") : t("Turn the engine sound off")}
             aria-pressed={!muted}
@@ -428,6 +472,25 @@ export function MakeCorner() {
           >
             {muted ? <SoundOff className="h-5 w-5" /> : <SoundOn className="h-5 w-5" />}
           </button>
+          {cams && screen !== "loading" && (
+            <button
+              type="button"
+              data-ui
+              onClick={() => {
+                const next = CAMERAS[(CAMERAS.indexOf(cam) + 1) % CAMERAS.length];
+                setCam(next);
+                try {
+                  localStorage.setItem(CAM_KEY, next);
+                } catch {
+                  // private mode: the choice lasts the visit
+                }
+              }}
+              aria-label={`${t("Change camera")}: ${t(CAMERA_NAME[cam]!)}`}
+              className="wide absolute bottom-3 left-[60px] h-10 bg-night/75 px-3 text-[12px] uppercase tracking-wide text-paint"
+            >
+              {t(CAMERA_NAME[cam]!)}
+            </button>
+          )}
           {(screen === "ready" || screen === "run") && (
             <span
               className={`launch-btn brake-pedal pointer-events-none absolute right-2 bottom-2 sm:right-4 sm:bottom-4 ${screen === "run" ? "launch-armed" : ""}`}
@@ -530,10 +593,10 @@ export function MakeCorner() {
 
       <p className="mt-6 px-4 text-center text-[12px] text-steel">
         {t("Car:")}{" "}
-        <a className="underline decoration-line underline-offset-4 hover:text-paint" href={CAR_CREDIT.url} target="_blank" rel="noreferrer">
-          {CAR_CREDIT.title}
+        <a className="underline decoration-line underline-offset-4 hover:text-paint" href={CAR_F1_CREDIT[0].url} target="_blank" rel="noreferrer">
+          {CAR_F1_CREDIT[0].title}
         </a>{" "}
-        {t("by {author} ({license}), simplified and repainted. Surroundings:", { author: CAR_CREDIT.author, license: CAR_CREDIT.license })} ©{" "}
+        {t("by {author} ({license}), simplified and repainted. Surroundings:", { author: CAR_F1_CREDIT[0].author, license: CAR_F1_CREDIT[0].license })} ©{" "}
         <a className="underline decoration-line underline-offset-4 hover:text-paint" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
           OpenStreetMap
         </a>{" "}

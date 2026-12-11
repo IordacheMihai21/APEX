@@ -1,4 +1,11 @@
-import { soundMuted } from "./engineSound";
+const MUTE_KEY = "lapdle.sound";
+export const soundMuted = () => {
+  try {
+    return localStorage.getItem(MUTE_KEY) === "off";
+  } catch {
+    return false;
+  }
+};
 
 /**
  * The engine loops (assets/engine/<on|off>-<rpm>.wav): short seamless loops cut from an onboard recording, each held at
@@ -228,7 +235,7 @@ export class LapSound {
   setMuted(muted: boolean) {
     this.muted = muted;
     try {
-      localStorage.setItem("lapdle.sound", muted ? "off" : "on");
+      localStorage.setItem(MUTE_KEY, muted ? "off" : "on");
     } catch {
       /* not remembered */
     }

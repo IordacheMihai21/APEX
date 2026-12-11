@@ -155,6 +155,7 @@ export class LapScene {
     scene.ground = currentGround();
     scene.disposables.push(world, photo);
     scene.stands = world.stands;
+    scene.barriers = world.barriers;
     {
       const cl = track.centerline;
       const half = track.widthMeters / 2;
@@ -234,6 +235,22 @@ export class LapScene {
     await scene.car.ready;
     mark("car-ready");
     return scene;
+  }
+
+  /** the circuit's barrier lines (track metres), for stopping a car that runs off */
+  barriers: [number, number][][] = [];
+  /** a point of the player's car, in the world */
+  carPoint(v: THREE.Vector3) {
+    return this.car.car.localToWorld(v);
+  }
+  /** the circuit's own distance boards (Make the corner stands its own by the corner being driven) */
+  hideBoards() {
+    const b = this.scene.getObjectByName("distance-boards");
+    if (b) b.visible = false;
+  }
+  /** something more in the scene: freed with it */
+  add(o: THREE.Object3D) {
+    this.scene.add(o);
   }
 
   private worldUpdate: ((t: number) => void) | null = null;
@@ -553,14 +570,14 @@ export class LapScene {
    * and draw one frame, while the player is still drawing their line. Otherwise the first frame of the lap does it
    * all at once and freezes the page for seconds on a phone. Safe to skip; the lap then just starts slower.
    */
-  async warm() {
+  async warm(withGhost = true) {
     const debug = new URLSearchParams(location.search).has("perf") || (window as Window & { __lap3dDebug?: boolean }).__lap3dDebug === true;
     const mark = (stage: string) => { if (debug) performance.mark(`lap3d:${stage}`); };
-    const ghost = this.makeGhost();
-    await Promise.all([this.car.ready, ghost.ready]);
+    const ghost = withGhost ? this.makeGhost() : null;
+    await Promise.all([this.car.ready, ghost?.ready]);
     mark("cars-ready");
-    const wasGhost = ghost.car.visible;
-    ghost.car.visible = true;
+    const wasGhost = ghost?.car.visible ?? false;
+    if (ghost) ghost.car.visible = true;
     // the scene is drawn into the composer's buffer, not the screen, and three.js builds other shader variants for that:
     // compile and pre-draw there, or the first composed frame rebuilds every material at once
     this.renderer.setRenderTarget(this.composer?.inputBuffer ?? null);
@@ -601,7 +618,7 @@ export class LapScene {
     this.renderer.setRenderTarget(null);
     this.composer?.render(0.016);
     mark("first-render-done");
-    ghost.car.visible = wasGhost;
+    if (ghost) ghost.car.visible = wasGhost;
   }
 
   /** the player's race number on the car (null: none) */
@@ -690,10 +707,14 @@ export class LapScene {
 
   /** Place a car on a path at d metres: on the road, nose along the line, pitched with the slope, into the bend. */
   private placeCar(car: ReturnType<typeof buildCarF1>, path: LapPath, d: number, v: number, dt = 0, jumped = true) {
-    const p = path.point(d);
     const ahead = path.point(d + 6);
     const behind = path.point(d - 6);
     const flat = new THREE.Vector3(ahead.x - behind.x, 0, ahead.z - behind.z).normalize();
+    return this.poseCar(car, path.point(d), flat, path.curvature(d), v, dt, jumped);
+  }
+
+  /** The same, at a point on the road, facing `flat`, on a bend of curvature kappa. */
+  private poseCar(car: ReturnType<typeof buildCarF1>, p: THREE.Vector3, flat: THREE.Vector3, kappa: number, v: number, dt: number, jumped: boolean) {
     car.car.position.copy(p);
     // the car stands on its four tyres: the road's height under each contact patch sets its height, its pitch and its
     // roll (from the line's one point the tyres sank a few centimetres into the road in the dips, under braking and
@@ -712,13 +733,12 @@ export class LapScene {
       else (hrt += h), nrt++;
     }
     const base = patches.length ? Math.abs(patches[0][0]) + Math.abs(patches[patches.length - 1][0]) : 3.4;
-    const pitch = nf && nr ? Math.atan2(hf / nf - hr / nr, base) : Math.atan2(path.point(d + 1.7).y - path.point(d - 1.7).y, 3.4);
+    const pitch = nf && nr ? Math.atan2(hf / nf - hr / nr, base) : 0;
     const roll = nl && nrt ? Math.atan2(hl / nl - hrt / nrt, Math.abs(patches[0][1]) * 2 || 1.6) : 0;
     if (patches.length) car.car.position.y = sum / patches.length;
     const dir = flat.clone().multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
     const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), dir, new THREE.Vector3(0, 1, 0)));
     want.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -roll));
-    const kappa = path.curvature(d);
     const slip = THREE.MathUtils.clamp((0.018 * v * v * kappa) / 9.81, -0.09, 0.09);
     want.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), slip));
     // eased over a few hundredths: the line's samples and the ground's grid turn the car in tiny steps, which the
@@ -744,53 +764,12 @@ export class LapScene {
     const d = tMs < 0 ? path.at(path.lapMs + tMs) - path.length : path.at(tMs);
     const v = path.speed(d);
     const { p, flat, pitch, kappa } = this.placeCar(this.car, path, d, v, dt, jumped);
-    // the front wheels steer into the bend, eased; the wheels turn with the speed (shown below a strobing rate)
-    const want = Math.atan(3.4 * kappa) * 1.15;
-    this.steerNow += (want - this.steerNow) * (jumped ? 1 : 1 - Math.pow(0.8, dt * 60));
-    this.car.setSteer(this.steerNow);
-    const real = (v * dt) / 0.36;
-    // shown turning forwards at a rate the eye can follow (at the real 40 turns a second a camera's frames catch the
-    // sidewall's lettering standing still or rolling back), the lettering smeared round as it goes
-    const shown = Math.min(real, 0.3);
-    for (const w of this.car.wheels) w.rotation.x -= shown;
-    this.car.setSpinBlur(shown * 1.2);
-    // rear lights: harvesting under braking, super clipping near top speed
     const ahead = path.speed(d + Math.max(1, v) * 0.25);
-    const decel = (v - ahead) / 0.25;
-    const lights: RearLights = decel > 4 ? "harvest" : v > this.vMax * 0.96 ? "clip" : this.wet ? "on" : "off";
-    // held at least half a second: on the edge of a threshold the lights flicked between modes every frame
-    if (lights !== this.lightsNow && (jumped || this.clock - this.lightsAt > 0.5)) {
-      this.lightsNow = lights;
-      this.lightsAt = this.clock;
-    }
-    this.car.setRearLights(this.lightsNow);
-    this.car.updateLights(this.clock);
-    // the suspension, from the lap's accelerations: the nose dives under braking and lifts on the throttle, the body
-    // leans out of a bend, and it squats with speed (downforce) and in compressions; an F1 car is stiff, so a degree
-    // at most
     const ds = Math.max(2, v * 0.12);
     const v1 = path.speed(d - ds);
     const v2 = path.speed(d + ds);
-    const along = (v2 * v2 - v1 * v1) / (2 * 2 * ds);
-    const lateralG = (v * v * kappa) / 9.81;
     const hA = path.point(d - 8).y;
     const hB = path.point(d + 8).y;
-    const vertical = ((hA + hB - 2 * p.y) / 64) * v * v / 9.81;
-    const target = {
-      pitch: THREE.MathUtils.clamp((-along / 9.81) * 0.0036, -0.006, 0.019),
-      roll: THREE.MathUtils.clamp(lateralG * 0.0022, -0.011, 0.011),
-      heave: THREE.MathUtils.clamp(-0.012 * (v / 90) ** 2 - 0.01 * vertical, -0.03, 0.01),
-      // 2026 active aero: the flap opens on a straight at speed, and closes before the braking
-      aero: tMs > 0 && Math.abs(kappa) < 1 / 700 && Math.abs(path.curvature(d + v * 0.6)) < 1 / 700 && v > 50 && path.speed(d + v * 0.8) >= v - 2 ? 1 : 0,
-    };
-    const k = jumped ? 1 : 1 - Math.pow(0.85, dt * 60);
-    this.att.pitch += (target.pitch - this.att.pitch) * k;
-    this.att.roll += (target.roll - this.att.roll) * k;
-    this.att.heave += (target.heave - this.att.heave) * k;
-    this.att.aero += THREE.MathUtils.clamp(target.aero - this.att.aero, -dt * 4, dt * 3);
-    this.car.setAttitude(this.att.pitch, this.att.roll, this.att.heave);
-    this.car.setAero(this.att.aero);
-    this.car.setDriverVisible(this.cameraMode !== "cockpit");
     this.lastD = d;
     // the ghost at the pace target's lap time
     if (this.ghost && this.ghostPath) {
@@ -809,6 +788,117 @@ export class LapScene {
       r.car.car.visible = tMs > 1500 && rp.distanceTo(p) > 6 && rp.distanceTo(this.camera.position) > 8;
     }
 
+    const ghostMs = this.ghostPath ? this.ghostPath.timeAt((d / path.length) * this.ghostPath.length) * this.ghostScale : null;
+    this.draw({
+      p, flat, pitch, kappa, v, dt, jumped,
+      decel: (v - ahead) / 0.25,
+      along: (v2 * v2 - v1 * v1) / (2 * 2 * ds),
+      vertical: (((hA + hB - 2 * p.y) / 64) * v * v) / 9.81,
+      // 2026 active aero: the flap opens on a straight at speed, and closes before the braking
+      aero: tMs > 0 && Math.abs(kappa) < 1 / 700 && Math.abs(path.curvature(d + v * 0.6)) < 1 / 700 && v > 50 && path.speed(d + v * 0.8) >= v - 2,
+      turn: path.curvature(d + 20),
+      spot: d,
+      tMs,
+      wall: this.wallNear ? this.wallNear[Math.min(this.wallNear.length - 1, Math.max(0, Math.round(((d % path.length) + path.length) % path.length / path.length * this.wallNear.length)))] : 0,
+      racing: tMs > 0 && tMs < path.lapMs,
+      lapMs: Math.max(0, Math.min(tMs, path.lapMs)),
+      deltaMs: ghostMs != null && tMs > 500 ? path.timeAt(d) - ghostMs : null,
+    });
+  }
+
+  private driving = false;
+  private driveAlong = 0;
+  private driveV = 0;
+  /** Make the corner: put the car back at the start of a run (the next drive() is a cut, not a move). */
+  resetDrive() {
+    this.driving = false;
+  }
+  /**
+   * Draw the car where a player is driving it (Make the corner), not on a simulated lap: its place and heading on the
+   * circuit (track metres), the curvature it is turning on, its speed (m/s), and how hard the ground shakes it (m).
+   */
+  drive(pose: { x: number; y: number; heading: number; kappa: number }, v: number, throttle: boolean, dt: number, spot: number, shake = 0) {
+    this.adaptResolution();
+    const jumped = !this.driving;
+    this.driving = true;
+    this.clock += dt;
+    const cos = Math.cos(pose.heading);
+    const sin = Math.sin(pose.heading);
+    const high = (m: number) => this.ground(pose.x + cos * m, pose.y + sin * m) + 0.03;
+    const at = new THREE.Vector3(pose.x, high(0), -pose.y);
+    const { p, flat, pitch } = this.poseCar(this.car, at, new THREE.Vector3(cos, 0, -sin), pose.kappa, v, dt, jumped);
+    if (jumped) this.driveAlong = 0;
+    else if (dt > 0) this.driveAlong += ((v - this.driveV) / dt - this.driveAlong) * Math.min(1, dt * 8);
+    this.driveV = v;
+    const along = this.driveAlong;
+    this.draw({
+      p, flat, pitch, kappa: pose.kappa, v, dt, jumped, along, shake,
+      decel: Math.max(0, -along),
+      vertical: (((high(-8) + high(8) - 2 * at.y) / 64) * v * v) / 9.81,
+      aero: throttle && v > 50 && Math.abs(pose.kappa) < 1 / 700,
+      turn: pose.kappa,
+      spot,
+      tMs: this.clock * 1000,
+      wall: 0,
+      racing: true,
+      lapMs: 0,
+      deltaMs: null,
+      wide: true,
+    });
+  }
+
+  /** One frame, from where the car is and what it feels (a lap's, or a player's). */
+  private draw(f: {
+    p: THREE.Vector3; flat: THREE.Vector3; pitch: number; kappa: number; v: number; dt: number; jumped: boolean;
+    /** m/s²: braking, along the track; and the vertical load from the road's shape (g) */
+    decel: number; along: number; vertical: number;
+    aero: boolean;
+    /** the bend the car is about to turn into, where on the lap it is (m), and the clock (ms) */
+    turn: number; spot: number; tMs: number;
+    wall: number; racing: boolean; lapMs: number; deltaMs: number | null;
+    shake?: number;
+    /** keep a wide view across on an upright phone, so the corner is seen coming */
+    wide?: boolean;
+  }) {
+    const { p, flat, pitch, kappa, v, dt, jumped, decel, along, vertical, aero, tMs } = f;
+    // the front wheels steer into the bend, eased; the wheels turn with the speed (shown below a strobing rate)
+    const want = Math.atan(3.4 * kappa) * 1.15;
+    this.steerNow += (want - this.steerNow) * (jumped ? 1 : 1 - Math.pow(0.8, dt * 60));
+    this.car.setSteer(this.steerNow);
+    const real = (v * dt) / 0.36;
+    // shown turning forwards at a rate the eye can follow (at the real 40 turns a second a camera's frames catch the
+    // sidewall's lettering standing still or rolling back), the lettering smeared round as it goes
+    const shown = Math.min(real, 0.3);
+    for (const w of this.car.wheels) w.rotation.x -= shown;
+    this.car.setSpinBlur(shown * 1.2);
+    // rear lights: harvesting under braking, super clipping near top speed
+    const lights: RearLights = decel > 4 ? "harvest" : v > this.vMax * 0.96 ? "clip" : this.wet ? "on" : "off";
+    // held at least half a second: on the edge of a threshold the lights flicked between modes every frame
+    if (lights !== this.lightsNow && (jumped || this.clock - this.lightsAt > 0.5)) {
+      this.lightsNow = lights;
+      this.lightsAt = this.clock;
+    }
+    this.car.setRearLights(this.lightsNow);
+    this.car.updateLights(this.clock);
+    // the suspension, from the lap's accelerations: the nose dives under braking and lifts on the throttle, the body
+    // leans out of a bend, and it squats with speed (downforce) and in compressions; an F1 car is stiff, so a degree
+    // at most
+    const lateralG = (v * v * kappa) / 9.81;
+    const target = {
+      pitch: THREE.MathUtils.clamp((-along / 9.81) * 0.0036, -0.006, 0.019),
+      roll: THREE.MathUtils.clamp(lateralG * 0.0022, -0.011, 0.011),
+      heave: THREE.MathUtils.clamp(-0.012 * (v / 90) ** 2 - 0.01 * vertical, -0.03, 0.01),
+      // 2026 active aero: the flap opens on a straight at speed, and closes before the braking
+      aero: aero ? 1 : 0,
+    };
+    const k = jumped ? 1 : 1 - Math.pow(0.85, dt * 60);
+    this.att.pitch += (target.pitch - this.att.pitch) * k;
+    this.att.roll += (target.roll - this.att.roll) * k;
+    this.att.heave += (target.heave - this.att.heave) * k;
+    this.att.aero += THREE.MathUtils.clamp(target.aero - this.att.aero, -dt * 4, dt * 3);
+    this.car.setAttitude(this.att.pitch, this.att.roll, this.att.heave);
+    this.car.setAero(this.att.aero);
+    this.car.setDriverVisible(this.cameraMode !== "cockpit");
     // the camera
     if (this.cameraMode === "chase") {
       const k = jumped ? 1 : 1 - Math.pow(1 - 0.22, dt * 60);
@@ -882,6 +972,14 @@ export class LapScene {
         this.camera.rotateZ(amp * 0.7 * (Math.sin(c * 113 + 0.4) * 0.6 + Math.sin(c * 173 + 2.1) * 0.4));
       }
     }
+    if (f.shake) {
+      const c = this.clock;
+      this.camera.position.x += f.shake * (Math.sin(c * 71) + 0.6 * Math.sin(c * 113 + 1.7));
+      this.camera.position.y += f.shake * (Math.sin(c * 89 + 0.4) + 0.7 * Math.sin(c * 131 + 2.3));
+    }
+    // over a crest the camera behind could end up in the hillside
+    if (f.wide && this.cameraMode === "chase") this.camera.position.y = Math.max(this.camera.position.y, this.ground(this.camera.position.x, -this.camera.position.z) + 0.9);
+    if (f.wide) this.camera.fov = Math.max(this.camera.fov, Math.min(80, (Math.atan(Math.tan((74 * Math.PI) / 360) / this.camera.aspect) * 360) / Math.PI));
     this.camera.updateProjectionMatrix();
     if (jumped) this.blur?.reset();
 
@@ -896,8 +994,8 @@ export class LapScene {
       cameraDistance: this.camera.position.distanceTo(p),
       onboard: this.cameraMode === "cockpit" || this.cameraMode === "tcam",
       crowdNear: Math.max(0, 1 - nearest / 160),
-      wallNear: this.wallNear ? this.wallNear[Math.min(this.wallNear.length - 1, Math.max(0, Math.round(((d % path.length) + path.length) % path.length / path.length * this.wallNear.length)))] : 0,
-      racing: tMs > 0 && tMs < path.lapMs,
+      wallNear: f.wall,
+      racing: f.racing,
     });
 
     this.sky.update(this.camera, this.clock);
@@ -916,7 +1014,7 @@ export class LapScene {
     if (hard && !this.brakeZone.on) {
       this.brakeZone.n++;
       // two stops in five, the same ones every time the lap plays (picked by where on the lap the stop is)
-      const h = Math.sin(Math.round(d / 40) * 12.9898 + 4.1) * 43758.5453;
+      const h = Math.sin(Math.round(f.spot / 40) * 12.9898 + 4.1) * 43758.5453;
       if (h - Math.floor(h) < 0.4) this.brakeZone.lockUntil = tMs + 520;
     }
     this.brakeZone.on = decel > 25 && (hard || this.brakeZone.on);
@@ -927,7 +1025,7 @@ export class LapScene {
       vertical: this.wet ? vertical * 0.6 : vertical,
       decel,
       velocity: flat.clone().multiplyScalar(v),
-      turn: path.curvature(d + 20),
+      turn: f.turn,
       lockup: !this.wet && tMs > 0 && tMs < this.brakeZone.lockUntil,
       wet: this.wet,
     });
@@ -943,13 +1041,12 @@ export class LapScene {
     else if (rpmIn(this.dashGear) < 8800 && this.dashGear > 0) this.dashGear--;
     if ((this.cameraMode === "cockpit" || this.cameraMode === "tcam") && (jumped || this.dashGear !== previousGear || this.clock - this.dashAt > 0.08)) {
       this.dashAt = this.clock;
-      const ghostMs = this.ghostPath ? this.ghostPath.timeAt((d / path.length) * this.ghostPath.length) * this.ghostScale : null;
       this.car.setDash({
         gear: this.wheelGear,
         kmh: v * 3.6,
         rpm: this.wheelRevs,
-        lapMs: Math.max(0, Math.min(tMs, path.lapMs)),
-        deltaMs: ghostMs != null && tMs > 500 ? path.timeAt(d) - ghostMs : null,
+        lapMs: f.lapMs,
+        deltaMs: f.deltaMs,
         ers: this.ers,
       });
     }
