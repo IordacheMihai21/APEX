@@ -43,6 +43,15 @@ const loadCorner = (id: string) => files[`../game/corners/${id}.json`]();
 const CAMERAS: LapCamera[] = ["chase", "tcam", "cockpit"];
 const CAMERA_NAME: Partial<Record<LapCamera, string>> = { chase: "Chase", tcam: "T-cam", cockpit: "Cockpit" };
 const CAM_KEY = "apex.corner3d.camera";
+const EASY_KEY = "apex.makecorner.easy";
+/** Easy (the racing line on the road) or Hard (no line): Easy until the player says otherwise. */
+const savedEasy = () => {
+  try {
+    return localStorage.getItem(EASY_KEY) !== "0";
+  } catch {
+    return true;
+  }
+};
 const savedCam = (): LapCamera => {
   try {
     const c = localStorage.getItem(CAM_KEY) as LapCamera;
@@ -106,6 +115,7 @@ export function MakeCorner() {
   const engine = useRef<LapSound | null>(null);
   const [cam, setCam] = useState(savedCam);
   const [cams, setCams] = useState(false);
+  const [easy, setEasy] = useState(savedEasy);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -147,6 +157,7 @@ export function MakeCorner() {
         scene.current = made;
         setCams(made.setCamera !== null);
         made.setCamera?.(camNow.current);
+        made.setLineVisible(easyNow.current);
         const fit = () => {
           made.resize(box.clientWidth, box.clientHeight);
           const run = sim.current.run;
@@ -176,6 +187,9 @@ export function MakeCorner() {
   const camNow = useRef(cam);
   camNow.current = cam;
   useEffect(() => scene.current?.setCamera?.(cam), [cam]);
+  const easyNow = useRef(easy);
+  easyNow.current = easy;
+  useEffect(() => scene.current?.setLineVisible(easy), [easy]);
 
   // before the start the car waits, with the rain and the crowd moving round it
   useEffect(() => {
@@ -212,7 +226,7 @@ export function MakeCorner() {
       setScreen("result");
       setDown(false);
       if (mode === "daily") {
-        const next = recordRun(score);
+        const next = recordRun(score, undefined, !(easyNow.current && scene.current?.setCamera));
         setRuns(next);
         if (cornerDone(next)) {
           const best = cornerScore(next);
@@ -423,6 +437,35 @@ export function MakeCorner() {
               <li key={i} className={`h-2.5 flex-1 ${i < runs.length ? (runs[i].points > 0 ? "bg-green" : "bg-kerb") : i === runs.length ? "bg-paint/40" : "bg-asphalt"}`} />
             ))}
           </ol>
+        )}
+
+        {/* Easy paints the racing line on the road, Hard doesn't (the light scene has no line to choose) */}
+        {cams && (
+          <div className="mt-3 flex items-center gap-3">
+            <div className="flex shrink-0 border border-line" role="group" aria-label={t("Difficulty")}>
+              {[true, false].map((on) => (
+                <button
+                  key={String(on)}
+                  type="button"
+                  disabled={screen === "run"}
+                  aria-pressed={easy === on}
+                  onClick={(e) => {
+                    e.currentTarget.blur(); // Space is the pedal
+                    setEasy(on);
+                    try {
+                      localStorage.setItem(EASY_KEY, on ? "1" : "0");
+                    } catch {
+                      // private mode: the choice lasts the visit
+                    }
+                  }}
+                  className={`wide h-10 px-4 text-[13px] uppercase tracking-wide ${easy === on ? "bg-paint text-night" : "text-steel"} disabled:cursor-not-allowed`}
+                >
+                  {on ? t("Easy") : t("Hard")}
+                </button>
+              ))}
+            </div>
+            <p className="text-[13px] leading-snug text-steel">{easy ? t("The line on the road shows when to brake.") : t("No line: find your own braking point.")}</p>
+          </div>
         )}
 
         {/* the 3D view: the whole view is the pedal */}

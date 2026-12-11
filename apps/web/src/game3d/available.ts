@@ -24,3 +24,20 @@ export function setLap3D(on: boolean) {
     // private mode: the choice lasts the visit
   }
 }
+
+const LINE_KEY = "apex.lap3d.line";
+/** Whether the racing line is painted on the road, in the 3D lap and Make the corner (on by default). */
+export function savedLine(): boolean {
+  try {
+    return localStorage.getItem(LINE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+export function saveLine(on: boolean) {
+  try {
+    localStorage.setItem(LINE_KEY, on ? "1" : "0");
+  } catch {
+    // private mode: the choice lasts the visit
+  }
+}

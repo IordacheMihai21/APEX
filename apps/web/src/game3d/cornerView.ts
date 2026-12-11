@@ -18,6 +18,7 @@ export interface CornerView {
   readonly crashed: boolean;
   /** null: this view has the one camera */
   setCamera: ((c: LapCamera) => void) | null;
+  setLineVisible(on: boolean): void;
   /** how near the grandstands are (0..1), for the crowd's sound */
   readonly crowd: number;
   dispose(): void;
@@ -51,7 +52,7 @@ export async function createCornerView(canvas: HTMLCanvasElement, c: CornerData,
     }
   }
   const s = await CornerScene.create(canvas, c, condition);
-  return Object.assign(s, { reset() {}, setCamera: null, crowd: 0 });
+  return Object.assign(s, { reset() {}, setLineVisible() {}, setCamera: null, crowd: 0 });
 }
 
 /** The corner on its whole circuit, as the Daily Quali's 3D lap draws it, in the player's own car. */
@@ -67,6 +68,7 @@ async function circuitView(canvas: HTMLCanvasElement, c: CornerData, condition: 
   s.hideBoards();
   // the boards' textures and materials: LapScene.dispose frees everything in its scene
   s.add(distanceBoards(c, CATALOG.find((t) => t.id === c.trackId)?.style === "street", (x) => x, c.origin));
+  s.setLine({ x: c.x.map((x) => x + c.origin[0]), y: c.y.map((y) => y + c.origin[1]), s: c.s, v: c.conditions[condition].speed });
   const dust = new Particles(500);
   s.add(dust.points);
   s.resize(canvas.clientWidth || 1, canvas.clientHeight || 1);
@@ -119,6 +121,7 @@ async function circuitView(canvas: HTMLCanvasElement, c: CornerData, condition: 
       return s.telemetry.crowdNear;
     },
     setCamera: (m) => s.setCamera(m),
+    setLineVisible: (on) => s.setLineVisible(on),
     dispose() {
       gone = true;
       s.dispose();

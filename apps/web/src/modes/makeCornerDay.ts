@@ -103,6 +103,8 @@ export interface RunRecord {
   brakeM: number | null;
   speedKmh: number | null;
   throttleM: number | null;
+  /** driven without the racing line (runs from before the choice have none) */
+  hard?: boolean;
 }
 interface Record_ {
   days: Record<string, RunRecord[]>;
@@ -119,11 +121,11 @@ export const bestRun = (runs: RunRecord[]) => runs.reduce<RunRecord | null>((a, 
 const round1 = (x: number | null) => (x === null ? null : Math.round(x * 10) / 10);
 
 /** Record one of today's runs; ignored once all are in. */
-export function recordRun(s: RunScore, key = dateKey()): RunRecord[] {
+export function recordRun(s: RunScore, key = dateKey(), hard?: boolean): RunRecord[] {
   const rec = loadRec();
   const runs = rec.days[key] ?? [];
   if (cornerDone(runs)) return runs;
-  const next = [...runs, { points: s.points, outcome: s.outcome, brakeM: round1(s.brakeM), speedKmh: round1(s.speedKmh), throttleM: round1(s.throttleM) }];
+  const next = [...runs, { points: s.points, outcome: s.outcome, brakeM: round1(s.brakeM), speedKmh: round1(s.speedKmh), throttleM: round1(s.throttleM), ...(hard && { hard }) }];
   save(KEY, { ...rec, days: { ...rec.days, [key]: next } });
   return next;
 }
@@ -157,7 +159,7 @@ export function cornerShare(runs: RunRecord[], link: string, key = dateKey()): s
   const l = cornerLabel(corner);
   const best = bestRun(runs);
   const squares = best ? callGrades(best).map((g) => SQUARE[g]).join("") : "";
-  return `Lapdle Make the corner #${dailyNumber(key)}\n${l.corner}, ${l.circuit}${CONDITION_WORD[condition]}\n${squares} ${cornerScore(runs)}/${MAX_POINTS}\n${link}`;
+  return `Lapdle Make the corner #${dailyNumber(key)}\n${l.corner}, ${l.circuit}${CONDITION_WORD[condition]}\n${squares} ${cornerScore(runs)}/${MAX_POINTS}${best?.hard ? " (Hard)" : ""}\n${link}`;
 }
 
 export function cornerVerdict(score: number): string {

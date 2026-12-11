@@ -54,6 +54,8 @@ describe("make the corner's day", () => {
     expect(cornerScore(dayRuns())).toBe(910);
     const share = cornerShare(dayRuns(), "https://lapdle.com/make-the-corner");
     expect(share).toMatch(/^Lapdle Make the corner #\d+\n.+\n🟪🟪🟪 910\/1000\nhttps:/);
+    // the best run driven without the line says so
+    expect(cornerShare(recordRun(run(900), "2026-12-12", true), "x", "2026-12-12")).toContain("900/1000 (Hard)\n");
   });
 
   it("gives a Grand Prix's race week to that circuit's corners, Turn 1 on qualifying day", () => {

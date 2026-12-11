@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { type Game, PLAYBACK_SPEED } from "../game/game";
 import { type LapCamera, LapScene } from "../game3d/lapScene";
 import { LapSound } from "../game3d/lapSound";
-import { NIGHT_CIRCUITS } from "../game3d/available";
+import { NIGHT_CIRCUITS, saveLine, savedLine } from "../game3d/available";
 import { yieldToPlayer } from "../game3d/quiet";
 
 type Samples = { elapsedMs: ArrayLike<number>; distance: ArrayLike<number> };
@@ -30,7 +30,6 @@ const CAMERA_NAME: Record<LapCamera, string> = { chase: "Chase", tcam: "T-cam", 
 /** the 3D lap's playback: real time, or twice as fast (the map's own replay runs at PLAYBACK_SPEED) */
 const SPEEDS = [1, 2];
 const SPEED_KEY = "apex.lap3d.speed";
-const LINE_KEY = "apex.lap3d.line";
 const savedSpeed = () => {
   try {
     const x = Number(localStorage.getItem(SPEED_KEY));
@@ -54,13 +53,7 @@ export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: {
   const [muted, setMuted] = useState(false);
   const [ghostName, setGhostName] = useState<string | null>(null);
   const [speed, setSpeed] = useState(savedSpeed);
-  const [lineOn, setLineOn] = useState(() => {
-    try {
-      return localStorage.getItem(LINE_KEY) !== "0";
-    } catch {
-      return true;
-    }
-  });
+  const [lineOn, setLineOn] = useState(savedLine);
   // racing the day's top laps: the running order, live
   const [tower, setTower] = useState<TowerRow[] | null>(null);
 
@@ -284,11 +277,7 @@ export default function Lap3D({ game, visible, onTooSlow, onReady, onFailed }: {
               onClick={() => {
                 const next = !lineOn;
                 setLineOn(next);
-                try {
-                  localStorage.setItem(LINE_KEY, next ? "1" : "0");
-                } catch {
-                  // private mode: the choice lasts the visit
-                }
+                saveLine(next);
               }}
               aria-pressed={lineOn}
               aria-label={lineOn ? t("Racing line: on") : t("Racing line: off")}

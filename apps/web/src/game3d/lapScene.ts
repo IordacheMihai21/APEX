@@ -15,6 +15,7 @@ import overcastSkyUrl from "./assets/overcast-soil-puresky-polyhaven.jpg?url";
 const OVERCAST_CIRCUITS = new Set(["spa"]);
 import { currentGround } from "./geometry";
 import { MotionBlurEffect } from "./motionBlur";
+import { type LinePoints, buildRaceLine } from "./raceLine";
 import { buildSkyline, loadTrackSkyline } from "./skyline";
 import { loadSurfaces } from "./textures";
 import { loadTreeAtlases } from "./treeImpostors";
@@ -452,68 +453,25 @@ export class LapScene {
     if (ghost) this.makeGhost();
     if (this.ghost) this.ghost.car.visible = !!ghost;
     this.setRivals([]);
-    this.drawLine(sim);
+    const smp = sim.samples;
+    this.setLine({ x: smp.x, y: smp.y, s: smp.distance, v: smp.speed, length: this.path.length });
   }
 
-  /**
-   * Your line painted on the road, as the driving games' racing line: green where the car accelerates, yellow where it
-   * lifts, red where it brakes. A ribbon 40 cm wide just above the asphalt.
-   */
-  private line: THREE.Mesh | null = null;
+  /** the line painted on the road, as the F1 games' dynamic racing line */
+  private line: ReturnType<typeof buildRaceLine> | null = null;
   private lineOn = true;
   setLineVisible(on: boolean) {
     this.lineOn = on;
-    if (this.line) this.line.visible = on;
+    if (this.line) this.line.mesh.visible = on;
   }
-  private drawLine(sim: SimulationResult) {
+  setLine(points: LinePoints) {
     if (this.line) {
-      this.scene.remove(this.line);
-      this.line.geometry.dispose();
-      (this.line.material as THREE.Material).dispose();
-      this.line = null;
+      this.scene.remove(this.line.mesh);
+      this.line.dispose();
     }
-    const s = sim.samples;
-    const n = s.x.length;
-    if (n < 3) return;
-    const pos: number[] = [];
-    const col: number[] = [];
-    const green = new THREE.Color("#29cc6a");
-    const yellow = new THREE.Color("#f5c518");
-    const red = new THREE.Color("#e5332a");
-    const c = new THREE.Color();
-    let last = -Infinity;
-    for (let i = 1; i < n - 1; i++) {
-      if (s.distance[i] - last < 1.2 && i < n - 2) continue;
-      last = s.distance[i];
-      const dx = s.x[i + 1] - s.x[i - 1];
-      const dy = s.y[i + 1] - s.y[i - 1];
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = (-dy / len) * 0.2;
-      const ny = (dx / len) * 0.2;
-      // acceleration from the speed over the next and last sample (m/s²)
-      const dt = Math.max(1e-3, (s.elapsedMs[i + 1] - s.elapsedMs[i - 1]) / 1000);
-      const acc = (s.speed[i + 1] - s.speed[i - 1]) / dt;
-      if (acc < -4) c.copy(red);
-      else if (acc < 0.8) c.copy(yellow);
-      else c.copy(green);
-      for (const side of [1, -1]) {
-        const x = s.x[i] + nx * side;
-        const y = s.y[i] + ny * side;
-        pos.push(x, this.ground(x, y) + 0.05, -y);
-        col.push(c.r, c.g, c.b);
-      }
-    }
-    const idx: number[] = [];
-    for (let k = 0; k + 3 < pos.length / 3; k += 2) idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx);
-    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.line = new THREE.Mesh(geo, mat);
-    this.line.renderOrder = 1;
-    this.line.visible = this.lineOn;
-    this.scene.add(this.line);
+    this.line = buildRaceLine(points, this.ground);
+    this.line.mesh.visible = this.lineOn;
+    this.scene.add(this.line.mesh);
   }
 
   private makeGhost() {
@@ -861,6 +819,7 @@ export class LapScene {
     wide?: boolean;
   }) {
     const { p, flat, pitch, kappa, v, dt, jumped, decel, along, vertical, aero, tMs } = f;
+    this.line?.update(f.spot, v);
     // the front wheels steer into the bend, eased; the wheels turn with the speed (shown below a strobing rate)
     const want = Math.atan(3.4 * kappa) * 1.15;
     this.steerNow += (want - this.steerNow) * (jumped ? 1 : 1 - Math.pow(0.8, dt * 60));
@@ -917,7 +876,7 @@ export class LapScene {
       this.lag = jumped ? lagTo : this.lag + (lagTo - this.lag) * (1 - Math.pow(0.9, dt * 60));
       const boom = 5.3 - 0.4 * fast + this.lag;
       const back = this.boomDir.clone().multiplyScalar(-boom * Math.cos(this.boomPitch)).setY(-boom * Math.sin(this.boomPitch));
-      this.camera.position.copy(p).add(back).add(new THREE.Vector3(0, 1.25, 0));
+      this.camera.position.copy(p).add(back).add(new THREE.Vector3(0, this.line?.mesh.visible ? 1.95 : 1.25, 0)); // high enough to see the line over the car
       this.camera.lookAt(p.clone().addScaledVector(this.boomDir, 9).add(new THREE.Vector3(0, 0.5 + 9 * Math.sin(this.boomPitch), 0)));
       this.camera.fov = 64 + 12 * fast + 3.5 * this.att.aero;
       this.camera.near = 0.3;
@@ -1069,8 +1028,7 @@ export class LapScene {
 
   dispose() {
     removeEventListener("pagehide", this.onHide);
-    this.line?.geometry.dispose();
-    (this.line?.material as THREE.Material | undefined)?.dispose();
+    this.line?.dispose();
     this.composer?.dispose();
     for (const d of this.disposables) d.dispose();
     // everything still on the GPU: the meshes no disposable owns (a retry builds a new scene on the same canvas, and on

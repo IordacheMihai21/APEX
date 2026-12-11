@@ -7,6 +7,12 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-11",
+    title: "A racing line that reacts to your speed",
+    body: ["The line on the road is now arrows that change colour with how fast you are going: green for the throttle, yellow to ease off, red to brake. The faster you arrive, the earlier it turns red. In Make the corner it is the new Easy mode; Hard is the corner without it, and your shared score says so. The Daily Quali 3D lap has it too, with a Line button to turn it off."],
+    links: [["Play Make the corner", "/make-the-corner"]],
+  },
+  {
+    date: "2026-12-11",
     title: "Make the corner, now in full 3D",
     body: ["Make the corner now runs on the same 3D circuits as Daily Quali, in the car you painted in the Garage, with its engine sound, sparks and rain. Switch between the chase camera, the T-cam and the cockpit. The corners, the braking and the scores are unchanged."],
     links: [["Play Make the corner", "/make-the-corner"]],
