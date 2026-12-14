@@ -12,6 +12,7 @@ import { initAnalytics } from "./analytics";
 import { visit } from "./games/events";
 // catch the browser's install offer before anything else can miss it
 import "./install";
+import "./modes/familyGp"; // catches a ?family link before the address is tidied
 initAnalytics();
 visit();
 // apply the saved timing palette before the first paint

@@ -121,6 +121,14 @@ export function HolidayBand() {
             {copied ? t("Link copied") : t("Send a gift lap")}
           </button>
         </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="min-w-0 flex-1 text-[13px] text-steel">
+            <span className="font-semibold text-paint">{t("Family GP")}</span> {t("Round the Christmas table: one phone, the same corner, two runs each. Best run wins.")}
+          </p>
+          <a className={secondaryBtn} href={`${withLang("/make-the-corner")}?family`}>
+            {t("Start a Family GP")}
+          </a>
+        </div>
       </div>
     </section>
   );

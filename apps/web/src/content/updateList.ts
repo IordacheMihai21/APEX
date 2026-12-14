@@ -6,6 +6,12 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-15",
+    title: "Family GP: Make the corner for the whole table",
+    body: ["Type in two to six names and pass the phone round: everyone drives the same practice corner twice, and the best run of each makes the podium. Made for the Christmas table. Nothing is saved, and your own daily runs are untouched."],
+    links: [["Start a Family GP", "/make-the-corner?family"]],
+  },
+  {
     date: "2026-12-14",
     title: "Lapdle Wrapped 2026",
     body: ["Your year on Lapdle as a few slides: the days you raced, your longest streak, your Daily Quali laps and poles, your best corner and the game you played most, then the kind of driver you turned out to be. Share it as a picture for your story. It reads only what your own device kept; nothing is sent anywhere. From 27 December it is on the home page too."],

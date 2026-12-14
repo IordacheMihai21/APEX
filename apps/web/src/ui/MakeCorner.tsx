@@ -36,6 +36,8 @@ import { LapSound, soundMuted } from "../game3d/lapSound";
 import { SoundOff, SoundOn } from "./icons";
 import { primaryBtn, secondaryBtn } from "./styles";
 import { shareLink } from "../shareLink";
+import { FAMILY_RUNS, type Family, addFamilyRun, familyTurn, newFamily, takeFamilyLink } from "../modes/familyGp";
+import { FamilyPodium, FamilySetup } from "./FamilyGp";
 
 const files = import.meta.glob<CornerData>("../game/corners/*-*.json", { import: "default" });
 const loadCorner = (id: string) => files[`../game/corners/${id}.json`]();
@@ -116,6 +118,9 @@ export function MakeCorner() {
   const [cam, setCam] = useState(savedCam);
   const [cams, setCams] = useState(false);
   const [easy, setEasy] = useState(savedEasy);
+  // Family GP: drivers taking turns on one phone at a practice corner (?family opens it)
+  const [family, setFamily] = useState<Family | null>(null);
+  const [familySetup, setFamilySetup] = useState(takeFamilyLink);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -234,11 +239,12 @@ export function MakeCorner() {
           window.setTimeout(() => setFinish(true), 1400);
         }
       } else {
+        if (family) setFamily(addFamilyRun(family, score.points));
         recordCornerPractice();
         gameFinished("make-the-corner", "practice", { outcome: score.outcome, condition });
       }
     },
-    [mode, condition],
+    [mode, condition, family],
   );
 
   const loop = useCallback(
@@ -331,7 +337,7 @@ export function MakeCorner() {
       if (e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) press(e.type === "keydown");
-      } else if (e.type === "keydown" && e.key === "Enter" && screen === "result" && !(mode === "daily" && done)) again();
+      } else if (e.type === "keydown" && e.key === "Enter" && screen === "result" && !(mode === "daily" && done) && !(family && familyTurn(family) === null)) again();
     };
     window.addEventListener("keydown", k);
     window.addEventListener("keyup", k);
@@ -366,6 +372,13 @@ export function MakeCorner() {
     setMode("practice");
     setPractice(randomCorner(practice.corner.id));
   };
+
+  const startFamily = (names: string[]) => {
+    setFamily(newFamily(names));
+    setFamilySetup(false);
+    practiceNew();
+  };
+  const driver = family ? familyTurn(family) : null;
 
   const score = cornerScore(runs);
   const st = cornerStats();
@@ -430,6 +443,19 @@ export function MakeCorner() {
             {ideal && <span className="block text-[12px] text-steel">{t("perfect: {v} km/h", { v: kmh(ideal.minSpeed) })}</span>}
           </p>
         </div>
+
+        {familySetup && !family && <FamilySetup onStart={startFamily} onCancel={() => setFamilySetup(false)} />}
+        {!family && !familySetup && (
+          <button type="button" className="mt-3 text-[13px] text-steel underline decoration-line underline-offset-4 hover:text-paint" onClick={() => setFamilySetup(true)}>
+            {t("Family GP: play against the family on one phone")}
+          </button>
+        )}
+        {family && driver !== null && screen !== "result" && (
+          <p className="mt-3 border-l-2 border-ink pl-3 text-[15px] text-paint" role="status">
+            <strong className="wide">{family.names[driver]}</strong>{" "}
+            {t("to drive: run {n} of {total}", { n: family.runs[driver].length + 1, total: FAMILY_RUNS })}
+          </p>
+        )}
 
         {mode === "daily" && (
           <ol className="mt-3 flex gap-1" aria-label={t("{n} of {total} runs made, best {score} points", { n: runs.length, total: RUNS_PER_DAY, score })}>
@@ -612,6 +638,12 @@ export function MakeCorner() {
                   <button className={primaryBtn} onClick={again}>
                     {t("Run {n} of {total}", { n: runs.length + 1, total: RUNS_PER_DAY })}
                   </button>
+                ) : family ? (
+                  driver !== null && (
+                    <button className={primaryBtn} onClick={again}>
+                      {t("Pass the phone: {name} next", { name: family.names[driver] })}
+                    </button>
+                  )
                 ) : (
                   <>
                     <button className={primaryBtn} onClick={again}>
@@ -623,6 +655,14 @@ export function MakeCorner() {
                   </>
                 )}
               </div>
+              {family && driver === null && (
+                <FamilyPodium
+                  family={family}
+                  corner={`${label.corner}, ${label.circuit}`}
+                  onAgain={() => startFamily(family.names)}
+                  onEnd={() => setFamily(null)}
+                />
+              )}
             </div>
           )
         )}
