@@ -14,6 +14,9 @@ export interface Garage {
   paint2: string;
   /** a third colour, on the 1992 car's top (none: its main colour) */
   paint3?: string;
+  /** a holiday livery's pattern over the main paint (game/holiday.ts), drawn in `ink`; none: plain */
+  pattern?: 0 | 1 | 2 | 3;
+  ink?: string;
   /** the player's own number, 2-99 (null: none chosen yet) */
   number: number | null;
   /** run number 1 on the days they've earned it */
@@ -84,6 +87,8 @@ export function loadGarage(): Garage {
       paint: typeof g.paint === "string" && /^#[0-9a-f]{6}$/i.test(g.paint) ? g.paint : DEFAULT_GARAGE.paint,
       paint2: typeof g.paint2 === "string" && /^#[0-9a-f]{6}$/i.test(g.paint2) ? g.paint2 : DEFAULT_GARAGE.paint2,
       paint3: typeof g.paint3 === "string" && /^#[0-9a-f]{6}$/i.test(g.paint3) ? g.paint3 : undefined,
+      pattern: g.pattern === 1 || g.pattern === 2 || g.pattern === 3 ? g.pattern : undefined,
+      ink: typeof g.ink === "string" && /^#[0-9a-f]{6}$/i.test(g.ink) ? g.ink : undefined,
       number: validNumber(g.number) ? g.number : null,
       useOne: g.useOne !== false,
       parts: validParts(g.parts),

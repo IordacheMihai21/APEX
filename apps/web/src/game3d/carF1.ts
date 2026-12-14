@@ -74,6 +74,9 @@ export interface CarLook {
   paint2?: string;
   /** the 1992 car's top (the cockpit surround and engine cover; none: the main colour) */
   paint3?: string;
+  /** a holiday pattern over the main paint, in `ink`: 1 candy-cane stripes, 2 snowflakes, 3 knitted jumper (none: plain) */
+  pattern?: number;
+  ink?: string;
   /** pinstripe, endplate tops, nose tip */
   accent?: string;
   /** the band on the tyres' sidewalls: the compound (yellow medium slicks, blue full wets) */
@@ -88,7 +91,7 @@ export interface CarLook {
 export const SOFT_RED = "#e8121b";
 /** the old cars' sidewall lettering */
 const ERA_LETTERING = "#d9d9d4";
-export const DEFAULT_LOOK: Required<Omit<CarLook, "parts" | "model" | "paint3">> = { paint: "#ff6a13", paint2: "#141518", accent: "#f2f2ee", tyreBand: SOFT_RED };
+export const DEFAULT_LOOK: Required<Omit<CarLook, "parts" | "model" | "paint3" | "pattern" | "ink">> = { paint: "#ff6a13", paint2: "#141518", accent: "#f2f2ee", tyreBand: SOFT_RED };
 
 export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFAULT_LOOK) {
   const car = new THREE.Group();
@@ -111,6 +114,8 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
     uCarbon: { value: new THREE.Color("#0d0e10") },
     uInterior: { value: new THREE.Color("#09090a") },
     uMid: { value: -0.1955 },
+    uPattern: { value: look.pattern ?? 0 },
+    uInk: { value: new THREE.Color(look.ink ?? "#ffffff") },
   };
   // a glossy clear coat over a satin base, so the sky slides over the bodywork like on a real car; the zones are
   // drawn per pixel (ZONE_GLSL)
@@ -132,7 +137,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
         vec3 zp = vec3(-vZonePos.x, vZonePos.y, uMid - vZonePos.z);
         vec3 zn = normalize(vec3(-vZoneNrm.x, vZoneNrm.y, -vZoneNrm.z));
         int zone = carZone(zp, zn);
-        diffuseColor.rgb = zone == 0 ? uPaint : zone == 1 ? uPaint2 : zone == 2 ? uAccent : zone == 3 ? uCarbon : uInterior;
+        diffuseColor.rgb = zone == 0 ? mix(uPaint, uInk, liveryMask(zp, zn)) : zone == 1 ? uPaint2 : zone == 2 ? uAccent : zone == 3 ? uCarbon : uInterior;
         if (zone == 3) diffuseColor.rgb *= carbonWeave(zp, zn);`,
       )
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (zone == 3) roughnessFactor = 0.32; else if (zone == 4) roughnessFactor = 0.95;")
@@ -806,6 +811,9 @@ float lettering(float a, float r, float flip) {
     setLook(next: CarLook) {
       if (next.paint) uniforms.uPaint.value.set(next.paint);
       if (next.paint2) uniforms.uPaint2.value.set(next.paint2);
+      // a plain paint clears the pattern
+      if (next.paint) uniforms.uPattern.value = next.pattern ?? 0;
+      if (next.ink) uniforms.uInk.value.set(next.ink);
       // no third colour of its own: the top is the main colour
       if (next.paint3 || next.paint) uniforms.uPaint3.value.set(next.paint3 ?? next.paint!);
       if (next.paint) sideMat.color.set(next.paint);
@@ -868,6 +876,38 @@ uniform vec3 uAccent;
 uniform vec3 uCarbon;
 uniform vec3 uInterior;
 uniform float uMid;
+uniform float uPattern;
+uniform vec3 uInk;
+/** how much of the holiday pattern's ink covers this point of the main paint (0 none, 1 all) */
+float liveryMask(vec3 p, vec3 n) {
+  if (uPattern < 0.5) return 0.0;
+  // the face the pattern is laid on: the side (z, y), the top (x, z) or the front (x, y)
+  vec3 a = abs(n);
+  vec2 uv = a.x > a.y && a.x > a.z ? p.zy : a.y > a.z ? p.xz : p.xy;
+  if (uPattern < 1.5) {
+    // candy cane: bold stripes slanting back along the whole car, the same on every face
+    return step(0.5, fract((p.z + p.y * 1.2) * 1.7));
+  }
+  if (uPattern < 2.5) {
+    // snowflakes: a six-armed flake in some cells of a grid, nudged off its centre
+    vec2 g = uv * 3.2;
+    vec2 c = floor(g);
+    float h = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);
+    if (h < 0.45) return 0.0;
+    vec2 f = fract(g) - 0.5 + (vec2(h, fract(h * 7.13)) - 0.5) * 0.35;
+    float r = length(f);
+    float arms = pow(abs(cos(3.0 * atan(f.y, f.x))), 7.0);
+    float size = 0.17 + 0.17 * fract(h * 3.7);
+    return clamp(step(r, size * (0.18 + 0.82 * arms)) + step(r, size * 0.24), 0.0, 1.0);
+  }
+  // knitted jumper: a band of zigzags along the flank, rows of dots above and below
+  float y = uv.y * 9.0;
+  float zz = abs(fract(uv.x * 4.0) - 0.5);
+  float band = step(abs(fract(y) - 0.5 - (zz - 0.25) * 1.6), 0.16) * step(mod(floor(y), 3.0), 0.5);
+  vec2 d = fract(vec2(uv.x * 8.0, y)) - 0.5;
+  float dots = step(length(d), 0.16) * step(0.5, mod(floor(y), 3.0)) * step(mod(floor(y), 3.0), 1.5);
+  return clamp(band + dots, 0.0, 1.0);
+}
 float zoneSplitY(float z) { return 0.33 + 0.06 * clamp((0.6 - z) / 2.2, 0.0, 1.0); }
 int carZone(vec3 p, vec3 n) {
   float x = p.x, y = p.y, z = p.z, ax = abs(x);

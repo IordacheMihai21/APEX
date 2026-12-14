@@ -6,6 +6,16 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-14",
+    title: "Winter Paddock: an Advent Garage and holiday liveries",
+    body: [
+      "From 18 December to 2 January Lapdle goes wintry: snow on the page, firs at the edges, and a way back to the classic look on the home page. The games keep their own colours.",
+      "The Advent Garage opens a box for each day you play a daily game from 18 to 31 December: six holiday liveries for your car (Evergreen, Frost, Ugly Sweater, Midnight and, in box 10, the Christmas Special), three line colours and some F1 races that ran at Christmas and New Year. Miss a day and you lose nothing: the next day you play opens the next box.",
+      "Send a friend a gift lap: when they play, you both get the Candy Cane livery. And on Christmas Day, the Daily Quali is the Christmas Grand Prix.",
+    ],
+    links: [["Play today's Daily Quali", "/daily"]],
+  },
+  {
     date: "2026-12-11",
     title: "A racing line that reacts to your speed",
     body: ["The line on the road is now arrows that change colour with how fast you are going: green for the throttle, yellow to ease off, red to brake. The faster you arrive, the earlier it turns red. In Make the corner it is the new Easy mode; Hard is the corner without it, and your shared score says so. The Daily Quali 3D lap has it too, with a Line button to turn it off."],

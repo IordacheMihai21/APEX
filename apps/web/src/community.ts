@@ -4,6 +4,7 @@ import { playedDays } from "./games/profile";
 import { dateKey } from "./modes/schedule";
 import { ONLINE, deviceId, headers, myNickname } from "./online";
 import { track } from "./analytics";
+import { markGiftLap } from "./game/holiday";
 
 /**
  * The community layer, all anonymous:
@@ -77,7 +78,7 @@ export const invitedBy = () => store.get(FROM_KEY);
 
 // ---- rewards -------------------------------------------------------------------------------------------------------
 export interface PlayerColour {
-  id: "papaya" | "magenta" | "neon" | "cyan" | "red" | "blue" | "sky" | "green" | "lime" | "yellow" | "white" | "silver" | "purple" | "gold";
+  id: "papaya" | "magenta" | "neon" | "cyan" | "red" | "blue" | "sky" | "green" | "lime" | "yellow" | "white" | "silver" | "purple" | "gold" | "holly" | "snow" | "tinsel";
   name: string;
   hex: string;
   /** friends needed to unlock it (0: everyone) */
@@ -86,6 +87,8 @@ export interface PlayerColour {
   swatch?: string;
   /** last day it can be picked (a colour of one event); whoever has it keeps it */
   until?: string;
+  /** a present from the Advent Garage (game/holiday.ts): shown only once opened */
+  box?: boolean;
 }
 export const COLOURS: PlayerColour[] = [
   { id: "papaya", name: "Papaya", hex: "#ff6a13", need: 0 },
@@ -104,6 +107,10 @@ export const COLOURS: PlayerColour[] = [
   { id: "silver", name: "Silver", hex: "#aab3bd", need: 3 },
   { id: "purple", name: "Purple", hex: "#8a5cff", need: 3 },
   { id: "gold", name: "Gold", hex: "#e0b33c", need: 3 },
+  // the Advent Garage's presents (December 2026), kept for good once opened
+  { id: "holly", name: "Holly", hex: "#d42a3c", need: 0, box: true },
+  { id: "snow", name: "Snow", hex: "#dcebf7", need: 0, box: true },
+  { id: "tinsel", name: "Tinsel", hex: "#e8c15a", need: 0, box: true, swatch: "linear-gradient(135deg, #f7e08a, #c9962a 45%, #fff3c2 55%, #c9962a)" },
 ];
 export const BADGE_FRIENDS = 10;
 
@@ -125,6 +132,11 @@ function saveUnlocks(u: Unlocks) {
   store.set(UNLOCK_KEY, JSON.stringify(u));
   notify();
 }
+/** A colour from an Advent Garage box. */
+export function grantColour(id: PlayerColour["id"]) {
+  const u = unlocks();
+  if (!u.colours.includes(id)) saveUnlocks({ ...u, colours: [...u.colours, id] });
+}
 export const colourUnlocked = (id: PlayerColour["id"]) => id === "papaya" || unlocks().colours.includes(id);
 
 /** Unlock what a friend count earns (never takes anything back). */
@@ -133,6 +145,8 @@ function grant(friends: number, gift = false) {
   const colours = new Set(u.colours);
   for (const c of COLOURS) if (c.need > 0 && friends >= c.need) colours.add(c.id);
   if (gift) colours.add("magenta");
+  // a friend in during the holidays (or arriving on a friend's link): the Candy Cane livery for both
+  if (gift || friends > u.friends) markGiftLap();
   saveUnlocks({ colours: [...colours], badge: u.badge || friends >= BADGE_FRIENDS, friends: Math.max(u.friends, friends), gift: u.gift || gift });
 }
 

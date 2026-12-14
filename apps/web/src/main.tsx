@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/archivo/wdth.css";
 import { colourBlind, setColourBlind } from "./game/palette";
 import { applyVegas, vegasOn } from "./game/vegasNight";
+import { applyHoliday, holidayOn } from "./game/holiday";
 import { applyPlayerColour } from "./community";
 
 import "./index.css";
@@ -17,6 +18,8 @@ visit();
 setColourBlind(colourBlind());
 // Las Vegas Grand Prix week: the neon night look (index.html already set it for the first paint)
 applyVegas(vegasOn());
+// the holidays: the Winter Paddock look
+if (!vegasOn()) applyHoliday(holidayOn());
 // the player colour a friend invite unlocked, over the page's own
 applyPlayerColour();
 

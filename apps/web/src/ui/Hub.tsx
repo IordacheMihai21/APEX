@@ -36,6 +36,7 @@ import { Roll } from "./Roll";
 import { Segments } from "./Segments";
 import { primaryBtn, secondaryBtn } from "./styles";
 import { setVegas, vegasOn, vegasWeek } from "../game/vegasNight";
+import { HolidayBand } from "./HolidayBand";
 
 export type HubAction =
   | { kind: "daily" }
@@ -784,6 +785,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
       <StreakRisk day={today} onAction={onAction} />
       <CommunityBand />
       <VegasBand />
+      <HolidayBand />
       {week && (
         <p className="border-b border-line bg-board px-4 py-2 text-center text-[13px] text-paint/90">
           {quali ? (

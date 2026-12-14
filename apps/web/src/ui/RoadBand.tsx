@@ -91,7 +91,7 @@ export function ColourPicker({ headingClass }: { headingClass: string }) {
     <>
       <p className={headingClass}>{t("Your colour")}</p>
       <div className="flex flex-wrap gap-2.5 px-5 py-3" role="radiogroup" aria-label={t("Your colour")}>
-        {COLOURS.filter((x) => !x.until || dateKey() <= x.until || c.colour.id === x.id).map((x) => {
+        {COLOURS.filter((x) => (!x.until || dateKey() <= x.until || c.colour.id === x.id) && (!x.box || c.colours.includes(x.id))).map((x) => {
           const open = x.id === "papaya" || c.colours.includes(x.id);
           const on = c.colour.id === x.id;
           return (

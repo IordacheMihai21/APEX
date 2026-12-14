@@ -7,6 +7,7 @@ import { refreshInvites, useCommunity } from "../community";
 import { type CarParts, type Garage, CAR_MODELS, CLASSIC_LOOKS, FRONT_WINGS, NEON_LIVERY, REAR_WINGS, PULSE_LIVERY, PAINTS, PAINTS2, isChampion, loadGarage, numberToday, saveGarage, validNumber } from "../game3d/garage";
 import { syncGarageLook } from "../online";
 import { t } from "../i18n";
+import { HOLIDAY_LIVERIES, holidaySeason, liveriesOwned } from "../game/holiday";
 
 /**
  * The garage: your car in an F1 pit garage (game3d/paddock.ts), turning slowly until you drag it round, its paint, its
@@ -26,6 +27,7 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
   const neonOn = friends >= 3;
   const neonPicked = g.paint === NEON_LIVERY.paint && g.paint2 === NEON_LIVERY.paint2;
   const pulseOn = friends >= 1;
+  const own = liveriesOwned();
   const pulsePicked = g.paint === PULSE_LIVERY.paint && g.paint2 === PULSE_LIVERY.paint2;
 
   useEffect(() => { void refreshInvites(); }, []);
@@ -68,7 +70,7 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
     scene.add(paddock.group);
     look.current = paddock.setLook;
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    const built = buildCarF1(carDetail(), { paint: g.paint, paint2: g.paint2, paint3: g.paint3, accent: "#f2f2ee", tyreBand: SOFT_RED, parts: g.parts, model: g.model });
+    const built = buildCarF1(carDetail(), { paint: g.paint, paint2: g.paint2, paint3: g.paint3, pattern: g.pattern, ink: g.ink, accent: "#f2f2ee", tyreBand: SOFT_RED, parts: g.parts, model: g.model });
     built.car.rotation.y = 0.75;
     car.current = built;
     scene.add(built.car);
@@ -145,7 +147,7 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
   }, [g.model]);
 
   useEffect(() => {
-    car.current?.setLook({ paint: g.paint, paint2: g.paint2, paint3: g.paint3 });
+    car.current?.setLook({ paint: g.paint, paint2: g.paint2, paint3: g.paint3, pattern: g.pattern, ink: g.ink });
     car.current?.setParts(g.parts);
     car.current?.setNumber(numberToday(g, champion));
     look.current?.(g.paint, numberToday(g, champion));
@@ -200,7 +202,7 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
                 key={c}
                 className={`h-9 w-9 border-2 ${g.paint === c ? "border-paint" : "border-transparent"}`}
                 style={{ background: c }}
-                onClick={() => setG((x) => ({ ...x, paint: c, paint3: undefined }))}
+                onClick={() => setG((x) => ({ ...x, paint: c, paint3: undefined, pattern: undefined }))}
                 aria-label={c}
                 aria-pressed={g.paint === c}
               />
@@ -229,14 +231,14 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
               <button
                 key={m}
                 className={`border px-3 py-1.5 text-[13px] font-semibold ${g.model === m ? "border-paint bg-paint text-night" : "border-paint/25"}`}
-                onClick={() => setG((x) => ({ ...x, model: m, ...CLASSIC_LOOKS[m] }))}
+                onClick={() => setG((x) => ({ ...x, model: m, ...CLASSIC_LOOKS[m], pattern: undefined }))}
                 aria-pressed={g.model === m}
               >
                 {m}
               </button>
             ))}
             {CLASSIC_LOOKS[g.model] && (
-              <button className="border border-paint/25 px-3 py-1.5 text-[13px] font-semibold" onClick={() => setG((x) => ({ ...x, ...CLASSIC_LOOKS[x.model] }))}>
+              <button className="border border-paint/25 px-3 py-1.5 text-[13px] font-semibold" onClick={() => setG((x) => ({ ...x, ...CLASSIC_LOOKS[x.model], pattern: undefined }))}>
                 {t("Classic colours")}
               </button>
             )}
@@ -256,7 +258,7 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
               className={`h-9 w-16 border-2 ${pulsePicked ? "border-paint" : "border-transparent"} disabled:opacity-35`}
               style={{ background: `linear-gradient(90deg, ${PULSE_LIVERY.paint} 55%, ${PULSE_LIVERY.paint2} 55%)` }}
               disabled={!pulseOn}
-              onClick={() => setG((x) => ({ ...x, ...PULSE_LIVERY }))}
+              onClick={() => setG((x) => ({ ...x, ...PULSE_LIVERY, pattern: undefined }))}
               aria-label={t("Pulse livery")}
               aria-pressed={pulsePicked}
             />
@@ -269,7 +271,7 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
               className={`h-9 w-16 border-2 ${neonPicked ? "border-paint" : "border-transparent"} disabled:opacity-35`}
               style={{ background: `linear-gradient(90deg, ${NEON_LIVERY.paint} 55%, ${NEON_LIVERY.paint2} 55%)` }}
               disabled={!neonOn}
-              onClick={() => setG((x) => ({ ...x, ...NEON_LIVERY }))}
+              onClick={() => setG((x) => ({ ...x, ...NEON_LIVERY, pattern: undefined }))}
               aria-label={t("Neon livery")}
               aria-pressed={neonPicked}
             />
@@ -283,6 +285,32 @@ export function Garage3D({ onClose }: { onClose: () => void }) {
             </p>
           </div>
         </fieldset>
+        {(holidaySeason() || own.size > 0) && (
+          <fieldset>
+            <legend className="mb-2 text-[12px] font-semibold text-steel uppercase">{t("Holiday liveries")}</legend>
+            <div className="flex flex-wrap gap-2">
+              {HOLIDAY_LIVERIES.map((l) => {
+                const has = own.has(l.id);
+                const on = g.pattern === (l.pattern || undefined) && g.paint === l.paint && g.paint2 === l.paint2;
+                return (
+                  <button
+                    key={l.id}
+                    className={`h-9 w-16 border-2 ${on ? "border-paint" : "border-transparent"} disabled:opacity-35`}
+                    style={{ background: l.pattern === 1 ? `repeating-linear-gradient(120deg, ${l.paint} 0 6px, ${l.ink} 6px 12px)` : `linear-gradient(90deg, ${l.paint} 60%, ${l.paint2} 60%)` }}
+                    disabled={!has}
+                    onClick={() => setG((x) => ({ ...x, paint: l.paint, paint2: l.paint2, paint3: undefined, pattern: l.pattern || undefined, ink: l.ink }))}
+                    title={has ? t(l.name) : l.id === "candy" ? t("Candy Cane: send a friend a gift lap") : t("{livery}: in the Advent Garage", { livery: t(l.name) })}
+                    aria-label={has ? t(l.name) : l.id === "candy" ? t("Candy Cane: send a friend a gift lap") : t("{livery}: in the Advent Garage", { livery: t(l.name) })}
+                    aria-pressed={on}
+                  />
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[13px] text-steel">
+              {t("Each day you play from 18 to 31 December opens a box in the Advent Garage on the home page. Candy Cane: send a friend a gift lap.")}
+            </p>
+          </fieldset>
+        )}
         <div>
           <label className="mb-2 block text-[12px] font-semibold text-steel uppercase" htmlFor="garage-number">
             {t("Race number")}
