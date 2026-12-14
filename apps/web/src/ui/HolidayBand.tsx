@@ -5,7 +5,8 @@ import { dateKey } from "../modes/schedule";
 import { shareLink } from "../shareLink";
 import { shareOrCopy } from "./ShareDay";
 import { secondaryBtn } from "./styles";
-import { t } from "../i18n";
+import { t, withLang } from "../i18n";
+import { WRAPPED_FROM } from "../modes/wrapped";
 
 const giftName = (g: Gift) =>
   g.kind === "livery" ? t("{name} livery", { name: t(HOLIDAY_LIVERIES.find((l) => l.id === g.id)!.name) }) : g.kind === "colour" ? t("{name} line colour", { name: t(COLOURS.find((c) => c.id === g.id)!.name) }) : t("An F1 holiday fact");
@@ -102,6 +103,15 @@ export function HolidayBand() {
               </p>
             )}
           </div>
+        )}
+        {dateKey() >= WRAPPED_FROM && (
+          <a href={withLang("/wrapped")} className="flex items-center justify-between gap-4 border border-ink/40 px-4 py-3 hover:bg-graphite">
+            <span className="text-[14px] text-paint">
+              <strong className="wide mr-2 text-ink uppercase">{t("Wrapped 2026")}</strong>
+              {t("Your year on Lapdle, and the driver type you turned out to be.")}
+            </span>
+            <span aria-hidden="true" className="text-ink">→</span>
+          </a>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="min-w-0 flex-1 text-[13px] text-steel">

@@ -1360,6 +1360,20 @@ canvas {
   }
 }
 
+/* ---- Lapdle Wrapped (ui/Wrapped.tsx): one huge figure per slide, in the wide display cut ---- */
+.wr-big {
+  font-size: clamp(72px, 22vw, 168px);
+  line-height: 0.9;
+}
+.wr-title {
+  font-size: clamp(52px, 14vw, 140px);
+  line-height: 0.92;
+}
+.wr-persona {
+  font-size: clamp(40px, 11vw, 88px);
+  line-height: 0.95;
+}
+
 /* ---- Backmarker (ui/DeepCut.tsx) ---------------------------------------------------------------------------------- */
 /* the question stage: broadcast scanlines over slow speed streaks */
 .dc-stage {

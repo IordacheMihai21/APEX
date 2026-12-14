@@ -46,6 +46,11 @@ const INFO: Record<InfoPage, { h1: string; description: string; text: string }> 
     description: "Today's Daily Quali podium and every driver who set a lap, one place each, against the perfect lap.",
     text: "Today's Daily Quali as a podium, then every driver who set a lap, fastest first, with the gap to the fastest and the perfect lap to chase.",
   },
+  wrapped: {
+    h1: "Lapdle Wrapped 2026",
+    description: "Your year on Lapdle: days raced, your best streak, Daily Quali laps, your best corner and your driver type, as a picture to share.",
+    text: "Your 2026 on Lapdle, read from your own device: the days you raced, your longest streak, your Daily Quali laps and poles, your best Make the corner score, and the kind of driver you are.",
+  },
   team: {
     h1: "The team",
     description: "The Road to 1,000 as a starting grid: every driver who plays a Lapdle daily game puts one car on that day's grid.",

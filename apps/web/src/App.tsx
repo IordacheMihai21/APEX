@@ -69,6 +69,7 @@ const Records = lazy(() => fresh(() => import("./ui/Records")).then((m) => ({ de
 const ChampionshipPage = lazy(() => fresh(() => import("./ui/Leaderboards")).then((m) => ({ default: m.ChampionshipPage })));
 const HallOfChampions = lazy(() => fresh(() => import("./ui/HallOfChampions")).then((m) => ({ default: m.HallOfChampions })));
 const SiteStats = lazy(() => fresh(() => import("./ui/SiteStats")).then((m) => ({ default: m.SiteStats })));
+const Wrapped = lazy(() => fresh(() => import("./ui/Wrapped")).then((m) => ({ default: m.Wrapped })));
 const FastestPage = lazy(() => fresh(() => import("./ui/Leaderboards")).then((m) => ({ default: m.FastestPage })));
 const ClubPage = lazy(() => fresh(() => import("./ui/Leaderboards")).then((m) => ({ default: m.ClubPage })));
 const Team = lazy(() => fresh(() => import("./ui/Team")).then((m) => ({ default: m.Team })));
@@ -83,7 +84,7 @@ const HigherLower = lazy(() => fresh(() => import("./ui/HigherLower")).then((m) 
 
 /** A screen with its own address: a game's page or an info page (both declared in games/registry). */
 type Mini = GamePage | InfoPage;
-type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "prize-rules" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { kind: "reaction" } | { kind: "mystery" } | { kind: "higher-lower" } | { kind: "make-the-corner" } | { kind: "corner-order" } | { kind: "speed-trap" } | { kind: "line-up" } | { kind: "aerial" } | { kind: "backmarker" } | { kind: "grid-contexto" } | { kind: "paddock-grid" } | { kind: "pit-stop" } | { kind: "archive" } | { kind: "records" } | { kind: "championship" } | { kind: "champions" } | { kind: "numbers" } | { kind: "fastest" } | { kind: "team" } | { kind: "club"; id: string } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
+type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "prize-rules" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { kind: "reaction" } | { kind: "mystery" } | { kind: "higher-lower" } | { kind: "make-the-corner" } | { kind: "corner-order" } | { kind: "speed-trap" } | { kind: "line-up" } | { kind: "aerial" } | { kind: "backmarker" } | { kind: "grid-contexto" } | { kind: "paddock-grid" } | { kind: "pit-stop" } | { kind: "archive" } | { kind: "records" } | { kind: "championship" } | { kind: "champions" } | { kind: "numbers" } | { kind: "fastest" } | { kind: "team" } | { kind: "wrapped" } | { kind: "club"; id: string } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
 
 /** A practice link (?play=practice&track=…&cond=…), as the circuit guides use. */
 function practiceFromQuery(search: string): Screen | null {
@@ -274,7 +275,7 @@ export function App() {
   // (150 px or more): the side rails stay off the race screen, where you drag
   // points across the whole map, and show everywhere else.
   // no ads while racing, nor on the archive and records (the player's own data, little text of their own)
-  const adFree = screen.kind === "play" || screen.kind === "archive" || screen.kind === "records" || screen.kind === "team" || screen.kind === "club";
+  const adFree = screen.kind === "play" || screen.kind === "archive" || screen.kind === "records" || screen.kind === "team" || screen.kind === "club" || screen.kind === "wrapped";
   const rails = ADS_ON && !adFree;
   const track = screen.kind === "play" ? CATALOG.find((t) => t.id === screen.trackId) : null;
 
@@ -376,6 +377,8 @@ export function App() {
           <SiteStats />
         ) : screen.kind === "fastest" ? (
           <FastestPage />
+        ) : screen.kind === "wrapped" ? (
+          <Wrapped />
         ) : screen.kind === "team" ? (
           <Team />
         ) : screen.kind === "club" ? (
