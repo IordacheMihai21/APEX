@@ -7,6 +7,7 @@ import { shareOrCopy } from "./ShareDay";
 import { secondaryBtn } from "./styles";
 import { t, withLang } from "../i18n";
 import { WRAPPED_FROM } from "../modes/wrapped";
+import { Predictions } from "./Predictions";
 
 const giftName = (g: Gift) =>
   g.kind === "livery" ? t("{name} livery", { name: t(HOLIDAY_LIVERIES.find((l) => l.id === g.id)!.name) }) : g.kind === "colour" ? t("{name} line colour", { name: t(COLOURS.find((c) => c.id === g.id)!.name) }) : t("An F1 holiday fact");
@@ -129,6 +130,7 @@ export function HolidayBand() {
             {t("Start a Family GP")}
           </a>
         </div>
+        <Predictions />
       </div>
     </section>
   );

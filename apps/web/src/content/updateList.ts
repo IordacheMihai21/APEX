@@ -7,6 +7,12 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-15",
+    title: "2027 predictions",
+    body: ["Pick the 2027 drivers' champion, the constructors' champion and the winner of the first race, then see what everyone else picked. You can change your picks until the first practice on 12 March 2027. On the home page, in the Winter Paddock."],
+    links: [["Make your picks", "/"]],
+  },
+  {
+    date: "2026-12-15",
     title: "Family GP: Make the corner for the whole table",
     body: ["Type in two to six names and pass the phone round: everyone drives the same practice corner twice, and the best run of each makes the podium. Made for the Christmas table. Nothing is saved, and your own daily runs are untouched."],
     links: [["Start a Family GP", "/make-the-corner?family"]],

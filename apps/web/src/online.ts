@@ -218,7 +218,7 @@ export interface BoardDay {
   medianMs: number;
 }
 
-async function rpc<T>(name: string, body: unknown): Promise<T | null> {
+export async function rpc<T>(name: string, body: unknown): Promise<T | null> {
   if (!ONLINE) return null;
   try {
     const res = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
