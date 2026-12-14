@@ -1,12 +1,12 @@
 import { playedDays } from "../games/profile";
 
 /**
- * Winter Paddock, Lapdle's holidays (18 December to 2 January): the site goes pine green and gold with snowy firs
+ * Winter Paddock, Lapdle's holidays (15 December to 2 January): the site goes pine green and gold with snowy firs
  * behind the page, and the Advent Garage gives a present for each day played (18 to 31 December). The games keep
  * their own colours: only the page around them changes. index.html carries the same date check inline for the first
  * paint: keep the two in step. ?theme=holiday previews the look on any day, ?theme=classic hides it.
  */
-export const HOLIDAY_FROM = "2026-12-18";
+export const HOLIDAY_FROM = "2026-12-15";
 export const HOLIDAY_TO = "2027-01-02";
 export const ADVENT_FROM = "2026-12-18";
 export const ADVENT_TO = "2026-12-31";

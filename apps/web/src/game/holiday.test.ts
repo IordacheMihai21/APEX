@@ -14,9 +14,9 @@ beforeEach(() => {
 const play = (key: string) => recordGuess(loadMystery(key), mysteryAnswer(key));
 
 describe("Winter Paddock", () => {
-  it("runs from 18 December to 2 January by the local calendar day", () => {
-    expect(holidaySeason(new Date(2026, 11, 17, 23, 59))).toBe(false);
-    expect(holidaySeason(new Date(2026, 11, 18, 0, 0))).toBe(true);
+  it("runs from 15 December to 2 January by the local calendar day", () => {
+    expect(holidaySeason(new Date(2026, 11, 14, 23, 59))).toBe(false);
+    expect(holidaySeason(new Date(2026, 11, 15, 0, 0))).toBe(true);
     expect(holidaySeason(new Date(2027, 0, 2, 23, 0))).toBe(true);
     expect(holidaySeason(new Date(2027, 0, 3))).toBe(false);
   });

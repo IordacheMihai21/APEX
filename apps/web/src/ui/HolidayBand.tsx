@@ -23,7 +23,7 @@ const giftSwatch = (g: Gift) => {
 };
 
 /**
- * Winter Paddock on the hub (18 December to 2 January): why Lapdle has gone wintry, with a switch back to the classic
+ * Winter Paddock on the hub (15 December to 2 January): why Lapdle has gone wintry, with a switch back to the classic
  * look; the Advent Garage, a box for each day played from 18 to 31 December; and the gift lap, an invite that gives
  * the friend and the sender the Candy Cane livery. On Christmas Day it names the Daily Quali the Christmas Grand Prix.
  */
