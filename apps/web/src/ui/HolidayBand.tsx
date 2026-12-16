@@ -9,7 +9,7 @@ import { primaryBtn, secondaryBtn } from "./styles";
 import { t, withLang } from "../i18n";
 import { WRAPPED_FROM } from "../modes/wrapped";
 import { Predictions } from "./Predictions";
-import { Garland } from "./HolidayLights";
+import { FirTree, Garland } from "./HolidayLights";
 
 const giftName = (g: Gift) =>
   g.kind === "livery" ? t("{name} livery", { name: t(HOLIDAY_LIVERIES.find((l) => l.id === g.id)!.name) }) : g.kind === "colour" ? t("{name} line colour", { name: t(COLOURS.find((c) => c.id === g.id)!.name) }) : t("An F1 holiday fact");
@@ -167,19 +167,24 @@ export function HolidayStrip() {
             </>
           )}
         </p>
-        <a href="#winter-paddock" className="text-[13px] font-semibold whitespace-nowrap text-[#e8c15a] hover:underline">
+        {/* a button, not a #hash link: the app's link handler treats any same-site link as a page and jumps to the top */}
+        <button
+          type="button"
+          onClick={() => document.getElementById("winter-paddock")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+          className="text-[13px] font-semibold whitespace-nowrap text-[#e8c15a] hover:underline"
+        >
           {t("Your tree {n}/14", { n: seen })} ↓
-        </a>
+        </button>
       </div>
       <Unwrap open={unwrap} onClose={() => setUnwrap(false)} />
     </section>
   );
 }
 
-// where the 14 baubles hang on the tree, in % of its box (left, top), from the top down
+// where the 14 baubles hang on the tree, in % of its box (left, top), from the top down: branch tips from build_tree.py
 const SPOTS: [number, number][] = [
-  [50, 22], [41, 34], [60, 37], [33, 49], [52, 47], [67, 53], [26, 64],
-  [44, 61], [60, 66], [75, 71], [20, 80], [37, 77], [55, 81], [72, 86],
+  [49, 23], [45, 30], [62, 34], [51, 38], [35, 42], [62, 44], [44, 46],
+  [57, 51], [33, 51], [67, 54], [42, 55], [35, 63], [61, 68], [71, 68],
 ];
 
 /**
@@ -238,10 +243,7 @@ export function HolidayBand() {
         <div className="grid items-center gap-6 md:grid-cols-[260px_minmax(0,1fr)]">
           <div className={`hd-tree mx-auto ${full ? "is-full" : ""}`}>
             <Star aria-hidden="true" weight="fill" className="hd-star" />
-            <span className="hd-tier t1" />
-            <span className="hd-tier t2" />
-            <span className="hd-tier t3" />
-            <span className="hd-trunk" />
+            <FirTree className="hd-fir" />
             <ol aria-label={t("Advent Garage")}>
               {SPOTS.map(([x, y], i) => {
                 const style = { left: `${x}%`, top: `${y}%` } as CSSProperties;

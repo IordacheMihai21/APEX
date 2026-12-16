@@ -96,3 +96,12 @@ const GARLAND = (() => {
 export function Garland({ className = "" }: { className?: string }) {
   return <div className={`hd-pine ${className}`} style={{ backgroundImage: GARLAND }} aria-hidden="true" />;
 }
+
+/**
+ * The Winter Paddock tree (260 x 305 CSS px box): a fir built and rendered in Blender (Cycles), with warm micro
+ * bulbs, glass baubles and wrapped presents; transparent round it, with the bulbs' glow baked in. The script that
+ * makes it is tools/holiday-tree/build_tree.py, which also prints where the player's baubles can hang.
+ */
+export function FirTree({ className = "" }: { className?: string }) {
+  return <img className={className} src="/holiday-tree-3d.webp" alt="" width={260} height={305} decoding="async" />;
+}
