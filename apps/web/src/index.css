@@ -1338,24 +1338,528 @@ canvas {
   box-shadow: 0 8px 24px -6px rgba(232, 178, 60, 0.45);
   text-shadow: none;
 }
-/* the Winter Paddock name, and the kerb-striped edge of its band: red and white, as a candy cane */
-.holiday-sign {
-  color: #e8c15a;
-}
+/*
+ * The Winter Paddock band on the hub (ui/HolidayBand.tsx). All CSS, no images: a string of lights along the top that
+ * twinkles in a chase, the Advent Garage as wrapped presents (box 10 in gold), and tiles for the gift lap, the Family
+ * GP and the predictions. Every loop stops for reduced motion.
+ */
+/* red and white, as a candy cane (also on the Wrapped title slide) */
 .holiday-kerb {
   background: repeating-linear-gradient(135deg, #d42a3c 0 10px, #f6f3ea 10px 20px);
 }
-/* an Advent Garage box that's ready to open */
-@keyframes hd-ready {
-  50% {
-    box-shadow: 0 0 0 3px rgba(232, 193, 90, 0.55);
-  }
+.hd-band {
+  position: relative;
+  background:
+    radial-gradient(120% 90% at 85% 0%, rgb(232 193 90 / 0.1), transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, rgb(179 18 46 / 0.14), transparent 60%),
+    rgb(16 36 28 / 0.86);
 }
-.hd-ready {
-  animation: hd-ready 1.6s ease-in-out infinite;
+.hd-title {
+  color: #e8c15a;
+}
+.hd-count {
+  color: #f6f3ea;
+  background: #b3122e;
+  box-shadow: inset 0 0 0 1px rgb(232 193 90 / 0.55);
+}
+/*
+ * Christmas lights (ui/HolidayLights.tsx): bulbs hanging from a wire in swags, each with its own glow. The colour is a
+ * registered property so it fades from one colour to the next; the row's data-mode picks how they blink.
+ */
+@property --c {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffc93c;
+}
+.hd-lights-row {
+  display: flex;
+  overflow: hidden;
+  height: 26px;
+  pointer-events: none;
+  /* the wire: one swag per bulb */
+  background: radial-gradient(ellipse 50% 100% at 50% 0, transparent calc(100% - 2px), #22392e calc(100% - 2px), #22392e 100%, transparent 100%) 0 -1px / 56px 13px repeat-x;
+}
+/* pine garland (ui/HolidayLights.tsx Garland) */
+.hd-pine {
+  display: none;
+}
+:root[data-theme="holiday"] .hd-pine {
+  display: block;
+  height: 44px;
+  margin-bottom: -18px;
+  position: relative;
+  z-index: 1;
+  background-repeat: repeat-x;
+  background-size: 180px 44px;
+  background-position: center top;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.35));
+  pointer-events: none;
+}
+/* the LAPDLE wordmark (ui/HolidayLights.tsx Wordmark): plain outside the holidays */
+.hd-word {
+  position: relative;
+  display: inline-block;
+}
+.hd-hat-svg {
+  display: none;
+}
+/* Christmas colours on the wordmark, static: the hat's red and pine green, letter by letter */
+:root[data-theme="holiday"] .hd-word-text > span:nth-child(odd) {
+  color: #e0303f;
+}
+:root[data-theme="holiday"] .hd-word-text > span:nth-child(even) {
+  color: #3cc26b;
+}
+:root[data-theme="holiday"] .hd-hat-svg {
+  display: block;
+  position: absolute;
+  left: -0.5em;
+  top: -0.66em;
+  width: 1.15em;
+  z-index: 1;
+  transform: rotate(-16deg);
+  filter: drop-shadow(0 2px 1.5px rgb(0 0 0 / 0.45));
+  pointer-events: none;
+}
+/* lights along the top edge of the header bar, inside it */
+.hd-lights-row.hd-lights-header {
+  display: none;
+}
+:root[data-theme="holiday"] .hd-lights-row.hd-lights-header {
+  display: flex;
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  height: 15px;
+}
+.hd-lights-row.hd-lights-header > span {
+  width: 30px;
+  background: radial-gradient(ellipse 50% 100% at 50% 0, transparent calc(100% - 1.5px), #3d5a4b calc(100% - 1.5px), #3d5a4b 100%, transparent 100%) 0 -1px / 100% 6px no-repeat;
+}
+.hd-lights-row.hd-lights-header i {
+  top: 4px;
+  width: 6px;
+  height: 8px;
+  margin-left: -3px;
+  box-shadow: 0 0 5px 1px var(--c);
+}
+.hd-lights-row.hd-lights-header i::before {
+  top: -2px;
+  left: 1.25px;
+  width: 3.5px;
+  height: 2.5px;
+}
+.hd-lights-row.hd-lights-header i::after {
+  inset: -5px;
+}
+.hd-lights-row > span {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 100%;
+  transition: --c 0.9s;
+}
+/* the bulb: a socket on the wire, a glass drop under it, tipped left and right */
+.hd-lights-row i {
+  position: absolute;
+  left: 50%;
+  top: 11px;
+  width: 9px;
+  height: 13px;
+  margin-left: -4.5px;
+  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  background: radial-gradient(circle at 40% 30%, #fff 0, var(--c) 45%);
+  box-shadow: 0 0 6px 1px var(--c);
+  transform: rotate(-14deg);
+  transform-origin: 50% -2px;
+}
+.hd-lights-row > span:nth-child(even) i {
+  transform: rotate(14deg);
+}
+.hd-lights-row i::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 1.5px;
+  width: 6px;
+  height: 5px;
+  border-radius: 1px;
+  background: #1b2d24;
+}
+.hd-lights-row i::after {
+  content: "";
+  position: absolute;
+  inset: -9px -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0, transparent 68%);
+  opacity: 0.5;
+}
+/* flicker: each bulb on its own uneven rhythm */
+.hd-lights-row[data-mode="flicker"] i {
+  animation: hd-flicker 2.3s steps(1) infinite;
+  animation-delay: calc(var(--i) * -0.29s);
+}
+.hd-lights-row[data-mode="flicker"] > span:nth-child(3n) i { animation-duration: 3.1s; }
+.hd-lights-row[data-mode="flicker"] > span:nth-child(4n + 1) i { animation-duration: 1.7s; }
+.hd-lights-row[data-mode="flicker"] > span:nth-child(7n + 2) i { animation-duration: 3.9s; }
+@keyframes hd-flicker {
+  0% { opacity: 1; }
+  8% { opacity: 0.25; }
+  11% { opacity: 1; }
+  46% { opacity: 1; }
+  48% { opacity: 0.15; }
+  52% { opacity: 0.85; }
+  54% { opacity: 0.3; }
+  57% { opacity: 1; }
+  83% { opacity: 0.55; }
+  86% { opacity: 1; }
+}
+/* chase: a wave running along the string */
+.hd-lights-row[data-mode="chase"] i {
+  animation: hd-chase 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.08s);
+}
+@keyframes hd-chase {
+  0%, 100% { opacity: 0.18; box-shadow: none; }
+  40% { opacity: 1; }
+}
+/* breathe: the whole string swells and fades together */
+.hd-lights-row[data-mode="breathe"] i {
+  animation: hd-breathe 2.6s ease-in-out infinite;
+}
+@keyframes hd-breathe {
+  50% { opacity: 0.25; }
+}
+/* sparkle: quick random winks */
+.hd-lights-row[data-mode="sparkle"] i {
+  animation: hd-wink 0.9s steps(1) infinite;
+  animation-delay: calc(var(--i) * -0.61s);
+}
+.hd-lights-row[data-mode="sparkle"] > span:nth-child(3n) i {
+  animation-duration: 1.3s;
+}
+.hd-lights-row[data-mode="sparkle"] > span:nth-child(5n + 1) i {
+  animation-duration: 0.7s;
+}
+@keyframes hd-wink {
+  0% { opacity: 1; }
+  30% { opacity: 0.2; }
+  45% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hd-ready {
+  .hd-lights-row i {
+    animation: none !important;
+  }
+}
+/* the strip at the top of the hub: five start lights to light in order */
+.hd-strip {
+  background: linear-gradient(90deg, rgb(179 18 46 / 0.28), rgb(16 36 28 / 0.9) 45%);
+}
+.hd-light {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #2a1114;
+  box-shadow: inset 0 0 0 2px #0b1a14, 0 0 0 1px #3a2a2c;
+  cursor: pointer;
+  transition: background-color 0.08s, box-shadow 0.08s;
+}
+.hd-light.is-next {
+  box-shadow: inset 0 0 0 2px #0b1a14, 0 0 0 2px rgb(232 193 90 / 0.8);
+}
+.hd-light.is-on {
+  background: radial-gradient(circle at 40% 35%, #ff8a8a, #e10600 60%);
+  box-shadow: inset 0 0 0 2px #0b1a14, 0 0 12px 2px rgb(225 6 0 / 0.65);
+}
+.hd-light:focus-visible {
+  outline: 2px solid #e8c15a;
+  outline-offset: 2px;
+}
+.hd-lights.is-wrong {
+  animation: hd-nope 0.35s;
+}
+@keyframes hd-nope {
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+/* unwrapping: three taps on the present */
+.hd-dialog[open] {
+  animation: hd-in 0.25s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+@keyframes hd-in {
+  from { transform: scale(0.92); opacity: 0; }
+}
+.hd-present {
+  position: relative;
+  display: block;
+  width: 150px;
+  height: 170px;
+  margin: 18px auto 6px;
+  cursor: pointer;
+}
+.hd-present:disabled { cursor: default; }
+.hd-present:focus:not(:focus-visible) { outline: none; }
+.hd-present:focus-visible { outline: 2px solid #e8c15a; outline-offset: 6px; }
+.hd-p-box,
+.hd-p-lid,
+.hd-p-ribbon {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  transition: transform 0.55s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.45s;
+}
+.hd-p-box {
+  bottom: 0;
+  width: 132px;
+  height: 104px;
+  background: #b3122e;
+  box-shadow: inset 0 -12px 0 rgb(0 0 0 / 0.2);
+}
+.hd-p-lid {
+  bottom: 100px;
+  width: 146px;
+  height: 30px;
+  background: #c8162f;
+  box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.18);
+  z-index: 2;
+}
+.hd-p-lid::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  width: 64px;
+  height: 30px;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(ellipse 15px 12px at 30% 60%, #e8c15a 90%, transparent 100%),
+    radial-gradient(ellipse 15px 12px at 70% 60%, #e8c15a 90%, transparent 100%);
+}
+.hd-p-ribbon {
+  bottom: 0;
+  width: 132px;
+  height: 130px;
+  z-index: 3;
+  background:
+    linear-gradient(90deg, transparent 43%, #e8c15a 43% 57%, transparent 57%),
+    linear-gradient(0deg, transparent 38%, #e8c15a 38% 50%, transparent 50%);
+  pointer-events: none;
+}
+.hd-present.t1 .hd-p-box,
+.hd-present.t1 .hd-p-lid,
+.hd-present.t1 .hd-p-ribbon {
+  animation: hd-rock 0.5s;
+}
+@keyframes hd-rock {
+  25% { transform: translateX(-50%) rotate(-8deg); }
+  60% { transform: translateX(-50%) rotate(6deg); }
+}
+.hd-present.t2 .hd-p-ribbon,
+.hd-present.t3 .hd-p-ribbon {
+  transform: translateX(-50%) translateY(40px) rotate(14deg) scale(0.9);
+  opacity: 0;
+}
+.hd-present.t2 .hd-p-lid {
+  transform: translateX(-50%) translateY(-8px) rotate(-4deg);
+}
+.hd-present.t3 .hd-p-lid {
+  transform: translateX(-10%) translateY(-120px) rotate(38deg);
+  opacity: 0;
+}
+.hd-present.t3 .hd-p-box {
+  transform: translateX(-50%) translateY(30px) scaleY(0.6);
+  opacity: 0.35;
+}
+.hd-p-gift {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  box-shadow: 0 0 0 3px #e8c15a, 0 0 40px 6px rgb(232 193 90 / 0.45);
+  animation: hd-rise 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) 0.15s both;
+}
+@keyframes hd-rise {
+  from { transform: translateX(-50%) translateY(40px) scale(0.3); opacity: 0; }
+  to { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+}
+.hd-burst {
+  position: absolute;
+  left: 50%;
+  bottom: 88px;
+  z-index: 5;
+  pointer-events: none;
+}
+.hd-burst i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f6f3ea;
+  animation: hd-fly 1s ease-out 0.15s both;
+}
+.hd-burst i:nth-child(3n) { background: #e8c15a; }
+@keyframes hd-fly {
+  from { transform: rotate(var(--a)) translateY(0); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-110px); opacity: 0; }
+}
+.hd-reveal {
+  animation: hd-in 0.4s 0.35s both;
+}
+/* the tree: three tiers, a trunk, the star, and a bauble for each box opened */
+.hd-tree {
+  position: relative;
+  width: 230px;
+  height: 270px;
+}
+.hd-tier {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.hd-tier.t1 { top: 14%; width: 46%; height: 30%; background: #1f7a4a; }
+.hd-tier.t2 { top: 28%; width: 72%; height: 38%; background: #186a3f; }
+.hd-tier.t3 { top: 46%; width: 100%; height: 44%; background: #125a35; }
+.hd-trunk {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 14%;
+  height: 11%;
+  transform: translateX(-50%);
+  background: #4a2e1c;
+}
+.hd-star {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  transform: translateX(-50%);
+  color: #3a4a40;
+  transition: color 0.6s;
+}
+.hd-tree.is-full .hd-star {
+  color: #e8c15a;
+  filter: drop-shadow(0 0 10px rgb(232 193 90 / 0.8));
+  animation: hd-glow 2.4s ease-in-out infinite;
+}
+@keyframes hd-glow {
+  50% { transform: translateX(-50%) scale(1.12) rotate(8deg); }
+}
+.hd-tree ol li {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.hd-bauble {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0b1a14;
+  box-shadow: inset -3px -4px 0 rgb(0 0 0 / 0.25), 0 2px 6px rgb(0 0 0 / 0.5);
+  cursor: pointer;
+  transform-origin: 50% -6px;
+  animation: hd-sway 4s ease-in-out infinite;
+  animation-delay: calc(var(--d, 0) * 1s);
+}
+.hd-bauble::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -8px 0 0 -6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+}
+.hd-tree li:nth-child(odd) .hd-bauble {
+  animation-delay: -2s;
+}
+.hd-tree li:nth-child(3n) .hd-bauble {
+  animation-delay: -1s;
+}
+.hd-bauble.is-picked {
+  outline: 2px solid #e8c15a;
+  outline-offset: 2px;
+}
+.hd-bauble:focus-visible {
+  outline: 2px solid #e8c15a;
+  outline-offset: 2px;
+}
+.hd-bauble.is-ready {
+  background: #e8c15a;
+  animation: hd-call 1.4s ease-in-out infinite;
+}
+@keyframes hd-sway {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes hd-call {
+  50% { transform: scale(1.18); box-shadow: 0 0 0 6px rgb(232 193 90 / 0.3); }
+}
+.hd-hook {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(246 243 234 / 0.25);
+}
+.hd-hook.is-big {
+  width: 10px;
+  height: 10px;
+  background: rgb(232 193 90 / 0.5);
+}
+/* the tiles: candy-cane edge for the gift lap, pine for the Family GP, gold for the predictions */
+.hd-tile {
+  position: relative;
+  background: rgb(11 26 20 / 0.6);
+  box-shadow: inset 0 0 0 1px #24463a;
+}
+.hd-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+}
+.hd-tile-candy::before { background: repeating-linear-gradient(135deg, #d42a3c 0 8px, #f6f3ea 8px 16px); }
+.hd-tile-pine::before { background: #2fa84f; }
+.hd-tile-gold::before { background: #e8c15a; }
+.hd-bob {
+  animation: hd-bob 3s ease-in-out infinite;
+}
+@keyframes hd-bob {
+  50% { transform: translateY(-2px) rotate(-8deg); }
+}
+.hd-flake {
+  animation: hd-spin 14s linear infinite;
+}
+@keyframes hd-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hd-burst {
+    display: none;
+  }
+  .hd-lights.is-wrong,
+  .hd-dialog[open],
+  .hd-present *,
+  .hd-p-gift,
+  .hd-reveal,
+  .hd-tree.is-full .hd-star,
+  .hd-bauble,
+  .hd-bob,
+  .hd-flake {
     animation: none;
   }
 }

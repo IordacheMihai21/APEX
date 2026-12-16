@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Trophy } from "@phosphor-icons/react";
 import { DRIVERS, type Picks, type Question, type Tally, TEAMS, fetchTally, myPicks, pickName, predictionsOpen, savePicks } from "../modes/predictions";
 import { primaryBtn } from "./styles";
 import { t } from "../i18n";
@@ -28,11 +29,14 @@ export function Predictions() {
   };
   return (
     <div>
-      <p className="text-[13px] text-steel">
-        <span className="font-semibold text-paint">{t("2027 predictions")}</span>{" "}
+      <h3 className="wide flex items-center gap-2 text-[15px] text-paint uppercase">
+        <Trophy aria-hidden="true" weight="bold" className="text-[#e8c15a]" />
+        {t("2027 predictions")}
+      </h3>
+      <p className="mt-1 text-[13px] text-steel">
         {open ? t("Pick the champions and the first winner before the season starts. You can change them until the first practice on 12 March.") : t("The picks closed at the first practice of 2027.")}
       </p>
-      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {QUESTIONS.map(([q, label]) => (
           <label key={q} className="block">
             <span className="caption mb-1 block">{t(label)}</span>
@@ -56,7 +60,7 @@ export function Predictions() {
         ))}
       </div>
       {open && (
-        <div className="mt-2 flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <button className={primaryBtn} disabled={!ready || state === "saving" || state === "ok"} onClick={() => void save()}>
             {state === "ok" ? t("Saved") : t("Lock in my picks")}
           </button>

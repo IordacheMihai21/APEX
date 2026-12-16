@@ -36,7 +36,8 @@ import { Roll } from "./Roll";
 import { Segments } from "./Segments";
 import { primaryBtn, secondaryBtn } from "./styles";
 import { setVegas, vegasOn, vegasWeek } from "../game/vegasNight";
-import { HolidayBand } from "./HolidayBand";
+import { HolidayBand, HolidayStrip } from "./HolidayBand";
+import { Garland } from "./HolidayLights";
 
 export type HubAction =
   | { kind: "daily" }
@@ -785,7 +786,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
       <StreakRisk day={today} onAction={onAction} />
       <CommunityBand />
       <VegasBand />
-      <HolidayBand />
+      <HolidayStrip />
       {week && (
         <p className="border-b border-line bg-board px-4 py-2 text-center text-[13px] text-paint/90">
           {quali ? (
@@ -896,6 +897,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
 
       {/* the rest of today's set, then an ad before the extras */}
       <GameCards onAction={onAction} group="daily" />
+      <HolidayBand />
       <InstallBand />
       <RoadBand />
       <Championship />
@@ -1061,6 +1063,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
       </section>
 
       <GameAbout id="quali" />
+      <Garland />
       <Footer onAction={onAction} />
     </div>
   );

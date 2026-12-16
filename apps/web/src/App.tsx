@@ -1,3 +1,4 @@
+import { HolidayLights, Wordmark } from "./ui/HolidayLights";
 import { Suspense, lazy, useCallback, useEffect, useState, useRef } from "react";
 import { ChallengeBanner } from "./ui/ChallengeBanner";
 import { Pitlane } from "./ui/Pitlane";
@@ -282,6 +283,8 @@ export function App() {
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] overflow-hidden select-none">
       <header className="relative flex h-[52px] items-stretch justify-between border-b border-line bg-night pt-[env(safe-area-inset-top)]">
+        {/* Winter Paddock: a string of lights along the top of the bar, inside it */}
+        <HolidayLights className="hd-lights-header" count={60} />
         <div className="flex min-w-0 items-stretch">
           {screen.kind === "hub" ? (
             <button onClick={() => setMenu(true)} className="grid w-12 shrink-0 place-items-center border-r border-line text-paint transition-colors hover:bg-graphite active:bg-graphite" aria-label={t("Open the menu")} aria-expanded={menu}>
@@ -295,7 +298,7 @@ export function App() {
           {screen.kind !== "hub" && (
             <div className="flex min-w-0 items-center gap-3 px-3">
               <button onClick={() => setScreen({ kind: "hub" })} className="wide text-[17px] leading-none tracking-[0.02em] text-paint sm:text-[20px]" aria-label={t("Lapdle home")}>
-                LAPDLE
+                <Wordmark />
               </button>
               {track && screen.kind === "play" && (
                 <div className="min-w-0 leading-tight">
@@ -313,7 +316,7 @@ export function App() {
         {/* on the home screen the wordmark sits in the middle, right above the Today bar */}
         {screen.kind === "hub" && (
           <button onClick={() => document.querySelector("main .hub")?.scrollTo({ top: 0, behavior: "smooth" })} className="wide absolute top-[env(safe-area-inset-top)] bottom-0 left-1/2 -translate-x-1/2 text-[19px] leading-none tracking-[0.02em] text-paint sm:text-[22px]" aria-label={t("Lapdle home")}>
-            LAPDLE
+            <Wordmark />
           </button>
         )}
         <span className="flex">
