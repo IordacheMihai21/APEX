@@ -7,6 +7,15 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-16",
+    title: "Vote a bauble onto everyone's tree",
+    body: [
+      "Every day there is a new F1 bauble vote: two baubles, a helmet and a livery to start. Comment 1 or 2 under the day's reel on Instagram or TikTok, and the one with more comments hangs on the Winter Paddock tree for everyone the next day.",
+      "Today's two are under the tree on the home page, next to your own baubles from the Advent Garage.",
+    ],
+    links: [["See today's vote", "/"]],
+  },
+  {
+    date: "2026-12-16",
     title: "Winter Paddock: unwrap your present and decorate your tree",
     body: [
       "At the top of the home page, light the five start lights one by one. When they go out, today's Advent Garage present opens: tap the box three times to unwrap it.",

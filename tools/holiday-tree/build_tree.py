@@ -258,4 +258,17 @@ for x, y, p in sorted(cands, key=lambda c: c[1]):
     spots.append((round(x), round(y)))
 json.dump(spots, open(SPOTS, "w"))
 print("spots", len(spots), spots)
+# PADDOCK=1: more hanging points for the paddock's daily baubles, clear of the player's (no render)
+import os
+if os.environ.get("PADDOCK"):
+    mine = [tuple(x) for x in json.loads(os.environ["PADDOCK"])]
+    more = []
+    for x, y, p in sorted(cands, key=lambda c: c[1]):
+        if y < 14 or y > 76 or any(math.hypot(x - a, (y - b) * 1.2) < 7.5 for a, b in mine + more):
+            continue
+        if any(np.linalg.norm(p - q) < 0.1 for q in placed):
+            continue
+        more.append((round(x), round(y)))
+    print("paddock", len(more), more)
+    raise SystemExit
 bpy.ops.render.render(write_still=True)

@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Gift as GiftIcon, Snowflake, Star, UsersThree } from "@phosphor-icons/react";
-import { BOXES, CHRISTMAS_GP, HOLIDAY_LIVERIES, type Gift, adventDays, adventOpen, boxesSeen, holidayOn, holidaySeason, openNextBox, setHoliday } from "../game/holiday";
+import { BAUBLE_DESIGNS, BOXES, CHRISTMAS_GP, HOLIDAY_LIVERIES, type Gift, adventDays, adventOpen, boxesSeen, holidayOn, holidaySeason, openNextBox, openVote, paddockBaubles, setHoliday } from "../game/holiday";
 import { COLOURS, grantColour } from "../community";
 import { dateKey } from "../modes/schedule";
 import { shareLink } from "../shareLink";
@@ -10,6 +10,7 @@ import { t, withLang } from "../i18n";
 import { WRAPPED_FROM } from "../modes/wrapped";
 import { Predictions } from "./Predictions";
 import { FirTree, Garland } from "./HolidayLights";
+import { SOCIAL } from "../legal";
 
 const giftName = (g: Gift) =>
   g.kind === "livery" ? t("{name} livery", { name: t(HOLIDAY_LIVERIES.find((l) => l.id === g.id)!.name) }) : g.kind === "colour" ? t("{name} line colour", { name: t(COLOURS.find((c) => c.id === g.id)!.name) }) : t("An F1 holiday fact");
@@ -186,6 +187,11 @@ const SPOTS: [number, number][] = [
   [49, 23], [45, 30], [62, 34], [51, 38], [35, 42], [62, 44], [44, 46],
   [57, 51], [33, 51], [67, 54], [42, 55], [35, 63], [61, 68], [71, 68],
 ];
+// where the paddock's voted baubles hang, clear of the player's (build_tree.py with PADDOCK=...)
+// shortcut: 11 points, one vote a day until 27 December; find more with the script if the votes run longer
+const PADDOCK_SPOTS: [number, number][] = [
+  [53, 29], [42, 36], [59, 58], [46, 65], [27, 66], [19, 69], [34, 70], [78, 71], [41, 73], [26, 74], [64, 74],
+];
 
 /**
  * Winter Paddock, after the daily games (15 December to 2 January): the player's tree, a bauble for every box opened
@@ -198,6 +204,7 @@ export function HolidayBand() {
   const [pick, setPick] = useState<number | null>(null);
   const [unwrap, setUnwrap] = useState(false);
   const [copied, setCopied] = useState(false);
+  const vote = openVote();
   if (!holidaySeason() && !on) return null;
   const earned = adventDays();
   const flip = () => {
@@ -262,6 +269,13 @@ export function HolidayBand() {
                 return <li key={i} style={style}><span className={`hd-hook ${i === 9 ? "is-big" : ""}`} aria-label={t("Box {n}, still wrapped", { n: i + 1 })} /></li>;
               })}
             </ol>
+            <ul aria-label={t("The paddock's baubles")}>
+              {paddockBaubles().slice(0, PADDOCK_SPOTS.length).map((b, i) => (
+                <li key={i} className="hd-paddock" style={{ left: `${PADDOCK_SPOTS[i][0]}%`, top: `${PADDOCK_SPOTS[i][1]}%` }}>
+                  <img src={`/baubles/${b.id}.webp`} alt={t(b.name)} width={26} height={26} />
+                </li>
+              ))}
+            </ul>
           </div>
           <div>
             <h3 className="wide text-[15px] text-paint uppercase">{t("Advent Garage")} <span className="num text-[#e8c15a]">{seen}/14</span></h3>
@@ -284,6 +298,32 @@ export function HolidayBand() {
           </div>
         </div>
 
+        {vote && (
+          <div className="hd-tile hd-tile-gold p-4 pl-6">
+            <h3 className="wide text-[15px] text-paint uppercase">{t("Pick tomorrow's bauble")}</h3>
+            <p className="mt-1 max-w-[62ch] text-[13px] text-steel">
+              {t("Every day the paddock hangs a new F1 bauble on the tree. Comment 1 or 2 under today's reel on Instagram or TikTok: the one with more comments goes on everyone's tree tomorrow.")}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+              {vote.options.map((id, i) => (
+                <figure key={id} className="flex items-center gap-2">
+                  <img src={`/baubles/${id}.webp`} alt="" width={52} height={52} />
+                  <figcaption className="text-[14px] text-paint">
+                    <span className="num mr-1.5 text-[20px] text-[#e8c15a]">{i + 1}</span>
+                    {t(BAUBLE_DESIGNS[id].name)}
+                  </figcaption>
+                </figure>
+              ))}
+              <span className="flex gap-2">
+                {SOCIAL.filter((s) => s.id === "instagram" || s.id === "tiktok").map((s) => (
+                  <a key={s.id} className={secondaryBtn} href={s.url} target="_blank" rel="noopener noreferrer">
+                    {s.name}
+                  </a>
+                ))}
+              </span>
+            </div>
+          </div>
+        )}
         {today >= WRAPPED_FROM && (
           <a href={withLang("/wrapped")} className="flex items-center justify-between gap-4 border border-ink/40 px-4 py-3 hover:bg-graphite">
             <span className="text-[14px] text-paint">

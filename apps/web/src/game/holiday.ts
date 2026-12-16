@@ -136,3 +136,28 @@ export function liveriesOwned(): Set<HolidayLivery["id"]> {
   if (giftLap()) own.add("candy");
   return own;
 }
+
+// ---- the paddock's baubles: one a day, picked in the comments ------------------------------------------------------
+/** An F1 bauble, rendered in Blender (tools/holiday-tree/build_baubles.py) to /baubles/<id>.webp. */
+export interface PaddockBauble {
+  id: string;
+  name: string;
+}
+export const BAUBLE_DESIGNS: Record<string, PaddockBauble> = {
+  helmet: { id: "helmet", name: "The Helmet" },
+  livery: { id: "livery", name: "The Livery" },
+};
+/**
+ * The daily vote: a reel on Instagram and TikTok shows two baubles, and the one with more comments hangs on everyone's
+ * tree the next day. Add a vote for each new reel, and its `won` once the comments are counted.
+ */
+export interface BaubleVote {
+  day: string;
+  options: [string, string];
+  won?: string;
+}
+export const BAUBLE_VOTES: BaubleVote[] = [{ day: "2026-12-16", options: ["helmet", "livery"] }];
+/** The baubles the paddock has voted onto the tree so far, oldest first. */
+export const paddockBaubles = (): PaddockBauble[] => BAUBLE_VOTES.flatMap((v) => (v.won ? [BAUBLE_DESIGNS[v.won]] : []));
+/** The vote that's open now: the latest one without a winner. */
+export const openVote = (): BaubleVote | null => [...BAUBLE_VOTES].reverse().find((v) => !v.won) ?? null;

@@ -1535,4 +1535,9 @@ export const ES: Record<string, string> = {
   "Play any daily game first, then lock in your picks.": "Juega antes a cualquier juego del día y luego guarda tus predicciones.",
   "Couldn't save. Check your connection and try again.": "No se pudo guardar. Revisa tu conexión y vuelve a intentarlo.",
   "What everyone picked": "Lo que ha elegido todo el mundo",
+  "The paddock's baubles": "Los adornos del paddock",
+  "Pick tomorrow's bauble": "Elige el adorno de mañana",
+  "Every day the paddock hangs a new F1 bauble on the tree. Comment 1 or 2 under today's reel on Instagram or TikTok: the one with more comments goes on everyone's tree tomorrow.": "Cada día el paddock cuelga un adorno nuevo de F1 en el árbol. Comenta 1 o 2 en el reel de hoy en Instagram o TikTok: el que tenga más comentarios irá mañana al árbol de todos.",
+  "The Helmet": "El Casco",
+  "The Livery": "La Decoración",
 };

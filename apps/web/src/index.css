@@ -1745,9 +1745,20 @@ canvas {
 @keyframes hd-glow {
   50% { transform: translateX(-50%) scale(1.12) rotate(8deg); }
 }
-.hd-tree ol li {
+.hd-tree ol li,
+.hd-tree ul li {
   position: absolute;
   transform: translate(-50%, -50%);
+}
+/* the paddock's voted baubles: renders, hung from the top so they sway like the player's */
+.hd-paddock img {
+  display: block;
+  transform-origin: 50% 0;
+  animation: hd-sway 5s ease-in-out infinite;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
+}
+.hd-paddock:nth-child(even) img {
+  animation-delay: -2.5s;
 }
 .hd-bauble {
   position: relative;
@@ -1865,6 +1876,7 @@ canvas {
   .hd-reveal,
   .hd-tree.is-full .hd-star,
   .hd-bauble,
+  .hd-paddock img,
   .hd-bob,
   .hd-flake {
     animation: none;

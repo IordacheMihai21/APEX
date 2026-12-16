@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadMystery, mysteryAnswer, recordGuess } from "../modes/mystery";
-import { BOXES, adventDays, boxesSeen, holidaySeason, liveriesOwned, markGiftLap, openNextBox } from "./holiday";
+import { BAUBLE_DESIGNS, BAUBLE_VOTES, BOXES, adventDays, boxesSeen, holidaySeason, liveriesOwned, markGiftLap, openNextBox } from "./holiday";
 
 const store: Record<string, string> = {};
 beforeEach(() => {
@@ -45,5 +45,13 @@ describe("Winter Paddock", () => {
 
   it("has the Christmas Special in box 10", () => {
     expect(BOXES[9]).toEqual({ kind: "livery", id: "special" });
+  });
+
+  it("only votes on baubles that exist, one vote a day", () => {
+    for (const v of BAUBLE_VOTES) {
+      for (const id of [...v.options, ...(v.won ? [v.won] : [])]) expect(BAUBLE_DESIGNS[id], id).toBeDefined();
+      if (v.won) expect(v.options).toContain(v.won);
+    }
+    expect(new Set(BAUBLE_VOTES.map((v) => v.day)).size).toBe(BAUBLE_VOTES.length);
   });
 });
