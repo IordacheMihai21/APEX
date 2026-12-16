@@ -6,6 +6,16 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-16",
+    title: "Winter Paddock: unwrap your present and decorate your tree",
+    body: [
+      "At the top of the home page, light the five start lights one by one. When they go out, today's Advent Garage present opens: tap the box three times to unwrap it.",
+      "Every box you open hangs on your own Christmas tree, below the daily games, as a bauble in its colours. Tap a bauble to see what was inside. Fill all fourteen and the star lights up.",
+      "The site is dressed for the holidays too: Christmas lights along the top bar, a red and green LAPDLE with a Santa hat, and pine garlands. Classic look on the home page turns it all off, and the games keep their own colours.",
+    ],
+    links: [["Light the start lights", "/"]],
+  },
+  {
     date: "2026-12-15",
     title: "2027 predictions",
     body: ["Pick the 2027 drivers' champion, the constructors' champion and the winner of the first race, then see what everyone else picked. You can change your picks until the first practice on 12 March 2027. On the home page, in the Winter Paddock."],
