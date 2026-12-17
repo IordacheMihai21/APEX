@@ -2,8 +2,6 @@ import { DiscordLogo, EnvelopeSimple, type Icon, InstagramLogo, TiktokLogo, XLog
 import { KofiButton } from "./Kofi";
 import { t, withLang } from "../i18n";
 import { ADS_CONSENT, OPERATOR, SOCIAL, openConsent } from "../legal";
-import { GAMES, type GamePage } from "../games/registry";
-import { loadSeason, seasonDone } from "../modes/season";
 import type { HubAction } from "./Hub";
 import { InstallLink } from "./Install";
 
@@ -12,27 +10,58 @@ const ICON: Record<(typeof SOCIAL)[number]["id"], Icon> = { x: XLogo, instagram:
 const link = "text-left text-[14px] text-paint/80 transition-colors hover:text-paint";
 const heading = "caption text-steel";
 
+/** A footer link: a plain page address, or an app screen opened through the hub. */
+type Item = [string, string | HubAction];
+
 /**
- * The site footer: what Lapdle is and who it isn't affiliated with, every game
- * and page in two short columns, then contact, social accounts and cookie
- * choices. Square, hairline-divided, like the rest of the grid.
+ * The site footer: what Lapdle is and who it isn't affiliated with, three short
+ * columns of pages (the games are on the grid above, not repeated here), then
+ * legal links, contact and social accounts in one line at the bottom.
  */
 export function Footer({ onAction }: { onAction: (a: HubAction) => void }) {
-  // carry on a season under way, otherwise start one
-  const run = loadSeason().run;
-  const underWay = !!run && !seasonDone(run);
-  const play: [string, HubAction][] = [
-    [t("Daily Quali"), { kind: "daily" }],
-    [t("Corner of the week"), { kind: "corner" }],
-    [t("Perfect Season"), { kind: "season", fresh: !underWay }],
-    [t("Free Practice"), { kind: "practice" }],
-    [t("Past dailies"), { kind: "mini", game: "archive" }],
+  const cols: [string, Item[]][] = [
+    [
+      t("Learn"),
+      [
+        [t("How to play"), withLang("/how-to-play")],
+        [t("Learn the racing line"), "/learn"],
+        [t("Circuit guides"), "/circuits"],
+        [t("Famous corners"), "/corners"],
+        [t("Circuit trivia"), "/trivia"],
+      ],
+    ],
+    [
+      t("Community"),
+      [
+        [t("Hall of Champions"), withLang("/champions")],
+        [t("Lap records"), withLang("/records")],
+        [t("Lapdle in numbers"), withLang("/numbers")],
+        [t("What's new"), "/updates"],
+      ],
+    ],
+    [
+      "Lapdle",
+      [
+        [t("About"), "/about"],
+        [t("Contact"), "/contact"],
+        [t("Press kit"), "/press"],
+      ],
+    ],
   ];
-  // every game with its own page, from the registry, then the record
-  const minis: [string, HubAction][] = [
-    ...GAMES.filter((g) => g.route).map((g): [string, HubAction] => [g.name, { kind: "mini", game: g.route!.slice(1) as GamePage }]),
-    [t("Your record"), { kind: "stats" }],
-  ];
+  const item = ([name, to]: Item) => (
+    <li key={name}>
+      {typeof to === "string" ? (
+        <a className={link} href={to}>
+          {name}
+        </a>
+      ) : (
+        <button className={link} onClick={() => onAction(to)}>
+          {name}
+        </button>
+      )}
+    </li>
+  );
+  const small = "text-[12px] text-steel transition-colors hover:text-paint";
   const year = new Date().getFullYear();
   return (
     <footer className="border-t border-line bg-night">
@@ -47,151 +76,65 @@ export function Footer({ onAction }: { onAction: (a: HubAction) => void }) {
           </p>
           <p className="mt-5 text-[13px] leading-relaxed text-steel">{t("Lapdle is free to play. A coffee helps keep the servers running.")}</p>
           <KofiButton className="mt-2.5" />
-          {ADS_CONSENT && (
-            <button onClick={openConsent} className="mt-5 block border border-paint/20 px-3 py-2 text-[13px] font-semibold text-paint/90 transition-colors hover:border-paint/50">
-              {t("Cookie choices")}
-            </button>
-          )}
         </div>
 
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
-          <nav aria-label={t("Play")}>
-            <h2 className={heading}>{t("Play")}</h2>
-            <ul className="mt-3 space-y-2.5">
-              {play.map(([name, a]) => (
-                <li key={name}>
-                  <button className={link} onClick={() => onAction(a)}>
-                    {name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <nav aria-label={t("Minigames")}>
-            <h2 className={heading}>{t("Between laps")}</h2>
-            <ul className="mt-3 space-y-2.5">
-              {minis.map(([name, a]) => (
-                <li key={name}>
-                  <button className={link} onClick={() => onAction(a)}>
-                    {name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="col-span-2 sm:col-span-1">
-            <h2 className={heading}>Lapdle</h2>
-            <ul className="mt-3 space-y-2.5">
-              <li>
-                <a className={link} href={withLang("/how-to-play")}>
-                  {t("How to play")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href="/circuits">
-                  {t("Circuit guides")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href={withLang("/records")}>
-                  {t("Lap records")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href={withLang("/champions")}>
-                  {t("Hall of Champions")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href="/corners">
-                  {t("Famous corners")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href="/learn">
-                  {t("Learn the racing line")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href="/updates">
-                  {t("What's new")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href="/trivia">
-                  {t("Circuit trivia")}
-                </a>
-              </li>
-              <InstallLink className={link} />
-              <li>
-                <a className={link} href="/about">
-                  {t("About")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href="/contact">
-                  {t("Contact")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href="/press">
-                  {t("Press kit")}
-                </a>
-              </li>
-              <li>
-                <a className={link} href={withLang("/numbers")}>
-                  {t("Lapdle in numbers")}
-                </a>
-              </li>
-              <li>
-                <button className={link} onClick={() => onAction({ kind: "mini", game: "privacy" })}>
-                  {t("Privacy")}
-                </button>
-              </li>
-              <li>
-                <button className={link} onClick={() => onAction({ kind: "mini", game: "legal" })}>
-                  {t("Legal and terms")}
-                </button>
-              </li>
-              {OPERATOR.email && (
-                <li>
-                  <a className={`${link} inline-flex items-center gap-2`} href={`mailto:${OPERATOR.email}`}>
-                    <EnvelopeSimple weight="bold" className="h-4 w-4 text-steel" aria-hidden="true" />
-                    {OPERATOR.email}
-                  </a>
-                </li>
-              )}
-            </ul>
-            {SOCIAL.length > 0 && (
-              <ul className="mt-5 flex gap-1" aria-label={t("Lapdle on social media")}>
-                {SOCIAL.map((s) => {
-                  const I = ICON[s.id];
-                  return (
-                    <li key={s.id}>
-                      <a
-                        href={s.url}
-                        target="_blank"
-                        rel="noreferrer me"
-                        aria-label={t("Lapdle on {site}", { site: s.name })}
-                        className="grid h-10 w-10 place-items-center border border-line text-paint/80 transition-colors hover:border-paint/40 hover:text-paint"
-                      >
-                        <I weight="bold" className="h-[18px] w-[18px]" aria-hidden="true" />
-                      </a>
-                    </li>
-                  );
-                })}
+          {cols.map(([title, items]) => (
+            <nav key={title} aria-label={title}>
+              <h2 className={heading}>{title}</h2>
+              <ul className="mt-3 space-y-2.5">
+                {items.map(item)}
+                {title === "Lapdle" && <InstallLink className={link} />}
               </ul>
-            )}
-          </div>
+            </nav>
+          ))}
         </div>
       </div>
       <div className="border-t border-line">
-        <p className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-x-6 gap-y-1 px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] text-[12px] text-steel md:px-8">
-          <span>
-            © {year} {OPERATOR.name || "Lapdle"}
-          </span>
-          <span>{t("Times and lines are simulated. Facts checked against official race pages.")}</span>
-        </p>
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] md:px-8">
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-steel">
+            <span>
+              © {year} {OPERATOR.name || "Lapdle"}
+            </span>
+            <button className={small} onClick={() => onAction({ kind: "mini", game: "privacy" })}>
+              {t("Privacy")}
+            </button>
+            <button className={small} onClick={() => onAction({ kind: "mini", game: "legal" })}>
+              {t("Legal and terms")}
+            </button>
+            {ADS_CONSENT && (
+              <button className={small} onClick={openConsent}>
+                {t("Cookie choices")}
+              </button>
+            )}
+            {OPERATOR.email && (
+              <a className={`${small} inline-flex items-center gap-1.5`} href={`mailto:${OPERATOR.email}`}>
+                <EnvelopeSimple weight="bold" className="h-3.5 w-3.5" aria-hidden="true" />
+                {OPERATOR.email}
+              </a>
+            )}
+          </p>
+          {SOCIAL.length > 0 && (
+            <ul className="flex gap-1" aria-label={t("Lapdle on social media")}>
+              {SOCIAL.map((s) => {
+                const I = ICON[s.id];
+                return (
+                  <li key={s.id}>
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noreferrer me"
+                      aria-label={t("Lapdle on {site}", { site: s.name })}
+                      className="grid h-9 w-9 place-items-center border border-line text-paint/80 transition-colors hover:border-paint/40 hover:text-paint"
+                    >
+                      <I weight="bold" className="h-[17px] w-[17px]" aria-hidden="true" />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </div>
     </footer>
   );

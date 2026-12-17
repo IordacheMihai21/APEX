@@ -1324,6 +1324,8 @@ export const ES: Record<string, string> = {
   "{name}'s car on show": "El coche de {name} en exposición",
   "Every monthly Championship winner": "Todos los ganadores del Campeonato mensual",
   "Hall of Champions": "Salón de Campeones",
+  "Learn": "Aprende",
+  "Community": "Comunidad",
   "Hall of Champions: every monthly Championship winner | Lapdle": "Salón de Campeones: cada ganador mensual del Campeonato | Lapdle",
   "Lapdle in numbers: players every day since launch | Lapdle": "Lapdle en cifras: jugadores cada día desde el lanzamiento | Lapdle",
   "Every monthly Championship winner in Lapdle, their car on show on a turntable and their portrait behind it.": "Cada ganador mensual del Campeonato de Lapdle, con su coche expuesto en una plataforma giratoria y su retrato detrás.",
