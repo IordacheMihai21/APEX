@@ -1035,11 +1035,12 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
 
       {/* what Lapdle is, in plain words: for new visitors and for search engines */}
       <section aria-labelledby="about-h" className="border-t border-line">
-        <div className="mx-auto max-w-[1240px] px-4 py-12 md:px-8 lg:py-16">
+        {/* one column, the same width and edge as the About Daily Quali text below it */}
+        <div className="mx-auto max-w-[68ch] px-4 pt-12 md:px-8 lg:pt-16">
           <h2 id="about-h" className="wide text-[clamp(24px,3.4vw,34px)] leading-none text-paint">
             {t("The daily racing line challenge")}
           </h2>
-          <div className="mt-4 grid max-w-[1000px] gap-4 text-[15px] leading-relaxed text-paint/80 md:grid-cols-2 md:gap-10">
+          <div className="mt-4 space-y-3 text-[16px] leading-relaxed text-paint/85">
             <p>
               {t("Lapdle is a free daily puzzle for anyone who loves a good racing line. Every day there is one real circuit to master. Choose how you take each corner (early apex, classic or late), then watch your car drive that line with real physics and see, corner by corner, where the time went.")}
             </p>
