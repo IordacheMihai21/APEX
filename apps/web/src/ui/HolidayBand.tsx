@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Gift as GiftIcon, Snowflake, Star, UsersThree } from "@phosphor-icons/react";
-import { BAUBLE_DESIGNS, BOXES, CHRISTMAS_GP, HOLIDAY_LIVERIES, type Gift, adventDays, adventOpen, boxesSeen, holidayOn, holidaySeason, openNextBox, openVote, paddockBaubles, setHoliday } from "../game/holiday";
+import { BAUBLE_DESIGNS, BOXES, type BaubleVote, CHRISTMAS_GP, HOLIDAY_LIVERIES, type Gift, adventDays, adventOpen, boxesSeen, holidayOn, holidaySeason, openNextBox, openVote, paddockBaubles, setHoliday } from "../game/holiday";
 import { COLOURS, grantColour } from "../community";
 import { dateKey } from "../modes/schedule";
 import { shareLink } from "../shareLink";
@@ -11,6 +11,7 @@ import { WRAPPED_FROM } from "../modes/wrapped";
 import { Predictions } from "./Predictions";
 import { FirTree, Garland } from "./HolidayLights";
 import { SOCIAL } from "../legal";
+import { deviceId, rpc } from "../online";
 
 const giftName = (g: Gift) =>
   g.kind === "livery" ? t("{name} livery", { name: t(HOLIDAY_LIVERIES.find((l) => l.id === g.id)!.name) }) : g.kind === "colour" ? t("{name} line colour", { name: t(COLOURS.find((c) => c.id === g.id)!.name) }) : t("An F1 holiday fact");
@@ -193,6 +194,85 @@ const PADDOCK_SPOTS: [number, number][] = [
   [53, 29], [42, 36], [59, 58], [46, 65], [27, 66], [19, 69], [34, 70], [78, 71], [41, 73], [26, 74], [64, 74],
 ];
 
+const VOTED_KEY = "apex.bauble.vote";
+const myBaubleVote = (day: string): number | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(VOTED_KEY) ?? "null") as { day: string; pick: number } | null;
+    return v?.day === day ? v.pick : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Today's bauble vote: tap 1 or 2 here (players only), or comment under the reel. Shares show once you've voted. */
+function BaubleVotePoll({ vote }: { vote: BaubleVote }) {
+  const [mine, setMine] = useState(() => myBaubleVote(vote.day));
+  const [tally, setTally] = useState<[number, number] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const load = () =>
+    rpc<{ pick: number; n: number }[]>("bauble_tally", { p_day: vote.day }).then((rows) => {
+      if (rows) setTally([1, 2].map((k) => rows.find((r) => r.pick === k)?.n ?? 0) as [number, number]);
+    });
+  useEffect(() => {
+    if (mine) void load();
+  }, [vote.day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cast = async (k: number) => {
+    setNote(null);
+    const r = await rpc<string>("vote_bauble", { p_device: deviceId(), p_day: vote.day, p_pick: k });
+    if (r !== "ok") {
+      setNote(r === "noplay" ? t("Play a daily game first, then your vote counts.") : r === "closed" ? t("This vote has closed.") : t("Couldn't reach the server. Try again in a moment."));
+      return;
+    }
+    try {
+      localStorage.setItem(VOTED_KEY, JSON.stringify({ day: vote.day, pick: k }));
+    } catch {
+      // private mode: the server still has it
+    }
+    setMine(k);
+    void load();
+  };
+  const total = tally ? tally[0] + tally[1] : 0;
+  return (
+    <div className="hd-tile hd-tile-gold p-4 pl-6">
+      <h3 className="wide text-[15px] text-paint uppercase">{t("Pick tomorrow's bauble")}</h3>
+      <p className="mt-1 max-w-[62ch] text-[13px] text-steel">
+        {t("Every day the paddock hangs a new F1 bauble on the tree. Vote here, or comment 1 or 2 under today's reel on Instagram or TikTok: the winner goes on everyone's tree tomorrow.")}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {vote.options.map((id, i) => {
+          const share = tally && total ? Math.round((100 * tally[i]) / total) : null;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => void cast(i + 1)}
+              aria-pressed={mine === i + 1}
+              className={`flex items-center gap-2 border px-3 py-1.5 text-left hover:bg-graphite ${mine === i + 1 ? "border-[#e8c15a]" : "border-line"}`}
+            >
+              <img src={`/baubles/${id}.webp`} alt="" width={52} height={52} />
+              <span className="text-[14px] text-paint">
+                <span className="num mr-1.5 text-[20px] text-[#e8c15a]">{i + 1}</span>
+                {t(BAUBLE_DESIGNS[id].name)}
+                {mine && share !== null && <span className="num ml-2 text-[14px] text-steel">{share}%</span>}
+              </span>
+            </button>
+          );
+        })}
+        <span className="flex gap-2">
+          {SOCIAL.filter((s) => s.id === "instagram" || s.id === "tiktok").map((s) => (
+            <a key={s.id} className={secondaryBtn} href={s.url} target="_blank" rel="noopener noreferrer">
+              {s.name}
+            </a>
+          ))}
+        </span>
+      </div>
+      <p className="mt-2 text-[12px] text-steel" aria-live="polite">
+        {note ?? (mine ? t("Your vote: {n}. You can change it until the end of the day.", { n: mine }) : null)}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Winter Paddock, after the daily games (15 December to 2 January): the player's tree, a bauble for every box opened
  * in the Advent Garage (a box for each day played from 18 to 31 December), the star when all fourteen are on; the gift
@@ -298,32 +378,7 @@ export function HolidayBand() {
           </div>
         </div>
 
-        {vote && (
-          <div className="hd-tile hd-tile-gold p-4 pl-6">
-            <h3 className="wide text-[15px] text-paint uppercase">{t("Pick tomorrow's bauble")}</h3>
-            <p className="mt-1 max-w-[62ch] text-[13px] text-steel">
-              {t("Every day the paddock hangs a new F1 bauble on the tree. Comment 1 or 2 under today's reel on Instagram or TikTok: the one with more comments goes on everyone's tree tomorrow.")}
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-              {vote.options.map((id, i) => (
-                <figure key={id} className="flex items-center gap-2">
-                  <img src={`/baubles/${id}.webp`} alt="" width={52} height={52} />
-                  <figcaption className="text-[14px] text-paint">
-                    <span className="num mr-1.5 text-[20px] text-[#e8c15a]">{i + 1}</span>
-                    {t(BAUBLE_DESIGNS[id].name)}
-                  </figcaption>
-                </figure>
-              ))}
-              <span className="flex gap-2">
-                {SOCIAL.filter((s) => s.id === "instagram" || s.id === "tiktok").map((s) => (
-                  <a key={s.id} className={secondaryBtn} href={s.url} target="_blank" rel="noopener noreferrer">
-                    {s.name}
-                  </a>
-                ))}
-              </span>
-            </div>
-          </div>
-        )}
+        {vote && <BaubleVotePoll vote={vote} />}
         {today >= WRAPPED_FROM && (
           <a href={withLang("/wrapped")} className="flex items-center justify-between gap-4 border border-ink/40 px-4 py-3 hover:bg-graphite">
             <span className="text-[14px] text-paint">

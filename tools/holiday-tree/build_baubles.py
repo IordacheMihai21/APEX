@@ -1,6 +1,6 @@
 # F1 baubles for the Winter Paddock paddock tree, rendered in Cycles (transparent round them).
 # blender -b -P tools/holiday-tree/build_baubles.py -- <design> <out_dir> [frames]
-#   design: helmet | livery ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
+#   design: helmet | livery | flag | tyre ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
 import bpy, os, bmesh, math, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -152,6 +152,39 @@ elif DESIGN == "livery":
     sw = t.modifiers.new("wrap", "SHRINKWRAP"); sw.target = ball; sw.offset = 0.006
     hanger(1.0)
     tilt = (0, 0, math.radians(-20))
+elif DESIGN == "flag":
+    # the chequered flag as a glass bauble: black and white squares, a gold band round the middle
+    W, K, Gd = lin("#f4f2ec"), lin("#111114"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    chk = lambda e: e["step"](e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 7.0)),
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCSINE", e["Z"]), 7.0))), 0.0, 0.02)
+    ball.data.materials.append(paint_mat("paint", [
+        (K, chk),
+        (Gd, lambda e: e["band"](e["Z"], -0.06, 0.06)),
+    ], W, rough=0.1, metal=0.2))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(12), 0, math.radians(-20))
+elif DESIGN == "tyre":
+    # a slick as an ornament: black rubber, a red soft-compound ring on the sidewall, a gold wheel rim
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.6, minor_radius=0.4, major_segments=96, minor_segments=48, rotation=(math.pi / 2, 0, 0))
+    tyre = bpy.context.object
+    for f in tyre.data.polygons: f.use_smooth = True
+    R, Kr = lin("#d81e2c"), lin("#16161a")
+    # object coords before the rotation: the sidewall faces local +-Z, the ring sits at a fixed distance from the axis
+    rad = lambda e: e["math"]("SQRT", e["math"]("ADD", e["math"]("POWER", e["X"], 2.0), e["math"]("POWER", e["Y"], 2.0)))
+    tyre.data.materials.append(paint_mat("rubber", [
+        (R, lambda e: e["math"]("MULTIPLY", e["band"](rad(e), 0.86, 0.9), e["step"](e["math"]("ABSOLUTE", e["Z"]), 0.3))),
+    ], Kr, rough=0.55, metal=0.0, coat=0.3))
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.34, depth=0.5, vertices=64, rotation=(math.pi / 2, 0, 0))
+    rim = bpy.context.object; rim.data.materials.append(plain("rim", "#c9a646", rough=0.2, metal=1.0))
+    bv = rim.modifiers.new("b", "BEVEL"); bv.width = 0.03; bv.segments = 3
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.09, depth=0.56, vertices=6, rotation=(math.pi / 2, 0, 0))
+    nut = bpy.context.object; nut.data.materials.append(plain("nut", "#d81e2c", rough=0.3, metal=0.6))
+    for o in (tyre, rim, nut): o.parent = root
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-28))
 else:
     raise SystemExit("unknown design " + DESIGN)
 
