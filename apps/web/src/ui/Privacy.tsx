@@ -53,7 +53,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
  * what this build has switched on (ads, analytics, a contact address).
  */
 export function Privacy() {
-  const updated = "7 November 2026";
+  const updated = "17 December 2026";
   return (
     <div className="h-full overflow-y-auto">
       <article className="mx-auto max-w-[68ch] space-y-7 px-4 pt-8 pb-16 md:px-8 lg:pt-12">
@@ -152,6 +152,10 @@ export function Privacy() {
               How Google uses information from sites that use its services:{" "}
               <a className="text-paint underline decoration-line underline-offset-4 hover:decoration-paint" href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noreferrer">
                 policies.google.com/technologies/partner-sites
+              </a>
+              . To turn off personalised ads from Google everywhere, use your Google ad settings:{" "}
+              <a className="text-paint underline decoration-line underline-offset-4 hover:decoration-paint" href="https://adssettings.google.com" target="_blank" rel="noreferrer">
+                adssettings.google.com
               </a>
               .
             </p>

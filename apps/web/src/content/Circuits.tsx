@@ -6,7 +6,26 @@ import { cornerSlug } from "./cornerText";
 import { AdSlot } from "../ui/Ads";
 import { lapTime } from "../ui/format";
 import { CIRCUIT_MORE, CIRCUIT_TEXT } from "./circuitText";
-import { Page, Section, link } from "./Guides";
+import { DATES } from "./dates";
+import { Byline, Page, Section, TEAM, link } from "./Guides";
+
+/** Each circuit's English Wikipedia article, cited under the guide for the venue facts and history. */
+const WIKI: Record<string, string> = {
+  monza: "Monza_Circuit",
+  spa: "Circuit_de_Spa-Francorchamps",
+  silverstone: "Silverstone_Circuit",
+  suzuka: "Suzuka_International_Racing_Course",
+  monaco: "Circuit_de_Monaco",
+  interlagos: "Interlagos_Circuit",
+  hungaroring: "Hungaroring",
+  "red-bull-ring": "Red_Bull_Ring",
+  zandvoort: "Circuit_Zandvoort",
+  austin: "Circuit_of_the_Americas",
+  barcelona: "Circuit_de_Barcelona-Catalunya",
+  imola: "Imola_Circuit",
+  "las-vegas": "Las_Vegas_Strip_Circuit",
+  "yas-marina": "Yas_Marina_Circuit",
+};
 
 /**
  * Circuit guides: an index of the twelve real circuits and one page per
@@ -131,9 +150,22 @@ export function CircuitGuide({ id }: { id: string }) {
     ["Race distance", `${c.laps} laps, ${(c.laps * c.lengthKm).toFixed(1)} km`],
   ];
   if (c.poleMs) facts.push([`Pole lap, ${c.poleYear ?? 2025}`, lapTime(c.poleMs)]);
+  const [published, updated] = DATES[`circuits/${id}`];
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: `${c.name} circuit guide`,
+    description: text.character,
+    url: `https://lapdle.com/circuits/${circuitSlug(id)}`,
+    author: TEAM,
+    publisher: { "@type": "Organization", name: "Lapdle", url: "https://lapdle.com" },
+    datePublished: published,
+    dateModified: updated,
+  };
 
   return (
     <Page>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
       <header>
         <p className="caption">
           <a className={link} href="/circuits">
@@ -144,6 +176,7 @@ export function CircuitGuide({ id }: { id: string }) {
         <p className="mt-2 text-[15px] text-steel">
           {c.country}, {c.lengthKm.toFixed(3)} km, {c.turns} corners
         </p>
+        <Byline updated={updated} />
       </header>
 
       <div className="grid items-start gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -253,6 +286,16 @@ export function CircuitGuide({ id }: { id: string }) {
         </p>
       </Section>
       )}
+
+      <Section title="Sources">
+        <p>
+          Lap length, corners, first Grand Prix and history: public references, checked against{" "}
+          <a className={link} href={`https://en.wikipedia.org/wiki/${WIKI[id]}`} rel="noopener">
+            the {c.name} article on Wikipedia
+          </a>
+          . The perfect lap, the medal times and the lap in numbers come from Lapdle's own physics model, driven on the real layout.
+        </p>
+      </Section>
 
       <Section title="More circuits">
         <ul className="flex flex-wrap gap-x-5 gap-y-2">

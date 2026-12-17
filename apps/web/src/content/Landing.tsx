@@ -1,5 +1,8 @@
 import { CLUBS, GAMES, type GameDef, type GameId, PAGES, type InfoPage, PUBLIC_ROUTES, game } from "../games/registry";
-import { t, withLang } from "../i18n";
+import { LANG, t, withLang } from "../i18n";
+import { GUIDE_CIRCUITS } from "../modes/circuits";
+import { LAUNCH } from "../modes/schedule";
+import { CHAMPIONS } from "./champions";
 import { Page, Section, link } from "./Guides";
 import { GameAbout } from "./GameAbout";
 import { Privacy } from "../ui/Privacy";
@@ -184,6 +187,58 @@ function Corner() {
   );
 }
 
+const localDate = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(LANG === "es" ? "es" : "en-GB", { ...opts, timeZone: "UTC" });
+
+/** /champions in the static HTML: every past winner and how to join them (the 3D hall itself needs the app). */
+function ChampionsText() {
+  return (
+    <>
+      <Section title={t("The champions")}>
+        <ul className="divide-y divide-line border-y border-line">
+          {CHAMPIONS.map((c) => (
+            <li key={c.month} className="py-3">
+              <span className="wide text-[18px] text-paint">
+                {localDate(`${c.month}-15`, { month: "long", year: "numeric" })}: {c.name}
+              </span>
+              <span className="mt-1 block text-[15px] leading-snug text-steel">
+                {t("{n} Grands Prix.", { n: c.gps })} {t(c.note)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <Section title={t("How to join them")}>
+        <p>{t("The Championship runs from the 1st to the last day of the month. A Grand Prix is a day you play a daily game. The driver with the most Grands Prix wins.")}</p>
+        <p>{t("From 10 December 2026, a day with the complete set (all five daily games finished, as below) counts as two Grands Prix.")}</p>
+        <p>{t("The champion picks their car's colours and race number, and can send us a photo for the portrait on the wall behind it.")}</p>
+        <p className="flex flex-wrap gap-x-5 gap-y-2">
+          <a className={link} href={withLang("/championship")}>
+            {t("This month's standings")}
+          </a>
+          <a className={link} href={withLang("/prize-rules")}>
+            {t("Prize rules")}
+          </a>
+        </p>
+      </Section>
+    </>
+  );
+}
+
+/** /numbers in the static HTML: what the live totals count, and the numbers that don't change by the hour. */
+function NumbersText() {
+  return (
+    <>
+      <Section title={t("What is counted")}>
+        <p>{t("A player is a device that finished a daily game that day. The totals are anonymous: no names, no ids. The live page shows the players today, the best day so far, the days played by everyone added up, and a bar for each of the last 30 days.")}</p>
+      </Section>
+      <Section title={t("So far")}>
+        <p>{t("Lapdle launched on {date} with one game, the Daily Quali. In November 2026 almost 7,000 drivers played, and on 29 November more than 3,200 raced in a single day.", { date: localDate(LAUNCH, { day: "numeric", month: "long", year: "numeric" }) })}</p>
+        <p>{t("Today there are {games} games to play, {daily} of them new every day, on {circuits} real circuits.", { games: GAMES.length, daily: GAMES.filter((g) => g.cadence === "daily").length, circuits: GUIDE_CIRCUITS.length })}</p>
+      </Section>
+    </>
+  );
+}
+
 function Info({ page }: { page: InfoPage }) {
   const p = INFO[page];
   return (
@@ -197,6 +252,8 @@ function Info({ page }: { page: InfoPage }) {
         <h1 className="wide mt-2 text-[clamp(32px,6vw,52px)] leading-none text-paint">{t(p.h1)}</h1>
         <p className="mt-4 text-[17px] leading-relaxed text-paint/90">{t(p.text)}</p>
       </header>
+      {page === "champions" && <ChampionsText />}
+      {page === "numbers" && <NumbersText />}
       <MoreLinks />
     </Page>
   );

@@ -6,7 +6,8 @@ import { CORNER_MEDAL_MS } from "../modes/corner";
 import { AdSlot } from "../ui/Ads";
 import { article } from "./articles";
 import { CORNER_TEXT, cornerBySlug, cornerSlug, keyOf } from "./cornerText";
-import { Page, Section, link } from "./Guides";
+import { DATES } from "./dates";
+import { Byline, Page, Section, TEAM, link } from "./Guides";
 
 /**
  * Famous corners: an index and one guide per corner of the Corner of the week list (modes/cornerList.ts). The prose
@@ -115,6 +116,7 @@ export function CornerGuide({ slug }: { slug: string }) {
   const c = circuit(w.trackId);
   const dry = stats(key).conditions.dry;
   const others = WEEKLY_CORNERS.filter((x) => x !== w);
+  const [published, updated] = DATES[`corners/${slug}`];
   const facts: [string, string][] = [
     ["Circuit", `${c.name}, ${c.country}`],
     ["Approach", `${dry.entryKmh} km/h`],
@@ -128,6 +130,9 @@ export function CornerGuide({ slug }: { slug: string }) {
     description: w.note,
     url: `https://lapdle.com/corners/${slug}`,
     publisher: { "@type": "Organization", name: "Lapdle", url: "https://lapdle.com" },
+    author: TEAM,
+    datePublished: published,
+    dateModified: updated,
   };
   return (
     <Page>
@@ -143,6 +148,7 @@ export function CornerGuide({ slug }: { slug: string }) {
           </a>
         </p>
         <h1 className="wide mt-2 text-[clamp(32px,6vw,52px)] leading-none text-paint">{w.name}</h1>
+        <Byline updated={updated} />
         <p className="mt-4 text-[17px] leading-relaxed text-paint/90">{w.note}</p>
       </header>
 

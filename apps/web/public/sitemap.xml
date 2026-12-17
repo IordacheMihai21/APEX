@@ -99,9 +99,6 @@
   <url><loc>https://lapdle.com/es/speed-trap</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/line-up</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/aerial</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://lapdle.com/es/backmarker</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://lapdle.com/es/grid-contexto</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://lapdle.com/es/paddock-grid</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/reaction</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/corner</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://lapdle.com/es/how-to-play</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
@@ -114,15 +111,8 @@
   <url><loc>https://lapdle.com/es/how-to-play/speed-trap</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/es/how-to-play/line-up</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/es/how-to-play/aerial</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://lapdle.com/es/how-to-play/backmarker</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://lapdle.com/es/how-to-play/grid-contexto</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://lapdle.com/es/how-to-play/paddock-grid</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/es/how-to-play/reaction</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://lapdle.com/es/champions</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://lapdle.com/es/contact</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://lapdle.com/es/press</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
   <url><loc>https://lapdle.com/es/prize-rules</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
   <url><loc>https://lapdle.com/es/numbers</loc><changefreq>daily</changefreq><priority>0.4</priority></url>
-  <url><loc>https://lapdle.com/es/privacy</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
-  <url><loc>https://lapdle.com/es/legal</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
 </urlset>

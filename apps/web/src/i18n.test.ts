@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sitemap from "../public/sitemap.xml?raw";
-import { hasSpanish, stripLang, t, tn, withLang } from "./i18n";
+import { hasSpanish, indexedSpanish, stripLang, t, tn, withLang } from "./i18n";
 import { ES } from "./i18n/es";
 import { CONTENT_ROUTES, NOINDEX_ROUTES, PUBLIC_ROUTES } from "./games/registry";
 
@@ -32,10 +32,13 @@ describe("i18n", () => {
     expect(stripLang("/espana")).toBe("/espana");
   });
 
-  it("lists every Spanish page in the sitemap", () => {
+  it("lists every translated Spanish page in the sitemap, and no untranslated one", () => {
     for (const route of [...PUBLIC_ROUTES, ...CONTENT_ROUTES].filter((r) => hasSpanish(r) && !NOINDEX_ROUTES.includes(r))) {
       const es = route === "/" ? "/es" : `/es${route}`;
-      expect(sitemap, `${es} in public/sitemap.xml`).toContain(`<loc>https://lapdle.com${es}</loc>`);
+      if (indexedSpanish(route)) expect(sitemap, `${es} in public/sitemap.xml`).toContain(`<loc>https://lapdle.com${es}</loc>`);
+      else expect(sitemap, `${es} kept out of public/sitemap.xml`).not.toContain(`<loc>https://lapdle.com${es}</loc>`);
     }
+    expect(indexedSpanish("/contact")).toBe(false);
+    expect(indexedSpanish("/mystery")).toBe(true);
   });
 });

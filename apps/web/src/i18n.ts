@@ -42,6 +42,10 @@ const ENGLISH_ONLY = /^\/(circuits|trivia|about|learn|corners|updates)(\/|$)/;
 export const withLang = (path: string, lang: Lang = LANG) => (lang === "es" && !ENGLISH_ONLY.test(path) ? (path === "/" ? "/es" : `/es${path}`) : path);
 /** Whether a page has a Spanish version at /es (for the prerender, hreflang and the sitemap). */
 export const hasSpanish = (path: string) => !ENGLISH_ONLY.test(path);
+/** Spanish pages whose text is still mostly English: served for players, kept out of search (noindex, no hreflang, not in the sitemap) until translated. */
+const UNTRANSLATED_ES = ["/contact", "/press", "/privacy", "/legal", "/backmarker", "/grid-contexto", "/paddock-grid", "/how-to-play/backmarker", "/how-to-play/grid-contexto", "/how-to-play/paddock-grid"];
+/** Whether a page's Spanish version is translated and so indexed and named by hreflang. */
+export const indexedSpanish = (path: string) => hasSpanish(path) && !UNTRANSLATED_ES.includes(path);
 
 /** Switch language: remembered on this device, and the page reloads in it at the same place. */
 export function setLang(lang: Lang) {
