@@ -1301,6 +1301,7 @@ canvas {
   background-size: 340px 260px;
   opacity: 0.5;
   animation: hd-snow 26s linear infinite;
+  will-change: transform;
 }
 :root[data-theme="holiday"] body::after {
   background-size: 520px 400px;
@@ -1325,8 +1326,8 @@ canvas {
 }
 :root[data-theme="holiday"] .bg-board,
 :root[data-theme="holiday"] .bg-night {
-  background-color: rgb(16 36 28 / 0.84);
-  backdrop-filter: blur(6px);
+  /* no backdrop blur: over the moving snow it re-blurred every panel each frame and made scrolling lag */
+  background-color: rgb(16 36 28 / 0.92);
 }
 :root[data-theme="holiday"] .text-paint,
 :root[data-theme="holiday"] .text-steel,
@@ -1521,7 +1522,7 @@ canvas {
   animation-delay: calc(var(--i) * 0.08s);
 }
 @keyframes hd-chase {
-  0%, 100% { opacity: 0.18; box-shadow: none; }
+  0%, 100% { opacity: 0.18; }
   40% { opacity: 1; }
 }
 /* breathe: the whole string swells and fades together */
