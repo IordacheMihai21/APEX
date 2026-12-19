@@ -160,7 +160,7 @@ export interface BaubleVote {
 }
 export const BAUBLE_VOTES: BaubleVote[] = [
   { day: "2026-12-16", options: ["helmet", "livery"], won: "livery" },
-  { day: "2026-12-17", options: ["flag", "tyre"] },
+  { day: "2026-12-17", options: ["flag", "tyre"], won: "tyre" },
 ];
 /** The baubles the paddock has voted onto the tree so far, oldest first. */
 export const paddockBaubles = (): PaddockBauble[] => BAUBLE_VOTES.flatMap((v) => (v.won ? [BAUBLE_DESIGNS[v.won]] : []));
