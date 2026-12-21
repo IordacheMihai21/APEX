@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastPlayedBucket, playerBucket } from "./events";
+import { lastPlayedBucket, missedDaily, playerBucket } from "./events";
 
 describe("analytics buckets", () => {
   it("buckets how long a device has played", () => {
@@ -19,5 +19,16 @@ describe("analytics buckets", () => {
     expect(lastPlayedBucket(["2026-10-04"], today)).toBe("2-7 days ago");
     expect(lastPlayedBucket(["2026-09-20"], today)).toBe("8+ days ago");
     expect(lastPlayedBucket(["2026-10-31"], "2026-11-01")).toBe("yesterday");
+  });
+});
+
+describe("retry numbers", () => {
+  it("counts a daily game as lost only when it was", () => {
+    expect(missedDaily({ solved: false, guesses: 6 })).toBe(true);
+    expect(missedDaily({ medal: "none", laps: 3 })).toBe(true);
+    expect(missedDaily({ score: "retired" })).toBe(true);
+    expect(missedDaily({ solved: true, guesses: 3 })).toBe(false);
+    expect(missedDaily({ medal: "gold", laps: 2 })).toBe(false);
+    expect(missedDaily({ score: "700-899" })).toBe(false);
   });
 });

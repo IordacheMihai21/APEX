@@ -470,6 +470,12 @@ export async function recordGame(day: string, game: string): Promise<void> {
   await rpc<null>("record_game", { p_day: day, p_device: id, p_game: game });
 }
 
+/** A game finished, for the retry numbers (supabase/migrations/20261221_retry_stats.sql): counts only, no device id. */
+export function countRetry(day: string, game: string, mode: string, kind: "first" | "again" | "missed"): void {
+  if (import.meta.env.DEV) return;
+  void rpc<null>("count_retry", { p_day: day, p_game: game, p_mode: mode, p_kind: kind });
+}
+
 /** How a Backmarker answer compares with the other players' (null: offline or unreachable). */
 export interface AnswerCount {
   same: number;

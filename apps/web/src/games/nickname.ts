@@ -4,7 +4,7 @@
  * plainly abusive; anything else is the player's own.
  */
 const SHAPE = /^[A-Za-z0-9 _.-]{3,16}$/;
-const BLOCKED = ["lapdle", "admin", "moderator", "official", "fuck", "shit", "cunt", "nigg", "fag", "rape", "hitler", "nazi", "whore", "slut", "porn", "dick", "pussy"];
+const BLOCKED = ["lapdle", "admin", "moderator", "official", "fuck", "shit", "cunt", "nigg", "fag", "rape", "hitler", "nazi", "racist", "whore", "slut", "porn", "dick", "pussy"];
 
 /** The nickname tidied (outer spaces gone, inner runs of spaces made one), or null when it can't be used. */
 export function cleanNickname(raw: string): string | null {
