@@ -6,10 +6,13 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
-    date: "2026-12-19",
-    title: "The slick joins the livery on the tree",
-    body: ["The paddock picked the slick over the chequered flag, 13 votes to 6. It now hangs on everyone's Winter Paddock tree, next to the livery."],
-    links: [["See the tree", "/"]],
+    date: "2026-12-21",
+    title: "The slick joins the tree, and a new bauble vote",
+    body: [
+      "The paddock picked the slick over the chequered flag, 13 votes to 6. It now hangs on everyone's Winter Paddock tree, next to the livery.",
+      "Today's vote is the kerb, red and white like a candy cane, or lights out, the five start lights. Vote under the tree on the home page.",
+    ],
+    links: [["Vote for the next bauble", "/"]],
   },
   {
     date: "2026-12-17",

@@ -1546,4 +1546,6 @@ export const ES: Record<string, string> = {
   "The Livery": "La Decoración",
   "The Chequered Flag": "La Bandera a Cuadros",
   "The Slick": "El Slick",
+  "The Kerb": "El Piano",
+  "Lights Out": "Apagado de luces",
 };

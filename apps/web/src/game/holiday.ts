@@ -148,6 +148,8 @@ export const BAUBLE_DESIGNS: Record<string, PaddockBauble> = {
   livery: { id: "livery", name: "The Livery" },
   flag: { id: "flag", name: "The Chequered Flag" },
   tyre: { id: "tyre", name: "The Slick" },
+  kerb: { id: "kerb", name: "The Kerb" },
+  lights: { id: "lights", name: "Lights Out" },
 };
 /**
  * The daily vote: a reel on Instagram and TikTok shows two baubles, and the one with more comments hangs on everyone's
@@ -161,6 +163,7 @@ export interface BaubleVote {
 export const BAUBLE_VOTES: BaubleVote[] = [
   { day: "2026-12-16", options: ["helmet", "livery"], won: "livery" },
   { day: "2026-12-17", options: ["flag", "tyre"], won: "tyre" },
+  { day: "2026-12-21", options: ["kerb", "lights"] },
 ];
 /** The baubles the paddock has voted onto the tree so far, oldest first. */
 export const paddockBaubles = (): PaddockBauble[] => BAUBLE_VOTES.flatMap((v) => (v.won ? [BAUBLE_DESIGNS[v.won]] : []));

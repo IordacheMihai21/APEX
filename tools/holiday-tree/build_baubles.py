@@ -185,6 +185,35 @@ elif DESIGN == "tyre":
     for o in (tyre, rim, nut): o.parent = root
     hanger(1.0)
     tilt = (0, 0, math.radians(-28))
+elif DESIGN == "kerb":
+    # a kerb as a glass bauble: red and white stripes spiralling round it like a candy cane, a gold band at the waist
+    R, W, Gd = lin("#d4162a"), lin("#f4f2ec"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    stripe = lambda e: e["step"](e["math"]("SINE", e["math"]("ADD", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 5.0),
+        e["math"]("MULTIPLY", e["Z"], 5.0))), 0.0, 0.02)
+    ball.data.materials.append(paint_mat("paint", [
+        (R, stripe),
+        (Gd, lambda e: e["band"](e["Z"], -0.05, 0.05)),
+    ], W, rough=0.1, metal=0.2))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
+elif DESIGN == "lights":
+    # the start lights as a bauble: a black glossy ball, a row of five red lights across the front, a gold band below
+    K, R, Gd = lin("#0e0e12"), lin("#ff2a1e"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    def dot(cx, cz):
+        return lambda e: e["math"]("MULTIPLY", e["math"]("SUBTRACT", 1.0, e["step"](e["math"]("SQRT", e["math"]("ADD",
+            e["math"]("POWER", e["math"]("SUBTRACT", e["X"], cx), 2.0), e["math"]("POWER", e["math"]("SUBTRACT", e["Z"], cz), 2.0))), 0.11)),
+            e["math"]("SUBTRACT", 1.0, e["step"](e["Y"], 0.0)))
+    # the camera looks along +Y at the -Y face; the root turns -20 degrees, so the row is shifted to face the lens
+    row = [(math.sin(math.radians(a + 20)), 0.2) for a in (-40, -20, 0, 20, 40)]
+    ball.data.materials.append(paint_mat("paint", [(R, dot(x, z)) for x, z in row] + [
+        (Gd, lambda e: e["band"](e["Z"], -0.2, -0.12)),
+    ], K, rough=0.08, metal=0.1))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
 else:
     raise SystemExit("unknown design " + DESIGN)
 
@@ -216,6 +245,7 @@ sc.cycles.samples = 64 if FRAMES > 1 else 160; sc.cycles.use_denoising = True
 sc.view_settings.view_transform = "AgX"
 sc.view_settings.look = "AgX - Punchy"
 try:
+    if os.environ.get("CPU") == "1": raise RuntimeError("CPU=1")  # when the GPU is out of memory
     pr = bpy.context.preferences.addons["cycles"].preferences
     pr.compute_device_type = "METAL"; pr.get_devices()
     for d in pr.devices: d.use = True
