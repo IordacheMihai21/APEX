@@ -6,15 +6,17 @@ import { HowToPlay, modalOpen } from "./HowToPlay";
 import { AdBelow } from "./Ads";
 import { GameAbout } from "../content/GameAbout";
 import { FinishCard } from "./FinishCard";
+import { ExtraLifeOffer } from "./ExtraLife";
+import { extraLives } from "../games/extraLife";
 import { NextToday } from "./NextToday";
 import { gameFinished, gameStarted } from "../games/events";
-import { CONDITION_NAME, dailyNumber } from "../modes/daily";
+import { CONDITION_NAME, dailyNumber, dateKey } from "../modes/daily";
 import { CornerRun, type CornerData, DT, MAX_POINTS, type OffStart, type Phase, type RunScore, idealCalls, offDuration, offRoadPose, perfectRun, scoreRun } from "../modes/makeCorner";
 import {
   CORNERS,
   type CallGrade,
   type CornerEntry,
-  RUNS_PER_DAY,
+  runsAllowed,
   type RunRecord,
   callGrades,
   cornerDone,
@@ -385,7 +387,7 @@ export function MakeCorner() {
   const label = cornerLabel(corner);
   const ideal = data ? idealCalls(data, condition) : null;
   const apexS = data ? data.s[data.conditions[condition].apex] : 0;
-  const runNo = Math.min(runs.length + (screen === "result" ? 0 : 1), RUNS_PER_DAY);
+  const runNo = Math.min(runs.length + (screen === "result" ? 0 : 1), runsAllowed());
   const grades = result ? callGrades(result.score) : null;
 
   return (
@@ -416,7 +418,7 @@ export function MakeCorner() {
               </div>
               <div>
                 <dd className="wide num text-[26px] leading-none text-steel">
-                  {runNo}/{RUNS_PER_DAY}
+                  {runNo}/{runsAllowed()}
                 </dd>
                 <dt className="caption mt-1">{t("Run")}</dt>
               </div>
@@ -458,8 +460,8 @@ export function MakeCorner() {
         )}
 
         {mode === "daily" && (
-          <ol className="mt-3 flex gap-1" aria-label={t("{n} of {total} runs made, best {score} points", { n: runs.length, total: RUNS_PER_DAY, score })}>
-            {Array.from({ length: RUNS_PER_DAY }, (_, i) => (
+          <ol className="mt-3 flex gap-1" aria-label={t("{n} of {total} runs made, best {score} points", { n: runs.length, total: runsAllowed(), score })}>
+            {Array.from({ length: runsAllowed() }, (_, i) => (
               <li key={i} className={`h-2.5 flex-1 ${i < runs.length ? (runs[i].points > 0 ? "bg-green" : "bg-kerb") : i === runs.length ? "bg-paint/40" : "bg-asphalt"}`} />
             ))}
           </ol>
@@ -636,7 +638,7 @@ export function MakeCorner() {
                   </>
                 ) : mode === "daily" ? (
                   <button className={primaryBtn} onClick={again}>
-                    {t("Run {n} of {total}", { n: runs.length + 1, total: RUNS_PER_DAY })}
+                    {t("Run {n} of {total}", { n: runs.length + 1, total: runsAllowed() })}
                   </button>
                 ) : family ? (
                   driver !== null && (
@@ -701,7 +703,7 @@ export function MakeCorner() {
           tone={score >= 800 ? "win" : score > 0 ? "neutral" : "loss"}
           value={`${score}`}
           valueLabel={t("of {n} points", { n: MAX_POINTS })}
-          message={t("{corner}, {circuit}. Best of {n} runs.", { corner: cornerLabel(today.corner).corner, circuit: cornerLabel(today.corner).circuit, n: RUNS_PER_DAY })}
+          message={t("{corner}, {circuit}. Best of {n} runs.", { corner: cornerLabel(today.corner).corner, circuit: cornerLabel(today.corner).circuit, n: runsAllowed() })}
           stats={[
             [t("Played"), String(st.played)],
             [t("Average"), st.average !== null ? String(Math.round(st.average)) : "-"],
@@ -710,6 +712,19 @@ export function MakeCorner() {
           shareText={cornerShare(runs, shareLink("/make-the-corner", "share-make-the-corner"))}
           again={{ label: t("Practice corners"), onClick: practiceNew }}
           daily="corner"
+          extra={
+            score === 0 && !extraLives("make-the-corner", dateKey()) ? (
+              <ExtraLifeOffer
+                game="make-the-corner"
+                label={t("Watch an ad for a fourth run")}
+                onGranted={() => {
+                  setFinish(false);
+                  if (mode === "daily") again();
+                  else setMode("daily");
+                }}
+              />
+            ) : undefined
+          }
           onClose={() => setFinish(false)}
         />
       )}

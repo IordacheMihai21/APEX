@@ -20,7 +20,7 @@ import { CORNER_TEXT } from "../content/cornerText";
 import { ROUNDS as TRAP_ROUNDS, trapDone, trapDoneDays, trapRounds, trapScore } from "../modes/speedtrap";
 import { MISTAKES as LINEUP_MISTAKES, dailyLineup, lineupDoneDays, lineupGuesses, lineupState } from "../modes/lineup";
 import { AERIAL_TRIES, aerialDoneDays, aerialGuesses, aerialOver, aerialSolved } from "../modes/aerial";
-import { MAX_POINTS as CORNER_MAX, RUNS_PER_DAY, cornerDoneDays, cornerDone, cornerScore, dayRuns } from "../modes/makeCornerDay";
+import { MAX_POINTS as CORNER_MAX, cornerDoneDays, cornerDone, runsAllowed, cornerScore, dayRuns } from "../modes/makeCornerDay";
 import { ORDER_TRIES, orderDoneDays, orderOver, orderSolved, orderTries } from "../modes/order";
 import { ROUNDS as DEEP_ROUNDS, deepDone, deepDoneDays, deepRounds, deepScore } from "../modes/deepcut";
 import { contextoDay, contextoDoneDays, contextoOver } from "../modes/contexto";
@@ -236,8 +236,8 @@ export const GAMES: GameDef[] = [
     },
     today(day = dateKey()) {
       const runs = dayRuns(day);
-      if (cornerDone(runs)) return { state: "done", label: `${cornerScore(runs)}/${CORNER_MAX}` };
-      return runs.length ? { state: "playing", label: tn(RUNS_PER_DAY - runs.length, "{n} run left", "{n} runs left") } : { state: "new", label: t("Not started") };
+      if (cornerDone(runs, day)) return { state: "done", label: `${cornerScore(runs)}/${CORNER_MAX}` };
+      return runs.length ? { state: "playing", label: tn(runsAllowed(day) - runs.length, "{n} run left", "{n} runs left") } : { state: "new", label: t("Not started") };
     },
     doneDays: cornerDoneDays,
   },
