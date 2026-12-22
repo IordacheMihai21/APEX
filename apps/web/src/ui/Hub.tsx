@@ -37,6 +37,7 @@ import { Segments } from "./Segments";
 import { primaryBtn, secondaryBtn } from "./styles";
 import { setVegas, vegasOn, vegasWeek } from "../game/vegasNight";
 import { HolidayBand, HolidayStrip } from "./HolidayBand";
+import { SeasonBand } from "./SeasonBand";
 import { Garland } from "./HolidayLights";
 
 export type HubAction =
@@ -785,6 +786,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
       <TodayBar daily={daily} onAction={onAction} />
       <StreakRisk day={today} onAction={onAction} />
       <CommunityBand />
+      <SeasonBand />
       <VegasBand />
       <HolidayStrip />
       {week && (

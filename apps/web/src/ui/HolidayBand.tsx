@@ -9,6 +9,7 @@ import { primaryBtn, secondaryBtn } from "./styles";
 import { t, withLang } from "../i18n";
 import { WRAPPED_FROM } from "../modes/wrapped";
 import { Predictions } from "./Predictions";
+import { seasonBandOn } from "./SeasonBand";
 import { FirTree, Garland } from "./HolidayLights";
 import { SOCIAL } from "../legal";
 import { deviceId, rpc } from "../online";
@@ -410,9 +411,11 @@ export function HolidayBand() {
             </a>
           </div>
         </div>
-        <div className="hd-tile hd-tile-gold p-4 pl-6">
-          <Predictions />
-        </div>
+        {!seasonBandOn() && (
+          <div className="hd-tile hd-tile-gold p-4 pl-6">
+            <Predictions />
+          </div>
+        )}
       </div>
       <Unwrap open={unwrap} onClose={() => setUnwrap(false)} />
     </section>
