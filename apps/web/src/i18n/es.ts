@@ -1556,6 +1556,7 @@ export const ES: Record<string, string> = {
   "See the Championship": "Ver el Campeonato",
   "Not your day? Watch a short ad for one more go.": "¿No es tu día? Mira un anuncio corto y juega una vez más.",
   "Watch an ad for a fourth run": "Mira un anuncio para un cuarto intento",
+  "Watch an ad for one more stop": "Mira un anuncio para una parada más",
   "Test ad: your extra life in {n} s": "Anuncio de prueba: tu vida extra en {n} s",
   "The Safety Car": "El coche de seguridad",
 };

@@ -33,3 +33,17 @@ test("an extra life gives Make the corner a fourth run", () => {
   expect(runs).toHaveLength(4);
   expect(cornerDone(runs, day)).toBe(true);
 });
+
+test("an extra life lets a penalised daily pit stop go again, the faster one counts", async () => {
+  const { canRetryStop, loadPitStop, recordStop } = await import("../modes/pitstop");
+  const day = "2026-12-22";
+  const slow = { totalMs: 4200, splits: [600, 600, 600, 600, 300], wrongKeys: 2, earlyRelease: false };
+  let rec = recordStop(loadPitStop(), slow, day);
+  expect(canRetryStop(rec, day)).toBe(false);
+  grantExtraLife("pit-stop", day);
+  expect(canRetryStop(rec, day)).toBe(true);
+  rec = recordStop(rec, { ...slow, totalMs: 2900, wrongKeys: 0 }, day);
+  expect(rec.days[day]).toMatchObject({ totalMs: 2900, retry: true });
+  expect(canRetryStop(rec, day)).toBe(false);
+  expect(recordStop(rec, { ...slow, totalMs: 2000 }, day).days[day].totalMs).toBe(2900);
+});

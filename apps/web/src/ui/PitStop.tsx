@@ -23,8 +23,11 @@ import {
   recordStop,
   secs,
   todaysStop,
+  canRetryStop,
   verdict,
 } from "../modes/pitstop";
+import { ExtraLifeOffer } from "./ExtraLife";
+import { extraLives } from "../games/extraLife";
 import { Segments } from "./Segments";
 import { Share } from "./icons";
 import { primaryBtn, secondaryBtn } from "./styles";
@@ -124,7 +127,7 @@ export function PitStop({ onPlayDaily }: { onPlayDaily: () => void }) {
   const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dailyDone = todaysStop(rec);
   const shown: PitResult | null = result ?? (mode === "daily" ? dailyDone : null);
-  const locked = mode === "daily" && !!dailyDone;
+  const locked = mode === "daily" && !!dailyDone && !canRetryStop(rec);
 
   const switchMode = (m: Mode) => {
     if (phase !== "idle" && phase !== "done") return;
@@ -511,6 +514,18 @@ export function PitStop({ onPlayDaily }: { onPlayDaily: () => void }) {
               : { label: t("Go again"), onClick: () => (setFinish(false), start()) }
           }
           daily={mode === "daily" ? "daily pit stop" : undefined}
+          extra={
+            mode === "daily" && dailyDone && !dailyDone.retry && penaltyMs(dailyDone) > 0 && !extraLives("pit-stop", dateKey()) ? (
+              <ExtraLifeOffer
+                game="pit-stop"
+                label={t("Watch an ad for one more stop")}
+                onGranted={() => {
+                  setFinish(false);
+                  switchMode("daily");
+                }}
+              />
+            ) : undefined
+          }
           onClose={() => setFinish(false)}
         />
       )}

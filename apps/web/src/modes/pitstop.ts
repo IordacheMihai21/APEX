@@ -1,3 +1,4 @@
+import { extraLives } from "../games/extraLife";
 import { load, save, seeded } from "./circuits";
 import { t } from "../i18n";
 import { dailyNumber, dateKey } from "./daily";
@@ -57,6 +58,8 @@ export interface PitResult {
   splits: number[];
   wrongKeys: number;
   earlyRelease: boolean;
+  /** the day's stop after an extra life: the faster of the two counts, and no third */
+  retry?: true;
 }
 
 export const penaltyMs = (r: Pick<PitResult, "wrongKeys" | "earlyRelease">) => r.wrongKeys * WRONG_KEY_MS + (r.earlyRelease ? EARLY_RELEASE_MS : 0);
@@ -92,7 +95,18 @@ const EMPTY: PitRecord = { best: null, recent: [], stops: 0, days: {} };
 
 export const loadPitStop = (): PitRecord => load<PitRecord>(KEY, EMPTY);
 
+/** Today's daily stop can be driven once more: it had a penalty, and an extra life was taken for it. */
+export const canRetryStop = (r: PitRecord, key = dateKey()) => {
+  const d = r.days[key];
+  return !!d && !d.retry && penaltyMs(d) > 0 && extraLives("pit-stop", key) > 0;
+};
+
 export function recordStop(r: PitRecord, result: PitResult, daily: string | null): PitRecord {
+  const old = daily ? r.days[daily] : undefined;
+  if (daily && old && canRetryStop(r, daily)) {
+    const days = { ...r.days, [daily]: { ...(result.totalMs < old.totalMs ? result : old), retry: true as const } };
+    r = { ...r, days };
+  }
   const next: PitRecord = {
     best: r.best === null ? result.totalMs : Math.min(r.best, result.totalMs),
     recent: [result.totalMs, ...r.recent].slice(0, 5),
