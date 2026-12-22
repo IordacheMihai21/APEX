@@ -5,6 +5,7 @@ import { dateKey } from "../modes/schedule";
 import { t, withLang } from "../i18n";
 import { Predictions } from "./Predictions";
 import { secondaryBtn } from "./styles";
+import { constructorsOn } from "./Constructors";
 
 export const SEASON_FROM = "2027-01-01";
 /** The "season starts now" line shows for the first two weeks; the predictions stay until they lock. */
@@ -32,6 +33,14 @@ export function SeasonBand() {
                 {t("The January Championship starts at zero for everyone: a Grand Prix for every day you play, two when you finish the whole daily set.")}
                 {champ && <> {t("December's champion: {name}, on {n} Grands Prix.", { name: champ.name, n: champ.gps })}</>}
               </p>
+              {constructorsOn(day) && (
+                <p className="mt-1 text-[14px] leading-snug text-paint/90">
+                  <span className="font-semibold text-ink">{t("New: the Constructors' Championship.")}</span> {t("Team up with a friend, or let us find you a teammate.")}{" "}
+                  <a className="font-semibold text-ink underline-offset-4 hover:underline" href={`${withLang("/championship")}#constructors`}>
+                    {t("Find a teammate")}
+                  </a>
+                </p>
+              )}
             </div>
             <a className={secondaryBtn} href={withLang("/championship")}>
               {t("See the Championship")}

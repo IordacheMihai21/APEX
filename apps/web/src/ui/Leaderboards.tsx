@@ -10,6 +10,7 @@ import { openPitlane } from "./Pitlane";
 import { Podium, Stat } from "./Podium";
 import { Tower, type TowerRowData } from "./Tower";
 import { primaryBtn, secondaryBtn } from "./styles";
+import { ConstructorsSection } from "./Constructors";
 
 const gap = (ms: number, lead: number) => (ms === lead ? "" : `+${((ms - lead) / 1000).toFixed(3)}`);
 
@@ -206,6 +207,7 @@ export function ChampionshipPage() {
       ) : (
         <Status state={rows === undefined ? undefined : rows === null ? null : "empty"} empty={t("No names in this month's standings yet. Be the first.")} />
       )}
+      <ConstructorsSection />
       <a href={withLang("/prize-rules")} className={`${secondaryBtn} mt-8 w-full`}>
         {t("Prize rules")}
       </a>

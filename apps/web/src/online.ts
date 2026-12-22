@@ -334,6 +334,37 @@ export async function fetchChampionship(today: string, limit = 10): Promise<Cham
   return withGarageLooks(await rpc<ChampionRow[]>("championship", { p_today: today, p_limit: limit }));
 }
 
+// ---- constructors: teams of two for the month ---------------------------------------------------------------------
+export interface MyTeam {
+  /** null while waiting for a teammate in the queue */
+  code: string | null;
+  teammate: string | null;
+  my_gps: number;
+  mate_gps: number;
+  mate_today: boolean;
+  mate_last: string | null;
+  queued: boolean;
+}
+export interface ConstructorRow {
+  pos: number;
+  driver1: string;
+  driver2: string;
+  gps: number;
+  both_days: number;
+}
+/** This device's team this month: a team, a place in the queue, or none (undefined: unreachable). */
+export async function fetchMyTeam(): Promise<MyTeam | null | undefined> {
+  const id = existingDeviceId();
+  if (!id) return null;
+  const rows = await rpc<MyTeam[]>("my_team", { p_device: id });
+  return rows === null ? undefined : (rows[0] ?? null);
+}
+export const createTeam = () => rpc<string>("create_team", { p_device: deviceId() });
+export const joinTeam = (code: string) => rpc<string>("join_team", { p_device: deviceId(), p_code: code });
+export const findTeammate = () => rpc<string>("find_teammate", { p_device: deviceId() });
+export const leaveTeam = () => rpc<string>("leave_team", { p_device: deviceId() });
+export const fetchConstructors = (limit = 50) => rpc<ConstructorRow[]>("constructors", { p_limit: limit });
+
 // ---- restore: the same player on another browser -------------------------------------------------------------------
 
 const RESTORED_DAYS_KEY = "apex.restored.days";
