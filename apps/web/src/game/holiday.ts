@@ -154,8 +154,8 @@ export const BAUBLE_DESIGNS: Record<string, PaddockBauble> = {
   safety: { id: "safety", name: "The Safety Car" },
 };
 /**
- * The daily vote: a reel on Instagram and TikTok shows two baubles, and the one with more comments hangs on everyone's
- * tree the next day. Add a vote for each new reel, and its `won` once the comments are counted.
+ * The bauble vote, on the site only: players tap one of two baubles, and the one with more votes hangs on everyone's
+ * tree. Add a vote for each new pair, and its `won` once it closes (bauble_tally).
  */
 export interface BaubleVote {
   day: string;

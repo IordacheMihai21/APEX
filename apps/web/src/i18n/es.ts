@@ -1537,7 +1537,7 @@ export const ES: Record<string, string> = {
   "What everyone picked": "Lo que ha elegido todo el mundo",
   "The paddock's baubles": "Los adornos del paddock",
   "Pick tomorrow's bauble": "Elige el adorno de mañana",
-  "Every day the paddock hangs a new F1 bauble on the tree. Vote here, or comment 1 or 2 under today's reel on Instagram or TikTok: the winner goes on everyone's tree tomorrow.": "Cada día el paddock cuelga un adorno nuevo de F1 en el árbol. Vota aquí, o comenta 1 o 2 en el reel de hoy en Instagram o TikTok: el ganador irá mañana al árbol de todos.",
+  "Every day the paddock hangs a new F1 bauble on the tree. Tap 1 or 2 to vote: the winner goes on everyone's tree.": "Cada día el paddock cuelga un adorno nuevo de F1 en el árbol. Toca 1 o 2 para votar: el ganador irá al árbol de todos.",
   "Play a daily game first, then your vote counts.": "Juega primero un juego diario y tu voto contará.",
   "This vote has closed.": "Esta votación ya ha cerrado.",
   "Couldn't reach the server. Try again in a moment.": "No se pudo conectar con el servidor. Inténtalo de nuevo en un momento.",

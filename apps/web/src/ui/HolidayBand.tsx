@@ -204,7 +204,7 @@ const myBaubleVote = (day: string): number | null => {
   }
 };
 
-/** Today's bauble vote: tap 1 or 2 here (players only), or comment under the reel. Shares show once you've voted. */
+/** Today's bauble vote: tap 1 or 2 here (players only). Shares show once you've voted. */
 function BaubleVotePoll({ vote }: { vote: BaubleVote }) {
   const [mine, setMine] = useState(() => myBaubleVote(vote.day));
   const [tally, setTally] = useState<[number, number] | null>(null);
@@ -236,7 +236,7 @@ function BaubleVotePoll({ vote }: { vote: BaubleVote }) {
     <div className="hd-tile hd-tile-gold p-4 pl-6">
       <h3 className="wide text-[15px] text-paint uppercase">{t("Pick tomorrow's bauble")}</h3>
       <p className="mt-1 max-w-[62ch] text-[13px] text-steel">
-        {t("Every day the paddock hangs a new F1 bauble on the tree. Vote here, or comment 1 or 2 under today's reel on Instagram or TikTok: the winner goes on everyone's tree tomorrow.")}
+        {t("Every day the paddock hangs a new F1 bauble on the tree. Tap 1 or 2 to vote: the winner goes on everyone's tree.")}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         {vote.options.map((id, i) => {
