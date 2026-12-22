@@ -1,6 +1,6 @@
 # F1 baubles for the Winter Paddock paddock tree, rendered in Cycles (transparent round them).
 # blender -b -P tools/holiday-tree/build_baubles.py -- <design> <out_dir> [frames]
-#   design: helmet | livery | flag | tyre ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
+#   design: helmet | livery | flag | tyre | kerb | lights | purple | safety ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
 import bpy, os, bmesh, math, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -91,6 +91,24 @@ def hanger(top_z):
     bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=3, location=(0, 0, top_z + 1.7))
     bpy.context.object.data.materials.append(plain("thread", "#d8c79a", rough=0.6))
 
+def wrap_text(ball, body, loc, size, col):
+    """Flat text bent onto the sphere: a dense mesh shrink-wrapped onto the glass."""
+    bpy.ops.object.text_add(location=loc)
+    t = bpy.context.object; t.data.body = body; t.data.size = size; t.data.extrude = 0.01; t.data.offset = 0.025
+    t.data.align_x = "CENTER"; t.data.align_y = "CENTER"
+    t.rotation_euler = (math.pi / 2, 0, 0)
+    t.data.materials.append(plain("txt", col, rough=0.25, coat=1.0))
+    t.parent = root
+    bpy.context.view_layer.objects.active = t; t.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    bm = bmesh.new(); bm.from_mesh(t.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=4, use_grid_fill=False)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(t.data); bm.free()
+    sw = t.modifiers.new("wrap", "SHRINKWRAP"); sw.target = ball; sw.offset = 0.006
+
 root = bpy.data.objects.new("root", None); sc.collection.objects.link(root)
 
 if DESIGN == "helmet":
@@ -135,21 +153,7 @@ elif DESIGN == "livery":
         (K, lambda e: e["math"]("SUBTRACT", 1.0, e["step"](e["Z"], -0.55))),
     ], R, rough=0.12, metal=0.25))
     ball.parent = root
-    # the number on the roundel
-    bpy.ops.object.text_add(location=(0.32, -0.99, 0.37))
-    t = bpy.context.object; t.data.body = "1"; t.data.size = 0.42; t.data.extrude = 0.01; t.data.offset = 0.025
-    t.data.align_x = "CENTER"; t.data.align_y = "CENTER"
-    t.rotation_euler = (math.pi / 2, 0, 0)
-    t.data.materials.append(plain("num", "#f2f0ea", rough=0.25, coat=1.0))
-    t.parent = root
-    # bend the flat number onto the sphere: a dense mesh shrink-wrapped onto the glass
-    bpy.context.view_layer.objects.active = t; t.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    bm = bmesh.new(); bm.from_mesh(t.data)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=4, use_grid_fill=True)
-    bm.to_mesh(t.data); bm.free()
-    sw = t.modifiers.new("wrap", "SHRINKWRAP"); sw.target = ball; sw.offset = 0.006
+    wrap_text(ball, "1", (0.32, -0.99, 0.37), 0.42, "#f2f0ea")  # the number on the roundel
     hanger(1.0)
     tilt = (0, 0, math.radians(-20))
 elif DESIGN == "flag":
@@ -212,6 +216,31 @@ elif DESIGN == "lights":
         (Gd, lambda e: e["band"](e["Z"], -0.2, -0.12)),
     ], K, rough=0.08, metal=0.1))
     ball.parent = root
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
+elif DESIGN == "purple":
+    # purple sector: a deep purple glossy ball, three white timing lines round the top, a gold band at the waist
+    P, W, Gd = lin("#6b1fc4"), lin("#f4f2ec"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    ball.data.materials.append(paint_mat("paint", [
+        (W, lambda e: e["band"](e["Z"], 0.3, 0.34)),
+        (W, lambda e: e["band"](e["Z"], 0.42, 0.46)),
+        (W, lambda e: e["band"](e["Z"], 0.54, 0.58)),
+        (Gd, lambda e: e["band"](e["Z"], -0.05, 0.05)),
+    ], P, rough=0.08, metal=0.25))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
+elif DESIGN == "safety":
+    # the safety car: a bright yellow ball, a black chequer band round the waist, SC in black on the front
+    Y, K = lin("#f5c313"), lin("#111114")
+    ball = ico(1.0, 5)
+    chk = lambda e: e["math"]("MULTIPLY", e["band"](e["Z"], -0.12, 0.12), e["step"](e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 12.0)),
+        e["math"]("SINE", e["math"]("MULTIPLY", e["Z"], 26.0))), 0.0, 0.02))
+    ball.data.materials.append(paint_mat("paint", [(K, chk)], Y, rough=0.1, metal=0.15))
+    ball.parent = root
+    wrap_text(ball, "SC", (0.34, -0.99, 0.4), 0.55, "#111114")
     hanger(1.0)
     tilt = (0, 0, math.radians(-20))
 else:

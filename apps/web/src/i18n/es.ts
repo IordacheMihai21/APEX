@@ -1548,4 +1548,6 @@ export const ES: Record<string, string> = {
   "The Slick": "El Slick",
   "The Kerb": "El Piano",
   "Lights Out": "Apagado de luces",
+  "Purple Sector": "Sector morado",
+  "The Safety Car": "El coche de seguridad",
 };
