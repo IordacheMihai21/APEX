@@ -1,6 +1,6 @@
 # F1 baubles for the Winter Paddock paddock tree, rendered in Cycles (transparent round them).
 # blender -b -P tools/holiday-tree/build_baubles.py -- <design> <out_dir> [frames]
-#   design: helmet | livery | flag | tyre | kerb | lights | purple | safety ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
+#   design: helmet | livery | flag | tyre | kerb | lights | purple | safety | pole | drs ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
 import bpy, os, bmesh, math, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -94,7 +94,9 @@ def hanger(top_z):
 def wrap_text(ball, body, loc, size, col):
     """Flat text bent onto the sphere: a dense mesh shrink-wrapped onto the glass."""
     bpy.ops.object.text_add(location=loc)
-    t = bpy.context.object; t.data.body = body; t.data.size = size; t.data.extrude = 0.01; t.data.offset = 0.025
+    t = bpy.context.object; t.data.body = body; t.data.size = size; t.data.extrude = 0.0
+    # flat letters, shrink-wrapped then thickened: an extruded text collapses its front and back onto the glass
+    t.data.font = bpy.data.fonts.load("/System/Library/Fonts/Supplemental/Arial Black.ttf")
     t.data.align_x = "CENTER"; t.data.align_y = "CENTER"
     t.rotation_euler = (math.pi / 2, 0, 0)
     t.data.materials.append(plain("txt", col, rough=0.25, coat=1.0))
@@ -107,7 +109,8 @@ def wrap_text(ball, body, loc, size, col):
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.to_mesh(t.data); bm.free()
-    sw = t.modifiers.new("wrap", "SHRINKWRAP"); sw.target = ball; sw.offset = 0.006
+    sw = t.modifiers.new("wrap", "SHRINKWRAP"); sw.target = ball; sw.offset = 0.004
+    so = t.modifiers.new("thick", "SOLIDIFY"); so.thickness = 0.012; so.offset = 1.0
 
 root = bpy.data.objects.new("root", None); sc.collection.objects.link(root)
 
@@ -241,6 +244,24 @@ elif DESIGN == "safety":
     ball.data.materials.append(paint_mat("paint", [(K, chk)], Y, rough=0.1, metal=0.15))
     ball.parent = root
     wrap_text(ball, "SC", (0.34, -0.99, 0.4), 0.55, "#111114")
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
+elif DESIGN == "pole":
+    # pole position: a racing-red ball, a thin white band round the top, P1 in white on the front
+    R, W = lin("#d4141c"), lin("#f4f2ec")
+    ball = ico(1.0, 5)
+    ball.data.materials.append(paint_mat("paint", [(W, lambda e: e["band"](e["Z"], 0.62, 0.68)), (W, lambda e: e["band"](e["Z"], -0.42, -0.36))], R, rough=0.08, metal=0.2))
+    ball.parent = root
+    wrap_text(ball, "P1", (0.34, -0.99, 0.4), 0.55, "#f4f2ec")
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
+elif DESIGN == "drs":
+    # DRS open: a gloss-black ball, a bright green band at the waist, DRS in green on the front
+    K, G = lin("#111114"), lin("#2bd94a")
+    ball = ico(1.0, 5)
+    ball.data.materials.append(paint_mat("paint", [(G, lambda e: e["band"](e["Z"], -0.3, -0.22))], K, rough=0.08, metal=0.3))
+    ball.parent = root
+    wrap_text(ball, "DRS", (0.45, -0.99, 0.32), 0.45, "#2bd94a")
     hanger(1.0)
     tilt = (0, 0, math.radians(-20))
 else:

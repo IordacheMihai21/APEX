@@ -1588,4 +1588,6 @@ export const ES: Record<string, string> = {
   "Watch an ad for one more stop": "Mira un anuncio para una parada más",
   "Test ad: your extra life in {n} s": "Anuncio de prueba: tu vida extra en {n} s",
   "The Safety Car": "El coche de seguridad",
+  "Pole Position": "Pole position",
+  "DRS Open": "DRS abierto",
 };
