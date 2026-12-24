@@ -6,6 +6,12 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-25",
+    title: "Your own car in your Wrapped",
+    body: ["Lapdle Wrapped now shows the car from your garage: its model, its colours, its parts and your race number, on the cards, on your most driven circuit and on the picture you share. Change it in the garage and open your Wrapped again."],
+    links: [["See your Wrapped", "/wrapped"]],
+  },
+  {
     date: "2026-12-24",
     title: "Lapdle Wrapped is now a story",
     body: [

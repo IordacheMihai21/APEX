@@ -7,6 +7,8 @@ import { OUTLINES, type OutlineDetail, loadOutlineDetail } from "../game/outline
 import { canSharePicture } from "./ShareDay";
 import { LANG, t, withLang } from "../i18n";
 import { track } from "../analytics";
+import { DEFAULT_GARAGE, loadGarage } from "../game3d/garage";
+import type { StoryPicture, StoryView } from "../game3d/storyCar";
 
 type Tone = "blue" | "yellow" | "red" | "purple" | "green" | "white" | "night";
 /** each driver type's colour, on its card and on the picture */
@@ -66,6 +68,46 @@ function Days({ on }: { on: string[] }) {
   );
 }
 
+/** the car as it comes, already drawn */
+const STOCK_CAR: Record<StoryView, StoryPicture> = {
+  front: { src: "/cars/story-front.webp", width: 1200, height: 370 },
+  rear: { src: "/cars/story-rear.webp", width: 1200, height: 579 },
+  top: { src: "/cars/story-top.webp", width: 110, height: 286 },
+};
+let drawn: Promise<Record<StoryView, StoryPicture>> | null = null;
+/** the player's own car from the garage, drawn once a visit; as it comes when they haven't changed it, or can't draw it */
+const storyCar = () =>
+  (drawn ??= (async () => {
+    const mine = loadGarage();
+    if (JSON.stringify(mine) === JSON.stringify(DEFAULT_GARAGE)) return STOCK_CAR;
+    try {
+      return await (await import("../game3d/storyCar")).drawStoryCar(mine);
+    } catch {
+      return STOCK_CAR;
+    }
+  })());
+/** null until it's drawn */
+function useStoryCar() {
+  const [car, setCar] = useState<Record<StoryView, StoryPicture> | null>(null);
+  useEffect(() => {
+    let live = true;
+    void storyCar().then((c) => live && setCar(c));
+    return () => void (live = false);
+  }, []);
+  return car;
+}
+function Car({ view }: { view: "front" | "rear" }) {
+  const car = useStoryCar()?.[view];
+  return car ? <img className="wr-car" {...car} alt="" /> : null;
+}
+/** the car from above, its nose along +x, `length` long, in a drawing */
+function CarAbove({ length }: { length: number }) {
+  const car = useStoryCar()?.top;
+  if (!car) return null;
+  const width = (length * car.width) / car.height;
+  return <image href={car.src} width={width} height={length} x={-width / 2} y={-length / 2} transform="rotate(90)" />;
+}
+
 /** The circuit driven most, its lap drawn once, then the car going round at the perfect lap's speeds. */
 function Circuit({ id }: { id: string }) {
   const [detail, setDetail] = useState<OutlineDetail | null>(null);
@@ -85,7 +127,7 @@ function Circuit({ id }: { id: string }) {
       <path className="is-lap" d={detail.line} pathLength={1} stroke="#ffd21f" strokeWidth={9} />
       {!still() && (
         <g>
-          <image href="/cars/story-top.webp" width={34} height={88} x={-17} y={-44} transform="rotate(90)" />
+          <CarAbove length={88} />
           <animateMotion dur="9s" repeatCount="indefinite" rotate="auto" calcMode="linear" keyTimes={detail.keyTimes} keyPoints={detail.keyPoints} path={detail.line} />
         </g>
       )}
@@ -104,7 +146,7 @@ function Corner() {
       <path d="M170 300V260A90 90 0 0 1 260 170H300" stroke="#d90b12" strokeWidth={16} strokeDasharray="17 17" />
       <path d={`${line}C243 125 320 78 420 78H2400`} stroke="#ffd21f" strokeWidth={5} strokeDasharray="14 10" />
       <g transform={still() ? "translate(184 184) rotate(-45)" : undefined}>
-        <image href="/cars/story-top.webp" width={44} height={114} x={-22} y={-57} transform="rotate(90)" />
+        <CarAbove length={114} />
         {!still() && <animateMotion dur="1.5s" begin="0.3s" fill="freeze" rotate="auto" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines="0.1 0.7 0.3 1" path={line} />}
       </g>
     </svg>
@@ -122,7 +164,7 @@ const load = (src: string) =>
 /** The year as a 1080×1920 picture for a story. */
 export async function storyCard(w: W): Promise<Blob> {
   const family = getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim() || "system-ui, sans-serif";
-  const [car] = await Promise.all([load("/cars/story-rear.webp").catch(() => null), document.fonts?.ready]);
+  const [car] = await Promise.all([storyCar().then((c) => load(c.rear.src)).catch(() => null), document.fonts?.ready]);
   const c = document.createElement("canvas");
   c.width = 1080;
   c.height = 1920;
@@ -253,7 +295,7 @@ function cards(w: W, again: () => void): Card[] {
           <Say as="h1">{t("Wrapped")}</Say>
           <p className="wr-year">{w.year}</p>
           {w.firstDay && <p className="wr-line">{t("Your year on Lapdle started on {day}.", { day: fmtDay(w.firstDay) })}</p>}
-          <img className="wr-car" src="/cars/story-front.webp" width={1200} height={370} alt="" />
+          <Car view="front" />
         </>
       ),
     },
@@ -349,7 +391,7 @@ function cards(w: W, again: () => void): Card[] {
           <p className="text-[18px] font-bold">{t("Your driver type")}</p>
           <Say as="h2">{t(w.persona.name)}</Say>
           <p className="wr-line">{t(w.persona.line)}</p>
-          <img className="wr-car" src="/cars/story-rear.webp" width={1200} height={579} alt="" />
+          <Car view="rear" />
         </>
       ),
     },
@@ -402,7 +444,7 @@ export function Wrapped() {
           <p className="relative z-1 mt-5">
             <a className="wr-btn is-main" href={withLang("/")}>{t("Play today")}</a>
           </p>
-          <img className="wr-car" src="/cars/story-front.webp" width={1200} height={370} alt="" />
+          <Car view="front" />
         </div>
       </div>,
       document.body,
