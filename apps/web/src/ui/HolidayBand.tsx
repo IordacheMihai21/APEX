@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { Gift as GiftIcon, Snowflake, Star, UsersThree } from "@phosphor-icons/react";
+import { ArrowRight as ArrowRightIcon, Gift as GiftIcon, Snowflake, Star, UsersThree } from "@phosphor-icons/react";
 import { BAUBLE_DESIGNS, BOXES, type BaubleVote, CHRISTMAS_GP, HOLIDAY_LIVERIES, type Gift, adventDays, adventOpen, boxesSeen, holidayOn, holidaySeason, openNextBox, openVote, paddockBaubles, setHoliday } from "../game/holiday";
 import { COLOURS, grantColour } from "../community";
 import { dateKey } from "../modes/schedule";
@@ -381,12 +381,13 @@ export function HolidayBand() {
 
         {vote && <BaubleVotePoll vote={vote} />}
         {today >= WRAPPED_FROM && (
-          <a href={withLang("/wrapped")} className="flex items-center justify-between gap-4 border border-ink/40 px-4 py-3 hover:bg-graphite">
-            <span className="text-[14px] text-paint">
-              <strong className="wide mr-2 text-ink uppercase">{t("Wrapped 2026")}</strong>
-              {t("Your year on Lapdle, and the driver type you turned out to be.")}
+          <a href={withLang("/wrapped")} className="wr-tile wr-blue">
+            <strong aria-hidden="true">2026</strong>
+            <img src="/cars/story-front.webp" alt="" width={1200} height={370} loading="lazy" />
+            <span className="relative flex items-start justify-between gap-4">
+              <span className="max-w-[24ch] text-[22px] leading-[1.05] font-black [font-stretch:125%]">{t("Your Wrapped is ready")}</span>
+              <ArrowRightIcon aria-hidden="true" weight="bold" className="mt-0.5 shrink-0 text-[24px]" />
             </span>
-            <span aria-hidden="true" className="text-ink">→</span>
           </a>
         )}
         <div className="grid gap-3 md:grid-cols-2">

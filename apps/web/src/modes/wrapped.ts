@@ -5,7 +5,7 @@ import { allDailies, bestMedal } from "./daily";
 import { cornerDoneDays, cornerScore, dayRuns } from "./makeCornerDay";
 
 /**
- * Lapdle Wrapped: the player's year on this device, as a few slides and a picture to share (ui/Wrapped.tsx). Read
+ * Lapdle Wrapped: the player's year on this device, as a story of full-screen cards and a picture to share (ui/Wrapped.tsx). Read
  * only from what the games already keep locally: nothing is sent anywhere.
  */
 export const WRAPPED_FROM = "2026-12-24";
@@ -34,23 +34,30 @@ export interface Wrapped {
   bestStreak: number;
   perfectDays: number;
   firstDay: string | null;
+  /** the days raced, oldest first, for the calendar card */
+  playedOn: string[];
+  /** first and last day of the longest streak */
+  streakFrom: string | null;
+  streakTo: string | null;
   favouriteGame: string | null;
+  /** up to five games, most played first, with the days each was played */
+  topGames: { name: string; days: number }[];
   laps: number;
   poles: number;
   medals: number;
   favouriteCircuit: string | null;
+  favouriteCircuitId: string | null;
   cornerBest: number | null;
   cornerDays: number;
   hardRuns: number;
   persona: Persona;
 }
 
-const mostOf = <T,>(xs: T[]): T | null => {
+/** The values with how often each comes up, most first (the first seen wins a tie). */
+const ranked = <T,>(xs: T[]): [T, number][] => {
   const n = new Map<T, number>();
   for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1);
-  let best: T | null = null;
-  for (const [x, c] of n) if (best === null || c > n.get(best)!) best = x;
-  return best;
+  return [...n].sort((a, b) => b[1] - a[1]);
 };
 const next = (key: string) => {
   const d = new Date(`${key}T12:00:00`);
@@ -63,18 +70,23 @@ export function wrapped(year = 2026): Wrapped {
   const played = [...playedDays()].filter(([k]) => k.startsWith(y)).sort(([a], [b]) => a.localeCompare(b));
   let bestStreak = 0;
   let run = 0;
+  let from: string | null = null;
+  let streakFrom: string | null = null;
+  let streakTo: string | null = null;
   let last: string | null = null;
   for (const [k] of played) {
-    run = last !== null && next(last) === k ? run + 1 : 1;
-    bestStreak = Math.max(bestStreak, run);
+    if (last !== null && next(last) === k) run++;
+    else [run, from] = [1, k];
+    if (run > bestStreak) [bestStreak, streakFrom, streakTo] = [run, from, k];
     last = k;
   }
   const ids = played.flatMap(([, g]) => g);
-  const fav = mostOf(ids.filter((g) => g !== "braking-point")) as GameId | null;
+  const top = ranked(ids.filter((g): g is GameId => g !== "braking-point"));
+  const fav = top[0]?.[0] ?? null;
   const quali = allDailies().filter((r) => r.key.startsWith(y) && !r.archive);
   const medals = quali.map(bestMedal);
   const poles = medals.filter((m) => m === "pole").length;
-  const track = mostOf(quali.map((r) => r.trackId));
+  const track = ranked(quali.map((r) => r.trackId))[0]?.[0] ?? null;
   const wetMedals = quali.filter((r, i) => r.condition === "wet" && medals[i]).length;
   const corner = cornerDoneDays().filter((k) => k.startsWith(y));
   const scores = corner.map((k) => cornerScore(dayRuns(k)));
@@ -100,11 +112,16 @@ export function wrapped(year = 2026): Wrapped {
     bestStreak,
     perfectDays,
     firstDay: played[0]?.[0] ?? null,
+    playedOn: played.map(([k]) => k),
+    streakFrom,
+    streakTo,
+    topGames: top.slice(0, 5).map(([g, n]) => ({ name: game(g).name, days: n })),
     favouriteGame: fav ? game(fav).name : null,
     laps: quali.reduce((a, r) => a + r.laps.length, 0),
     poles,
     medals: medals.filter(Boolean).length,
     favouriteCircuit: track ? (CATALOG.find((c) => c.id === track)?.name ?? null) : null,
+    favouriteCircuitId: track,
     cornerBest: scores.length ? Math.max(...scores) : null,
     cornerDays: corner.length,
     hardRuns,

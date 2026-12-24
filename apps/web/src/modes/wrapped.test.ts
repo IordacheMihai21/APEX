@@ -20,6 +20,9 @@ describe("Lapdle Wrapped", () => {
     expect(w.days).toBe(5);
     expect(w.bestStreak).toBe(3);
     expect(w.firstDay).toBe("2026-10-20");
+    expect(w.playedOn).toHaveLength(5);
+    expect([w.streakFrom, w.streakTo]).toEqual(["2026-10-20", "2026-10-22"]);
+    expect(w.topGames).toEqual([{ name: "Mystery circuit", days: 5 }]);
     expect(w.favouriteGame).toBe("Mystery circuit");
     expect(w.persona.id).toBe("trivia");
   });
@@ -27,6 +30,7 @@ describe("Lapdle Wrapped", () => {
   it("is empty for a device that never played", () => {
     const w = wrapped(2026);
     expect(w.days).toBe(0);
+    expect(w.topGames).toEqual([]);
     expect(w.persona.id).toBe("weekend");
   });
 });
