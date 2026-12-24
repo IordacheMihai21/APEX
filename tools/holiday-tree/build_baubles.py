@@ -1,6 +1,6 @@
 # F1 baubles for the Winter Paddock paddock tree, rendered in Cycles (transparent round them).
 # blender -b -P tools/holiday-tree/build_baubles.py -- <design> <out_dir> [frames]
-#   design: helmet | livery | flag | tyre | kerb | lights | purple | safety | pole | drs ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
+#   design: helmet | livery | flag | tyre | kerb | lights | purple | safety | pole | drs | xmas | trophy ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
 import bpy, os, bmesh, math, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -264,6 +264,29 @@ elif DESIGN == "drs":
     wrap_text(ball, "DRS", (0.45, -0.99, 0.32), 0.45, "#2bd94a")
     hanger(1.0)
     tilt = (0, 0, math.radians(-20))
+elif DESIGN == "xmas":
+    # the Christmas Grand Prix: a pine-green ball with a wavy cap of snow, a red band low down, 25 in white on the front
+    P, W, R = lin("#0f6b3a"), lin("#f4f2ec"), lin("#d4141c")
+    ball = ico(1.0, 5)
+    snow = lambda e: e["step"](e["math"]("ADD", e["Z"], e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 9.0)), 0.06)), 0.72)
+    ball.data.materials.append(paint_mat("paint", [(W, snow), (R, lambda e: e["band"](e["Z"], -0.42, -0.3))], P, rough=0.1, metal=0.2))
+    ball.parent = root
+    wrap_text(ball, "25", (0.34, -0.99, 0.26), 0.55, "#f4f2ec")
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
+elif DESIGN == "trophy":
+    # the winner's trophy: a polished gold ball, a black and white chequer band round the waist
+    Gd, K, W = lin("#e0a526"), lin("#111114"), lin("#f4f2ec")
+    ball = ico(1.0, 5)
+    waist = lambda e: e["band"](e["Z"], -0.24, 0.24)
+    chk = lambda e: e["math"]("MULTIPLY", waist(e), e["step"](e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 9.0)),
+        e["math"]("SINE", e["math"]("MULTIPLY", e["Z"], math.pi / 0.24))), 0.0, 0.02))
+    ball.data.materials.append(paint_mat("paint", [(W, waist), (K, chk)], Gd, rough=0.12, metal=0.75))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
 else:
     raise SystemExit("unknown design " + DESIGN)
 

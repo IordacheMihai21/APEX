@@ -1590,4 +1590,5 @@ export const ES: Record<string, string> = {
   "The Safety Car": "El coche de seguridad",
   "Pole Position": "Pole position",
   "DRS Open": "DRS abierto",
+  "The Trophy": "El trofeo",
 };
