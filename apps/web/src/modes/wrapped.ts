@@ -8,7 +8,7 @@ import { cornerDoneDays, cornerScore, dayRuns } from "./makeCornerDay";
  * Lapdle Wrapped: the player's year on this device, as a few slides and a picture to share (ui/Wrapped.tsx). Read
  * only from what the games already keep locally: nothing is sent anywhere.
  */
-export const WRAPPED_FROM = "2026-12-27";
+export const WRAPPED_FROM = "2026-12-24";
 
 export interface Persona {
   id: "pole" | "iron" | "noline" | "rain" | "corner" | "allrounder" | "trivia" | "pit" | "weekend";

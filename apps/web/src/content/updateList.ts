@@ -6,6 +6,12 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-24",
+    title: "Your Lapdle Wrapped is on the home page",
+    body: ["Wrapped 2026 opens three days early. Find it in the Winter Paddock on the home page: your days raced, longest streak, laps, poles and the kind of driver you turned out to be. Open it on the phone and browser you play on, then share the picture."],
+    links: [["See your Wrapped", "/wrapped"]],
+  },
+  {
     date: "2026-12-23",
     title: "Purple sector on the tree, and a new bauble vote",
     body: [
@@ -75,7 +81,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-14",
     title: "Lapdle Wrapped 2026",
-    body: ["Your year on Lapdle as a few slides: the days you raced, your longest streak, your Daily Quali laps and poles, your best corner and the game you played most, then the kind of driver you turned out to be. Share it as a picture for your story. It reads only what your own device kept; nothing is sent anywhere. From 27 December it is on the home page too."],
+    body: ["Your year on Lapdle as a few slides: the days you raced, your longest streak, your Daily Quali laps and poles, your best corner and the game you played most, then the kind of driver you turned out to be. Share it as a picture for your story. It reads only what your own device kept; nothing is sent anywhere. From 24 December it is on the home page too."],
     links: [["See your Wrapped", "/wrapped"]],
   },
   {
