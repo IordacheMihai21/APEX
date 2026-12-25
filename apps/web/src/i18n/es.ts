@@ -1601,4 +1601,6 @@ export const ES: Record<string, string> = {
   "Pole Position": "Pole position",
   "DRS Open": "DRS abierto",
   "The Trophy": "El trofeo",
+  "Night Race": "Carrera nocturna",
+  "Full Wets": "Lluvia extrema",
 };

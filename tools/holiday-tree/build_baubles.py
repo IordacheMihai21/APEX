@@ -287,6 +287,30 @@ elif DESIGN == "trophy":
     ball.parent = root
     hanger(1.0)
     tilt = (math.radians(8), 0, math.radians(-20))
+elif DESIGN == "night":
+    # the night race: a midnight-blue ball strung with rows of warm floodlights, a gold band at the waist
+    N, L, Gd = lin("#0b1a4a"), lin("#ffe9a8"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    lamps = lambda e: e["step"](e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 12.0)),
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCSINE", e["Z"]), 12.0))), 0.72, 0.04)
+    ball.data.materials.append(paint_mat("paint", [
+        (L, lamps),
+        (Gd, lambda e: e["band"](e["Z"], -0.06, 0.06)),
+    ], N, rough=0.08, metal=0.25))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
+elif DESIGN == "wets":
+    # full wets: a bright blue ball with the tread's slanted white grooves above and below a plain waist
+    B, W = lin("#1467d8"), lin("#f4f2ec")
+    ball = ico(1.0, 5)
+    grooves = lambda e: e["math"]("MULTIPLY", e["step"](e["math"]("ABSOLUTE", e["Z"]), 0.2), e["step"](e["math"]("SINE", e["math"]("ADD",
+        e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 8.0), e["math"]("MULTIPLY", e["math"]("ABSOLUTE", e["Z"]), 9.0))), 0.45, 0.03))
+    ball.data.materials.append(paint_mat("paint", [(W, grooves), (W, lambda e: e["band"](e["Z"], -0.03, 0.03))], B, rough=0.08, metal=0.2))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
 else:
     raise SystemExit("unknown design " + DESIGN)
 

@@ -7,6 +7,15 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 export const UPDATES: Update[] = [
   {
     date: "2026-12-25",
+    title: "The trophy on the tree, and a Christmas Day vote",
+    body: [
+      "The trophy beat the Christmas GP, 7 votes to 5. The gold bauble with the chequered band now hangs on everyone's Winter Paddock tree.",
+      "Today's vote is the night race, midnight blue strung with floodlights, or full wets, bright blue with the tread's white grooves. Vote under the tree on the home page.",
+    ],
+    links: [["Vote for the next bauble", "/"]],
+  },
+  {
+    date: "2026-12-25",
     title: "Your own car in your Wrapped",
     body: ["Lapdle Wrapped now shows the car from your garage: its model, its colours, its parts and your race number, on the cards, on your most driven circuit and on the picture you share. Change it in the garage and open your Wrapped again."],
     links: [["See your Wrapped", "/wrapped"]],
