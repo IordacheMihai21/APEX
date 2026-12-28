@@ -12,6 +12,7 @@ import { type RoundOutcome, SEASON_LAPS, SEASON_ROUNDS, type SeasonStore, curren
 import { CornerTower } from "./ui/CornerTower";
 import { DragSheet } from "./ui/PhoneSheet";
 import { NextToday } from "./ui/NextToday";
+import { KofiButton } from "./ui/Kofi";
 import { ShareDayButton } from "./ui/ShareDay";
 import { ReminderOffer } from "./ui/Reminder";
 import { go } from "./ui/FinishCard";
@@ -909,6 +910,7 @@ function ResultSheet({
           {t("Watch perfect lap")}
         </button>
         <WatchLeader game={game} daily={daily} />
+        <KofiButton />
         <button className={secondaryBtn} onClick={() => onNext(null)}>
           {daily.archive ? t("Archive") : t("Grid")}
         </button>

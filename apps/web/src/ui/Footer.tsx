@@ -94,7 +94,7 @@ export function Footer({ onAction }: { onAction: (a: HubAction) => void }) {
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] md:px-8">
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-steel">
             <span>
-              © {year} {OPERATOR.name || "Lapdle"}
+              © {year} NiorCode
             </span>
             <button className={small} onClick={() => onAction({ kind: "mini", game: "privacy" })}>
               {t("Privacy")}

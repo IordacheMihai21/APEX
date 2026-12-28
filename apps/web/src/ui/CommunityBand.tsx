@@ -1,25 +1,25 @@
-import { DiscordLogo } from "@phosphor-icons/react";
+import { Coffee, DiscordLogo } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import { LANG, t, withLang } from "../i18n";
+import { t, withLang } from "../i18n";
 import { SOCIAL } from "../legal";
+import { KOFI_URL } from "./Kofi";
 
 const SLIDE_MS = 20_000;
-const slide = "w-full shrink-0 snap-start items-center pt-2.5 pb-px";
+const slide = "group flex w-full shrink-0 snap-start items-center justify-center gap-3 px-4 pt-2.5 pb-px md:gap-5";
+const cta = "shrink-0 border border-paint/20 px-3 py-2 text-[14px] font-semibold text-paint group-hover:border-paint/50";
 
 /**
- * At the top of the hub, one at a time like a carousel: the full-set bonus GP, the Discord server, then this month's
- * Championship prize. It moves
+ * At the top of the hub, one at a time like a carousel: Ko-fi, the full-set bonus GP, then the Discord server. It moves
  * on every 20 s, waits while pointed at or focused, and stops once the player swipes or picks a dot.
  * Always there: it has no close button.
  */
 export function CommunityBand() {
   const discord = SOCIAL.find((s) => s.id === "discord");
-  const month = new Date().toLocaleDateString(LANG === "es" ? "es" : "en-GB", { month: "long" });
   const strip = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [hold, setHold] = useState(false);
   const [stopped, setStopped] = useState(false);
-  const names = [t("New: a bonus GP for the full daily set"), ...(discord ? [t("Lapdle is on Discord")] : []), t("{month} Championship prize", { month })];
+  const names = [t("Support Lapdle on Ko-fi"), t("New: a bonus GP for the full daily set"), ...(discord ? [t("Lapdle is on Discord")] : [])];
 
   const show = (i: number) => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -33,7 +33,7 @@ export function CommunityBand() {
 
   return (
     <section
-      aria-label={t("Community and prize")}
+      aria-label={t("Community")}
       className="border-b border-line bg-board"
       onMouseEnter={() => setHold(true)}
       onMouseLeave={() => setHold(false)}
@@ -46,35 +46,34 @@ export function CommunityBand() {
         className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
       >
-        <a href={withLang("/updates")} className={`group flex gap-3 px-4 ${slide}`}>
+        <a href={KOFI_URL} target="_blank" rel="noreferrer" className={slide}>
+          <Coffee weight="fill" className="h-10 w-10 shrink-0 text-ink" aria-hidden="true" />
+          <span className="min-w-0 leading-snug">
+            <span className="block text-[15px] font-semibold text-paint">{names[0]}</span>
+            <span className="block text-[13px] text-steel">{t("Lapdle is free to play. A coffee helps keep the servers running.")}</span>
+          </span>
+          <span className={cta}>{t("Donate")}</span>
+        </a>
+        <a href={withLang("/updates")} className={slide}>
           <span className="wide grid h-10 w-10 shrink-0 place-items-center bg-yellow text-[15px] leading-none text-night" aria-hidden="true">
             +1
           </span>
-          <span className="min-w-0 flex-1 leading-snug">
-            <span className="block text-[15px] font-semibold text-paint">{names[0]}</span>
+          <span className="min-w-0 leading-snug">
+            <span className="block text-[15px] font-semibold text-paint">{names[1]}</span>
             <span className="block text-[13px] text-steel">{t("Finish all five daily games in a day: it counts as two Grands Prix.")}</span>
           </span>
-          <span className="shrink-0 border border-paint/20 px-3 py-2 text-[14px] font-semibold text-paint group-hover:border-paint/50">{t("Details")}</span>
+          <span className={cta}>{t("Details")}</span>
         </a>
         {discord && (
-          <a href={discord.url} target="_blank" rel="noreferrer me" className={`group flex gap-3 px-4 ${slide}`}>
+          <a href={discord.url} target="_blank" rel="noreferrer me" className={slide}>
             <DiscordLogo weight="fill" className="h-10 w-10 shrink-0 text-white" aria-hidden="true" />
-            <span className="min-w-0 flex-1 leading-snug">
-              <span className="block text-[15px] font-semibold text-paint">{names[1]}</span>
+            <span className="min-w-0 leading-snug">
+              <span className="block text-[15px] font-semibold text-paint">{names[2]}</span>
               <span className="block text-[13px] text-steel">{t("First 100 get the First Lapper role")}</span>
             </span>
-            <span className="shrink-0 border border-paint/20 px-3 py-2 text-[14px] font-semibold text-paint group-hover:border-paint/50">{t("Join")}</span>
+            <span className={cta}>{t("Join")}</span>
           </a>
         )}
-        <div className={`grid grid-cols-[1fr_auto_1fr] gap-1.5 px-8 text-center text-[13px] leading-snug max-[399px]:text-[12px] md:gap-3 ${slide}`}>
-          <p className="justify-self-end font-semibold text-balance text-paint md:text-[15px]">{names[names.length - 1]}</p>
-          <span className="wide text-[24px] leading-none text-yellow md:text-[30px]">$25</span>
-          <p className="justify-self-start text-balance">
-            <a href={withLang("/prize-rules")} className="text-steel underline decoration-line underline-offset-4 hover:text-paint">
-              {t("Read the award rules")}
-            </a>
-          </p>
-        </div>
       </div>
       <div className="flex h-6 items-center justify-center">
         {names.length > 1 &&
