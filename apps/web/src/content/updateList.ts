@@ -6,6 +6,81 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-25",
+    title: "The trophy on the tree, and a Christmas Day vote",
+    body: [
+      "The trophy beat the Christmas GP, 7 votes to 5. The gold bauble with the chequered band now hangs on everyone's Winter Paddock tree.",
+      "Today's vote is the night race, midnight blue strung with floodlights, or full wets, bright blue with the tread's white grooves. Vote under the tree on the home page.",
+    ],
+    links: [["Vote for the next bauble", "/"]],
+  },
+  {
+    date: "2026-12-25",
+    title: "Your own car in your Wrapped",
+    body: ["Lapdle Wrapped now shows the car from your garage: its model, its colours, its parts and your race number, on the cards, on your most driven circuit and on the picture you share. Change it in the garage and open your Wrapped again."],
+    links: [["See your Wrapped", "/wrapped"]],
+  },
+  {
+    date: "2026-12-24",
+    title: "Lapdle Wrapped is now a story",
+    body: [
+      "Your year now plays as full-screen cards in the colours of the tyres: every day you raced on a calendar, your longest streak, your most driven circuit with the car lapping it, your top five games, and five red lights before your driver type.",
+      "Tap for the next card, hold to stop on one, or use the arrow keys. It ends on a new picture of your year, ready for your story.",
+    ],
+    links: [["See your Wrapped", "/wrapped"]],
+  },
+  {
+    date: "2026-12-24",
+    title: "Pole position on the tree, and a Christmas Eve vote",
+    body: [
+      "Pole position beat DRS open, 26 votes to 13. The red P1 now hangs on everyone's Winter Paddock tree.",
+      "Today's vote is the Christmas GP, pine green under a cap of snow with a 25, or the trophy, gold with a chequered band. Vote under the tree on the home page.",
+    ],
+    links: [["Vote for the next bauble", "/"]],
+  },
+  {
+    date: "2026-12-24",
+    title: "Your Lapdle Wrapped is on the home page",
+    body: ["Wrapped 2026 opens three days early. Find it in the Winter Paddock on the home page: your days raced, longest streak, laps, poles and the kind of driver you turned out to be. Open it on the phone and browser you play on, then share the picture."],
+    links: [["See your Wrapped", "/wrapped"]],
+  },
+  {
+    date: "2026-12-23",
+    title: "Purple sector on the tree, and a new bauble vote",
+    body: [
+      "Purple sector beat the safety car, 9 votes to 2. The purple bauble now hangs on everyone's Winter Paddock tree.",
+      "Today's vote is pole position, a racing-red P1, or DRS open in green on black. Vote under the tree on the home page.",
+    ],
+    links: [["Vote for the next bauble", "/"]],
+  },
+  {
+    date: "2026-12-22",
+    title: "Lights out on the tree, and a new bauble vote",
+    body: [
+      "The paddock picked lights out over the kerb, 8 votes to 3. The five start lights now hang on everyone's Winter Paddock tree.",
+      "Today's vote is purple sector, the fastest colour on the timing screen, or the safety car in yellow and chequers. Vote under the tree on the home page.",
+    ],
+    links: [["Vote for the next bauble", "/"]],
+  },
+  {
+    date: "2026-12-21",
+    title: "The slick joins the tree, and a new bauble vote",
+    body: [
+      "The paddock picked the slick over the chequered flag, 13 votes to 6. It now hangs on everyone's Winter Paddock tree, next to the livery.",
+      "Today's vote is the kerb, red and white like a candy cane, or lights out, the five start lights. Vote under the tree on the home page.",
+    ],
+    links: [["Vote for the next bauble", "/"]],
+  },
+  {
+    date: "2026-12-17",
+    title: "Vote for the bauble right on the site",
+    body: [
+      "The paddock voted and the livery bauble now hangs on everyone's tree. Today it's the chequered flag or the slick.",
+      "You can now vote under the tree on the home page: tap 1 or 2 and see how the paddock is split. One vote a day, and you can change it until the day ends. Comments under the day's reel still count too. Voting is for players who have played a daily game.",
+    ],
+    links: [["Vote for tomorrow's bauble", "/"]],
+  },
+  {
     date: "2026-12-16",
     title: "Vote a bauble onto everyone's tree",
     body: [
@@ -39,7 +114,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-14",
     title: "Lapdle Wrapped 2026",
-    body: ["Your year on Lapdle as a few slides: the days you raced, your longest streak, your Daily Quali laps and poles, your best corner and the game you played most, then the kind of driver you turned out to be. Share it as a picture for your story. It reads only what your own device kept; nothing is sent anywhere. From 27 December it is on the home page too."],
+    body: ["Your year on Lapdle as a few slides: the days you raced, your longest streak, your Daily Quali laps and poles, your best corner and the game you played most, then the kind of driver you turned out to be. Share it as a picture for your story. It reads only what your own device kept; nothing is sent anywhere. From 24 December it is on the home page too."],
     links: [["See your Wrapped", "/wrapped"]],
   },
   {

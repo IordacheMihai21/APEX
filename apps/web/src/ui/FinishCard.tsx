@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { tomorrowQuali } from "../games/tomorrow";
 import { t, tn } from "../i18n";
 import { playStreak } from "../games/profile";
@@ -41,6 +41,7 @@ export function FinishCard({
   shareText,
   again,
   daily,
+  extra,
   onClose,
 }: {
   game: GoTo;
@@ -56,6 +57,8 @@ export function FinishCard({
   again?: { label: string; onClick: () => void };
   /** a daily puzzle: show the countdown to the next one */
   daily?: string;
+  /** an offer under the message, such as an extra life after a lost daily game */
+  extra?: ReactNode;
   onClose: () => void;
 }) {
   const [left, setLeft] = useState(msToNextDay);
@@ -173,6 +176,7 @@ export function FinishCard({
         </div>
         {message && <p className="mt-2 text-[15px] leading-snug text-paint/80">{message}</p>}
         {friend && <p className="mt-2 text-[14px] text-steel">{t("Your friend got {value}.", { value: friend })}</p>}
+        {extra}
 
         <dl className="mt-5 grid border-y border-line py-3 text-center" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
           {stats.map(([label, v]) => (

@@ -146,17 +146,37 @@ export interface PaddockBauble {
 export const BAUBLE_DESIGNS: Record<string, PaddockBauble> = {
   helmet: { id: "helmet", name: "The Helmet" },
   livery: { id: "livery", name: "The Livery" },
+  flag: { id: "flag", name: "The Chequered Flag" },
+  tyre: { id: "tyre", name: "The Slick" },
+  kerb: { id: "kerb", name: "The Kerb" },
+  lights: { id: "lights", name: "Lights Out" },
+  purple: { id: "purple", name: "Purple Sector" },
+  safety: { id: "safety", name: "The Safety Car" },
+  pole: { id: "pole", name: "Pole Position" },
+  drs: { id: "drs", name: "DRS Open" },
+  xmas: { id: "xmas", name: "Christmas GP" },
+  trophy: { id: "trophy", name: "The Trophy" },
+  night: { id: "night", name: "Night Race" },
+  wets: { id: "wets", name: "Full Wets" },
 };
 /**
- * The daily vote: a reel on Instagram and TikTok shows two baubles, and the one with more comments hangs on everyone's
- * tree the next day. Add a vote for each new reel, and its `won` once the comments are counted.
+ * The bauble vote, on the site only: players tap one of two baubles, and the one with more votes hangs on everyone's
+ * tree. Add a vote for each new pair, and its `won` once it closes (bauble_tally).
  */
 export interface BaubleVote {
   day: string;
   options: [string, string];
   won?: string;
 }
-export const BAUBLE_VOTES: BaubleVote[] = [{ day: "2026-12-16", options: ["helmet", "livery"] }];
+export const BAUBLE_VOTES: BaubleVote[] = [
+  { day: "2026-12-16", options: ["helmet", "livery"], won: "livery" },
+  { day: "2026-12-17", options: ["flag", "tyre"], won: "tyre" },
+  { day: "2026-12-21", options: ["kerb", "lights"], won: "lights" },
+  { day: "2026-12-22", options: ["purple", "safety"], won: "purple" },
+  { day: "2026-12-23", options: ["pole", "drs"], won: "pole" },
+  { day: "2026-12-24", options: ["xmas", "trophy"], won: "trophy" },
+  { day: "2026-12-25", options: ["night", "wets"] },
+];
 /** The baubles the paddock has voted onto the tree so far, oldest first. */
 export const paddockBaubles = (): PaddockBauble[] => BAUBLE_VOTES.flatMap((v) => (v.won ? [BAUBLE_DESIGNS[v.won]] : []));
 /** The vote that's open now: the latest one without a winner. */

@@ -3,6 +3,7 @@ import { t, turnName } from "../i18n";
 import { CATALOG } from "../game/catalog";
 import INDEX from "../game/corners/index.json";
 import { load, save, seeded } from "./circuits";
+import { extraLives } from "../games/extraLife";
 import { dailyNumber, dateKey, qualifyingDay, raceWeek } from "./daily";
 import type { Outcome, RunScore } from "./makeCorner";
 
@@ -113,7 +114,9 @@ interface Record_ {
 const loadRec = () => load<Record_>(KEY, { days: {}, practice: 0 });
 
 export const dayRuns = (key = dateKey()) => loadRec().days[key] ?? [];
-export const cornerDone = (runs: RunRecord[]) => runs.length >= RUNS_PER_DAY;
+/** Today's runs: three, and a fourth after an extra life. */
+export const runsAllowed = (key = dateKey()) => RUNS_PER_DAY + extraLives("make-the-corner", key);
+export const cornerDone = (runs: RunRecord[], key = dateKey()) => runs.length >= runsAllowed(key);
 /** The day's score: its best run. */
 export const cornerScore = (runs: RunRecord[]) => runs.reduce((a, r) => Math.max(a, r.points), 0);
 export const bestRun = (runs: RunRecord[]) => runs.reduce<RunRecord | null>((a, r) => (!a || r.points > a.points ? r : a), null);
@@ -124,7 +127,7 @@ const round1 = (x: number | null) => (x === null ? null : Math.round(x * 10) / 1
 export function recordRun(s: RunScore, key = dateKey(), hard?: boolean): RunRecord[] {
   const rec = loadRec();
   const runs = rec.days[key] ?? [];
-  if (cornerDone(runs)) return runs;
+  if (cornerDone(runs, key)) return runs;
   const next = [...runs, { points: s.points, outcome: s.outcome, brakeM: round1(s.brakeM), speedKmh: round1(s.speedKmh), throttleM: round1(s.throttleM), ...(hard && { hard }) }];
   save(KEY, { ...rec, days: { ...rec.days, [key]: next } });
   return next;
@@ -137,7 +140,7 @@ export function recordCornerPractice() {
 
 export const cornerDoneDays = () =>
   Object.entries(loadRec().days)
-    .filter(([, r]) => cornerDone(r))
+    .filter(([k, r]) => cornerDone(r, k))
     .map(([k]) => k);
 
 export function cornerStats() {

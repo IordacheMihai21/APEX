@@ -19,7 +19,7 @@ import { track } from "../analytics";
 import { standalone } from "../install";
 import { reminderPlayed } from "../reminder";
 import { roadPlayed } from "../community";
-import { recordGame } from "../online";
+import { countRetry, recordGame } from "../online";
 import { LANG } from "../i18n";
 import { dateKey } from "../modes/daily";
 import { playedDays } from "./profile";
@@ -95,7 +95,18 @@ export function challengeLap(circuit: string, beat: boolean) {
 }
 
 /** A game was finished (its result saved now or in this render), so today's set counts it. */
+const finishedThisVisit = new Set<string>();
+
+/** A daily game lost: out of tries, unsolved or with no medal, the moment an extra life would be offered. */
+export const missedDaily = (r: Props): boolean =>
+  r.solved === false || r.won === false || r.medal === "none" || r.penalty === true || r.score === "retired" || r.score === "0";
+
 export function gameFinished(game: Tracked, mode: Mode, result: Props = {}) {
+  // retry demand for a rewarded "extra life": a go again in the same visit, or a daily game lost
+  const key = `${game}/${mode}`;
+  countRetry(dateKey(), game, mode, finishedThisVisit.has(key) ? "again" : "first");
+  finishedThisVisit.add(key);
+  if (mode === "daily" && missedDaily(result)) countRetry(dateKey(), game, mode, "missed");
   // a tick later: some games save their result in a state updater, which runs after the click
   setTimeout(() => {
     const { done, total } = todayProgress();

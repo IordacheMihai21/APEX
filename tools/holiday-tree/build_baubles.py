@@ -1,6 +1,6 @@
 # F1 baubles for the Winter Paddock paddock tree, rendered in Cycles (transparent round them).
 # blender -b -P tools/holiday-tree/build_baubles.py -- <design> <out_dir> [frames]
-#   design: helmet | livery ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
+#   design: helmet | livery | flag | tyre | kerb | lights | purple | safety | pole | drs | xmas | trophy ; frames: 1 = a still (bauble.png), N = a turntable (f0001.png ...)
 import bpy, os, bmesh, math, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -91,6 +91,27 @@ def hanger(top_z):
     bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=3, location=(0, 0, top_z + 1.7))
     bpy.context.object.data.materials.append(plain("thread", "#d8c79a", rough=0.6))
 
+def wrap_text(ball, body, loc, size, col):
+    """Flat text bent onto the sphere: a dense mesh shrink-wrapped onto the glass."""
+    bpy.ops.object.text_add(location=loc)
+    t = bpy.context.object; t.data.body = body; t.data.size = size; t.data.extrude = 0.0
+    # flat letters, shrink-wrapped then thickened: an extruded text collapses its front and back onto the glass
+    t.data.font = bpy.data.fonts.load("/System/Library/Fonts/Supplemental/Arial Black.ttf")
+    t.data.align_x = "CENTER"; t.data.align_y = "CENTER"
+    t.rotation_euler = (math.pi / 2, 0, 0)
+    t.data.materials.append(plain("txt", col, rough=0.25, coat=1.0))
+    t.parent = root
+    bpy.context.view_layer.objects.active = t; t.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    bm = bmesh.new(); bm.from_mesh(t.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=4, use_grid_fill=False)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(t.data); bm.free()
+    sw = t.modifiers.new("wrap", "SHRINKWRAP"); sw.target = ball; sw.offset = 0.004
+    so = t.modifiers.new("thick", "SOLIDIFY"); so.thickness = 0.012; so.offset = 1.0
+
 root = bpy.data.objects.new("root", None); sc.collection.objects.link(root)
 
 if DESIGN == "helmet":
@@ -135,23 +156,161 @@ elif DESIGN == "livery":
         (K, lambda e: e["math"]("SUBTRACT", 1.0, e["step"](e["Z"], -0.55))),
     ], R, rough=0.12, metal=0.25))
     ball.parent = root
-    # the number on the roundel
-    bpy.ops.object.text_add(location=(0.32, -0.99, 0.37))
-    t = bpy.context.object; t.data.body = "1"; t.data.size = 0.42; t.data.extrude = 0.01; t.data.offset = 0.025
-    t.data.align_x = "CENTER"; t.data.align_y = "CENTER"
-    t.rotation_euler = (math.pi / 2, 0, 0)
-    t.data.materials.append(plain("num", "#f2f0ea", rough=0.25, coat=1.0))
-    t.parent = root
-    # bend the flat number onto the sphere: a dense mesh shrink-wrapped onto the glass
-    bpy.context.view_layer.objects.active = t; t.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    bm = bmesh.new(); bm.from_mesh(t.data)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=4, use_grid_fill=True)
-    bm.to_mesh(t.data); bm.free()
-    sw = t.modifiers.new("wrap", "SHRINKWRAP"); sw.target = ball; sw.offset = 0.006
+    wrap_text(ball, "1", (0.32, -0.99, 0.37), 0.42, "#f2f0ea")  # the number on the roundel
     hanger(1.0)
     tilt = (0, 0, math.radians(-20))
+elif DESIGN == "flag":
+    # the chequered flag as a glass bauble: black and white squares, a gold band round the middle
+    W, K, Gd = lin("#f4f2ec"), lin("#111114"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    chk = lambda e: e["step"](e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 7.0)),
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCSINE", e["Z"]), 7.0))), 0.0, 0.02)
+    ball.data.materials.append(paint_mat("paint", [
+        (K, chk),
+        (Gd, lambda e: e["band"](e["Z"], -0.06, 0.06)),
+    ], W, rough=0.1, metal=0.2))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(12), 0, math.radians(-20))
+elif DESIGN == "tyre":
+    # a slick as an ornament: black rubber, a red soft-compound ring on the sidewall, a gold wheel rim
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.6, minor_radius=0.4, major_segments=96, minor_segments=48, rotation=(math.pi / 2, 0, 0))
+    tyre = bpy.context.object
+    for f in tyre.data.polygons: f.use_smooth = True
+    R, Kr = lin("#d81e2c"), lin("#16161a")
+    # object coords before the rotation: the sidewall faces local +-Z, the ring sits at a fixed distance from the axis
+    rad = lambda e: e["math"]("SQRT", e["math"]("ADD", e["math"]("POWER", e["X"], 2.0), e["math"]("POWER", e["Y"], 2.0)))
+    tyre.data.materials.append(paint_mat("rubber", [
+        (R, lambda e: e["math"]("MULTIPLY", e["band"](rad(e), 0.86, 0.9), e["step"](e["math"]("ABSOLUTE", e["Z"]), 0.3))),
+    ], Kr, rough=0.55, metal=0.0, coat=0.3))
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.34, depth=0.5, vertices=64, rotation=(math.pi / 2, 0, 0))
+    rim = bpy.context.object; rim.data.materials.append(plain("rim", "#c9a646", rough=0.2, metal=1.0))
+    bv = rim.modifiers.new("b", "BEVEL"); bv.width = 0.03; bv.segments = 3
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.09, depth=0.56, vertices=6, rotation=(math.pi / 2, 0, 0))
+    nut = bpy.context.object; nut.data.materials.append(plain("nut", "#d81e2c", rough=0.3, metal=0.6))
+    for o in (tyre, rim, nut): o.parent = root
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-28))
+elif DESIGN == "kerb":
+    # a kerb as a glass bauble: red and white stripes spiralling round it like a candy cane, a gold band at the waist
+    R, W, Gd = lin("#d4162a"), lin("#f4f2ec"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    stripe = lambda e: e["step"](e["math"]("SINE", e["math"]("ADD", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 5.0),
+        e["math"]("MULTIPLY", e["Z"], 5.0))), 0.0, 0.02)
+    ball.data.materials.append(paint_mat("paint", [
+        (R, stripe),
+        (Gd, lambda e: e["band"](e["Z"], -0.05, 0.05)),
+    ], W, rough=0.1, metal=0.2))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
+elif DESIGN == "lights":
+    # the start lights as a bauble: a black glossy ball, a row of five red lights across the front, a gold band below
+    K, R, Gd = lin("#0e0e12"), lin("#ff2a1e"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    def dot(cx, cz):
+        return lambda e: e["math"]("MULTIPLY", e["math"]("SUBTRACT", 1.0, e["step"](e["math"]("SQRT", e["math"]("ADD",
+            e["math"]("POWER", e["math"]("SUBTRACT", e["X"], cx), 2.0), e["math"]("POWER", e["math"]("SUBTRACT", e["Z"], cz), 2.0))), 0.11)),
+            e["math"]("SUBTRACT", 1.0, e["step"](e["Y"], 0.0)))
+    # the camera looks along +Y at the -Y face; the root turns -20 degrees, so the row is shifted to face the lens
+    row = [(math.sin(math.radians(a + 20)), 0.2) for a in (-40, -20, 0, 20, 40)]
+    ball.data.materials.append(paint_mat("paint", [(R, dot(x, z)) for x, z in row] + [
+        (Gd, lambda e: e["band"](e["Z"], -0.2, -0.12)),
+    ], K, rough=0.08, metal=0.1))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
+elif DESIGN == "purple":
+    # purple sector: a deep purple glossy ball, three white timing lines round the top, a gold band at the waist
+    P, W, Gd = lin("#6b1fc4"), lin("#f4f2ec"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    ball.data.materials.append(paint_mat("paint", [
+        (W, lambda e: e["band"](e["Z"], 0.3, 0.34)),
+        (W, lambda e: e["band"](e["Z"], 0.42, 0.46)),
+        (W, lambda e: e["band"](e["Z"], 0.54, 0.58)),
+        (Gd, lambda e: e["band"](e["Z"], -0.05, 0.05)),
+    ], P, rough=0.08, metal=0.25))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
+elif DESIGN == "safety":
+    # the safety car: a bright yellow ball, a black chequer band round the waist, SC in black on the front
+    Y, K = lin("#f5c313"), lin("#111114")
+    ball = ico(1.0, 5)
+    chk = lambda e: e["math"]("MULTIPLY", e["band"](e["Z"], -0.12, 0.12), e["step"](e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 12.0)),
+        e["math"]("SINE", e["math"]("MULTIPLY", e["Z"], 26.0))), 0.0, 0.02))
+    ball.data.materials.append(paint_mat("paint", [(K, chk)], Y, rough=0.1, metal=0.15))
+    ball.parent = root
+    wrap_text(ball, "SC", (0.34, -0.99, 0.4), 0.55, "#111114")
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
+elif DESIGN == "pole":
+    # pole position: a racing-red ball, a thin white band round the top, P1 in white on the front
+    R, W = lin("#d4141c"), lin("#f4f2ec")
+    ball = ico(1.0, 5)
+    ball.data.materials.append(paint_mat("paint", [(W, lambda e: e["band"](e["Z"], 0.62, 0.68)), (W, lambda e: e["band"](e["Z"], -0.42, -0.36))], R, rough=0.08, metal=0.2))
+    ball.parent = root
+    wrap_text(ball, "P1", (0.34, -0.99, 0.4), 0.55, "#f4f2ec")
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
+elif DESIGN == "drs":
+    # DRS open: a gloss-black ball, a bright green band at the waist, DRS in green on the front
+    K, G = lin("#111114"), lin("#2bd94a")
+    ball = ico(1.0, 5)
+    ball.data.materials.append(paint_mat("paint", [(G, lambda e: e["band"](e["Z"], -0.3, -0.22))], K, rough=0.08, metal=0.3))
+    ball.parent = root
+    wrap_text(ball, "DRS", (0.45, -0.99, 0.32), 0.45, "#2bd94a")
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
+elif DESIGN == "xmas":
+    # the Christmas Grand Prix: a pine-green ball with a wavy cap of snow, a red band low down, 25 in white on the front
+    P, W, R = lin("#0f6b3a"), lin("#f4f2ec"), lin("#d4141c")
+    ball = ico(1.0, 5)
+    snow = lambda e: e["step"](e["math"]("ADD", e["Z"], e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 9.0)), 0.06)), 0.72)
+    ball.data.materials.append(paint_mat("paint", [(W, snow), (R, lambda e: e["band"](e["Z"], -0.42, -0.3))], P, rough=0.1, metal=0.2))
+    ball.parent = root
+    wrap_text(ball, "25", (0.34, -0.99, 0.26), 0.55, "#f4f2ec")
+    hanger(1.0)
+    tilt = (0, 0, math.radians(-20))
+elif DESIGN == "trophy":
+    # the winner's trophy: a polished gold ball, a black and white chequer band round the waist
+    Gd, K, W = lin("#e0a526"), lin("#111114"), lin("#f4f2ec")
+    ball = ico(1.0, 5)
+    waist = lambda e: e["band"](e["Z"], -0.24, 0.24)
+    chk = lambda e: e["math"]("MULTIPLY", waist(e), e["step"](e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 9.0)),
+        e["math"]("SINE", e["math"]("MULTIPLY", e["Z"], math.pi / 0.24))), 0.0, 0.02))
+    ball.data.materials.append(paint_mat("paint", [(W, waist), (K, chk)], Gd, rough=0.12, metal=0.75))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
+elif DESIGN == "night":
+    # the night race: a midnight-blue ball strung with rows of warm floodlights, a gold band at the waist
+    N, L, Gd = lin("#0b1a4a"), lin("#ffe9a8"), lin("#d9a93a")
+    ball = ico(1.0, 5)
+    lamps = lambda e: e["step"](e["math"]("MULTIPLY",
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 12.0)),
+        e["math"]("SINE", e["math"]("MULTIPLY", e["math"]("ARCSINE", e["Z"]), 12.0))), 0.72, 0.04)
+    ball.data.materials.append(paint_mat("paint", [
+        (L, lamps),
+        (Gd, lambda e: e["band"](e["Z"], -0.06, 0.06)),
+    ], N, rough=0.08, metal=0.25))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
+elif DESIGN == "wets":
+    # full wets: a bright blue ball with the tread's slanted white grooves above and below a plain waist
+    B, W = lin("#1467d8"), lin("#f4f2ec")
+    ball = ico(1.0, 5)
+    grooves = lambda e: e["math"]("MULTIPLY", e["step"](e["math"]("ABSOLUTE", e["Z"]), 0.2), e["step"](e["math"]("SINE", e["math"]("ADD",
+        e["math"]("MULTIPLY", e["math"]("ARCTAN2", e["X"], e["Y"]), 8.0), e["math"]("MULTIPLY", e["math"]("ABSOLUTE", e["Z"]), 9.0))), 0.45, 0.03))
+    ball.data.materials.append(paint_mat("paint", [(W, grooves), (W, lambda e: e["band"](e["Z"], -0.03, 0.03))], B, rough=0.08, metal=0.2))
+    ball.parent = root
+    hanger(1.0)
+    tilt = (math.radians(8), 0, math.radians(-20))
 else:
     raise SystemExit("unknown design " + DESIGN)
 
@@ -183,6 +342,7 @@ sc.cycles.samples = 64 if FRAMES > 1 else 160; sc.cycles.use_denoising = True
 sc.view_settings.view_transform = "AgX"
 sc.view_settings.look = "AgX - Punchy"
 try:
+    if os.environ.get("CPU") == "1": raise RuntimeError("CPU=1")  # when the GPU is out of memory
     pr = bpy.context.preferences.addons["cycles"].preferences
     pr.compute_device_type = "METAL"; pr.get_devices()
     for d in pr.devices: d.use = True
