@@ -313,7 +313,6 @@ export function Press() {
   const assets: [string, string][] = [
     ["/icon-512.png", "Logo (512 × 512, PNG)"],
     ["/og.png", "Cover image (1200 × 630, PNG)"],
-    ["/yas-marina-night.jpg", "Yas Marina at night, the 3D lap (JPG)"],
   ];
   return (
     <Page>
@@ -326,7 +325,7 @@ export function Press() {
       </header>
 
       <Section title="In one line">
-        <p>Lapdle is a free daily set of Formula 1 games in the browser: draw the racing line round a real circuit and chase the perfect lap, then name the mystery circuit, nail a pit stop and more. No account, no download.</p>
+        <p>Lapdle is a free daily set of racing games in the browser: draw the racing line round a real circuit and chase the perfect lap, then name the mystery circuit, nail a pit stop and more. No account, no download.</p>
       </Section>
 
       <Section title="Fact sheet">

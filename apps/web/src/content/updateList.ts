@@ -125,7 +125,7 @@ export const UPDATES: Update[] = [
       "The Advent Garage opens a box for each day you play a daily game from 18 to 31 December: six holiday liveries for your car (Evergreen, Frost, Ugly Sweater, Midnight and, in box 10, the Christmas Special), three line colours and some F1 races that ran at Christmas and New Year. Miss a day and you lose nothing: the next day you play opens the next box.",
       "Send a friend a gift lap: when they play, you both get the Candy Cane livery. And on Christmas Day, the Daily Quali is the Christmas Grand Prix.",
     ],
-    links: [["Play today's Daily Quali", "/daily"]],
+    links: [["Play today's Daily Quali", "/?play=daily"]],
   },
   {
     date: "2026-12-11",

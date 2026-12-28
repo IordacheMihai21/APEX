@@ -193,6 +193,22 @@ export function TriviaQuiz({ id }: { id: string }) {
         </p>
       </Section>
 
+      <Section title="Answers explained">
+        <details>
+          <summary className="cursor-pointer py-1 text-paint">Show all {qs.length} answers for {c.name}</summary>
+          <ol className="mt-3 space-y-3">
+            {qs.map((q, i) => (
+              <li key={i}>
+                <span className="block text-steel">
+                  {i + 1}. {q.prompt}
+                </span>
+                {q.explain}
+              </li>
+            ))}
+          </ol>
+        </details>
+      </Section>
+
       <Section title="More quizzes">
         <ul className="flex flex-wrap gap-x-5 gap-y-2">
           {CIRCUITS.filter((x) => x.id !== id).map((x) => (
