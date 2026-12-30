@@ -15,7 +15,8 @@ export function HolidayLights({ className = "", count = 40 }: { className?: stri
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = setInterval(() => {
-      if (document.documentElement.dataset.theme === "holiday" && !document.hidden) setStep((s) => s + 1);
+      const page = document.documentElement;
+      if (page.dataset.theme === "holiday" && !document.hidden && !page.classList.contains("full-3d")) setStep((s) => s + 1);
     }, 6500);
     return () => clearInterval(id);
   }, []);

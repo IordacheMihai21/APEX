@@ -78,10 +78,11 @@ export function groundOf(terrain: Terrain, line: [number, number][], street = fa
     return s / (2 * w + 1);
   });
   const CELL = 30;
-  const cells = new Map<string, number[]>();
+  const cells = new Map<number, number[]>();
+  const cell = (a: number, b: number) => (a + 5000) * 10000 + b + 5000;
   line.forEach(([x, y], i) => {
     if (Math.abs(x) > Terrain.half + 200 || Math.abs(y) > Terrain.half + 200) return;
-    const key = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+    const key = cell(Math.floor(x / CELL), Math.floor(y / CELL));
     const l = cells.get(key);
     if (l) l.push(i);
     else cells.set(key, [i]);
@@ -94,7 +95,7 @@ export function groundOf(terrain: Terrain, line: [number, number][], street = fa
     const r = Math.ceil(FLAT_TO / CELL);
     for (let a = -r; a <= r; a++)
       for (let b = -r; b <= r; b++)
-        for (const i of cells.get(`${gx + a},${gy + b}`) ?? []) {
+        for (const i of cells.get(cell(gx + a, gy + b)) ?? []) {
           const d = (line[i][0] - x) ** 2 + (line[i][1] - y) ** 2;
           if (d < bd) {
             bd = d;

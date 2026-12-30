@@ -1,7 +1,6 @@
 /**
  * The 3D car of the games: "F1 2026 concept (polygon model)" by Qvist Designs, CC BY 4.0
- * (https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42), with the steering
- * wheel of "AM26 - F1 25/F1 2026 DLC" by DeX, CC BY 4.0 (https://skfb.ly/pKNCK).
+ * (https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42).
  *
  * The download is one CAD shell, exported as eleven 65k-vertex chunks. It has no UVs, one grey material and plain
  * normals. Its separate pieces are found by shared vertex positions:
@@ -21,28 +20,26 @@
  *
  * Frame: metres, Y up, nose towards -Z, the middle of the wheelbase at the origin, the ground at y = 0. The front
  * wheels are wheel-FL / wheel-FR, about their hubs.
- * Materials: body (its paint zones are drawn by the game's shader), light (rain light), mirror, exhaust, tyre, rim. The steering wheel's own
- * materials come along with it, under the node "steer".
+ * Materials: body (its paint zones are drawn by the game's shader), light (rain light), mirror, exhaust, tyre, rim. The
+ * steering wheel and the driver are made in the game (apps/web/src/game3d/cockpit.ts).
  * Root extras: cockpit cameras in the game frame.
  *
- * Inputs (not in git): marketing/models/f1_2026_concept_polygon_model/scene.gltf (from the Sketchfab page above) and
- * marketing/models/am26-steering-wheel/am26-steering-wheel.glb (from LibreCorsa's scripts/cars/sources).
+ * Input (not in git): marketing/models/f1_2026_concept_polygon_model/scene.gltf (from the Sketchfab page above).
  * Outputs: apps/web/src/game3d/car-f1.glb and car-f1-lite.glb.
  * Usage: npm run build:car-f1
  */
 import { resolve } from "node:path";
 import { statSync } from "node:fs";
-import { Document, type Material, type Node, NodeIO } from "@gltf-transform/core";
+import { Document, type Material, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { copyToDocument, dedup, meshopt, prune, unpartition, weld } from "@gltf-transform/functions";
+import { dedup, meshopt, prune, unpartition, weld } from "@gltf-transform/functions";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 
 const root = resolve(import.meta.dirname, "../../..");
 const SRC = resolve(root, "marketing/models/f1_2026_concept_polygon_model/scene.gltf");
-const STEER = resolve(root, "marketing/models/am26-steering-wheel/am26-steering-wheel.glb");
 const OUT = resolve(root, "apps/web/src/game3d");
 
-/** Where the steering wheel's source puts the front axle (its frame: +X left, +Z forward); the body is placed to match */
+/** the front axle in the rig frame (+X left, +Z forward), which the paint zones are drawn in */
 const FRONT_AXLE_Z = 1.5045;
 /** tyre / rim boundary, metres from the axle */
 const TYRE_MIN_RADIUS = 0.25;
@@ -132,8 +129,8 @@ const other = rest.filter((p) => !mirrors.includes(p) && p !== exhaust);
 console.log(`pieces: body ${body.tris.length}, wheels ${wheelPieces.map((w) => w.tris.length).join("/")}, mirrors ${mirrors.length}, exhaust ${exhaust ? "yes" : "no"}, other ${other.length}`);
 
 // ---------------------------------------------------------------------------------------------------------------
-// Frames. "rig": metres, +X left, +Y up, +Z forward, the front axle at FRONT_AXLE_Z (the zones and the steering
-// wheel are in it). "game": a half turn of the rig about Y, the middle of the wheelbase at the origin.
+// Frames. "rig": metres, +X left, +Y up, +Z forward, the front axle at FRONT_AXLE_Z (the zones
+// are in it). "game": a half turn of the rig about Y, the middle of the wheelbase at the origin.
 // ---------------------------------------------------------------------------------------------------------------
 const cx = (p: Piece) => (p.min[0] + p.max[0]) / 2;
 const xs = wheelPieces.map(cx).sort((a, b) => a - b);
@@ -154,6 +151,27 @@ for (let i = 0; i < nv; i++) {
   const l = Math.hypot(d[0], d[1], d[2]) || 1;
   rigN.set([d[0] / l, d[1] / l, d[2] / l], 3 * i);
 }
+// the sidepods' mouths: the model's are slits, the 2026 cars' about half as tall again. The lower lip comes down by DROP,
+// the bodywork under it closing up smoothly and the duct behind narrowing back to what it was
+const DROP = 0.045;
+const ease = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const lowered = (x: number, y: number, z: number) =>
+  y - DROP * (y < 0.49 ? ease(0.2, 0.49, y) : 1 - ease(0.49, 0.575, y)) * (1 - ease(0.57, 0.86, Math.abs(x))) * ease(-0.35, 0.15, z) * (1 - ease(0.7, 1.05, z));
+for (const p of [body, ...other])
+  for (const i of new Set(p.tris.flatMap((t) => [I[3 * t], I[3 * t + 1], I[3 * t + 2]]))) {
+    const [x, y, z] = rig.subarray(3 * i, 3 * i + 3);
+    const e = 1e-4;
+    const [fx, fy, fz] = [lowered(x + e, y, z) - lowered(x - e, y, z), lowered(x, y + e, z) - lowered(x, y - e, z), lowered(x, y, z + e) - lowered(x, y, z - e)].map((d) => d / (2 * e));
+    rig[3 * i + 1] = lowered(x, y, z);
+    const ny = rigN[3 * i + 1] / fy;
+    const n = [rigN[3 * i] - fx * ny, ny, rigN[3 * i + 2] - fz * ny];
+    const l = Math.hypot(n[0], n[1], n[2]) || 1;
+    rigN.set(n.map((v) => v / l), 3 * i);
+  }
+
 /** rig to game: the half turn and the shift */
 const game = (x: number, y: number, z: number): [number, number, number] => [-x, y, MID - z];
 
@@ -310,12 +328,11 @@ async function build(file: string, budget: typeof FULL) {
   const car = doc.createNode("car").setExtras({
     source: {
       body: 'This work is based on "F1 2026 concept (polygon model)" by Qvist_designs, CC BY 4.0',
-      steeringWheel: '"AM26 - F1 25/F1 2026 DLC" by DeX, CC BY 4.0 (steering wheel only)',
     },
     tyreRadius,
     // the zone shader works in the rig frame: rig = (-x, y, rigMid - z)
     rigMid: MID,
-    // the cockpit eye and a camera over the airbox, from the steering wheel's source, in the game frame
+    // the cockpit eye and a camera over the airbox, in the game frame
     cameras: { cockpit: game(0, 0.74, 0), tcam: game(0.09, 1.06, -0.36) },
   });
   sceneNode.addChild(car);
@@ -396,17 +413,6 @@ async function build(file: string, budget: typeof FULL) {
     node.addChild(doc.createNode(`rim-${w.id}`).setMesh(meshOf(`rim-${w.id}`, w.rim, M.rim, w.hub, budget.rim)));
     car.addChild(node);
   }
-
-  // the steering wheel, from its source's STEER_BASE (rig frame), under a node that turns the rig into the game frame
-  const steerDoc = await io.read(STEER);
-  const steerBase = steerDoc.getRoot().listNodes().find((n) => n.getName() === "STEER_BASE");
-  if (!steerBase) throw new Error("no STEER_BASE in the steering wheel source");
-  const map = copyToDocument(doc, steerDoc, [steerBase]);
-  const copied = map.get(steerBase) as Node;
-  copied.setName("steer");
-  const frame = doc.createNode("steer-frame").setRotation([0, 1, 0, 0]).setTranslation([0, 0, MID]);
-  frame.addChild(copied);
-  car.addChild(frame);
 
   await doc.transform(unpartition(), weld({}), dedup(), prune(), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
   await io.write(file, doc);

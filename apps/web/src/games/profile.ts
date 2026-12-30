@@ -6,7 +6,7 @@
  * finished; a "perfect day" is the whole set.
  */
 import { dateKey } from "../modes/daily";
-import { DAILY_SET, type GameId } from "./registry";
+import { GAMES, type GameId, dailySet } from "./registry";
 import { restoredDays } from "../online";
 import { brakingDoneDays } from "../modes/braking";
 
@@ -28,10 +28,10 @@ const previous = (key: string) => {
   return dateKey(d);
 };
 
-/** Which games of the daily set were finished on each day. */
+/** Which daily games were finished on each day: those of the set, and those that were or will be in it. */
 export function playedDays(): Map<string, (GameId | "braking-point")[]> {
   const days = new Map<string, (GameId | "braking-point")[]>();
-  for (const g of DAILY_SET)
+  for (const g of GAMES.filter((x) => x.inDailySet))
     for (const day of g.doneDays?.() ?? []) {
       const list = days.get(day) ?? [];
       list.push(g.id);
@@ -49,6 +49,10 @@ export function playedDays(): Map<string, (GameId | "braking-point")[]> {
   return days;
 }
 
+/** Whether a day's games make that day's whole set (before 17 October Braking Point stands in for Make the corner). */
+export const fullSet = (day: string, games: (GameId | "braking-point")[]) =>
+  dailySet(day).every((g) => games.includes(g.id) || (g.id === "make-the-corner" && games.includes("braking-point")));
+
 /** From this day a full daily set scores a second Grand Prix (the server's championship() uses the same date). */
 export const SET_BONUS_FROM = "2026-12-10";
 
@@ -56,7 +60,7 @@ export const SET_BONUS_FROM = "2026-12-10";
 export function monthGps(today = dateKey()): number {
   let n = 0;
   for (const [day, games] of playedDays())
-    if (day.slice(0, 7) === today.slice(0, 7) && day <= today) n += day >= SET_BONUS_FROM && DAILY_SET.every((g) => games.includes(g.id)) ? 2 : 1;
+    if (day.slice(0, 7) === today.slice(0, 7) && day <= today) n += day >= SET_BONUS_FROM && fullSet(day, games) ? 2 : 1;
   return n;
 }
 
@@ -79,6 +83,6 @@ export function playStreak(today = dateKey()): PlayStreak {
     last = d;
   }
 
-  const perfectDays = [...days.values()].filter((ids) => ids.length >= DAILY_SET.length).length;
+  const perfectDays = [...days].filter(([day, games]) => fullSet(day, games)).length;
   return { current, best: Math.max(best, current), playedToday, daysPlayed: days.size, perfectDays };
 }

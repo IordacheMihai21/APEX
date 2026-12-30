@@ -1,4 +1,9 @@
 import {
+  MagnifyingGlass,
+  ArrowBendUpRight,
+  Camera,
+  Eyedropper,
+  Lock as PhLock,
   ArrowCounterClockwise,
   ArrowDown,
   ArrowUp,
@@ -15,11 +20,15 @@ import {
   List,
   MapTrifold,
   Palette,
+  Pause as PhPause,
+  Play as PhPlay,
   Question,
   Minus as PhMinus,
   Plus as PhPlus,
   ShareNetwork,
+  Path,
   SpeakerHigh,
+  VideoCamera,
   SpeakerSlash,
   SteeringWheel,
   Wind,
@@ -39,6 +48,8 @@ const make = (I: Icon) => {
 export const ChevronLeft = make(CaretLeft);
 export const ChevronRight = make(CaretRight);
 export const ChevronDown = make(CaretDown);
+export const Pause = make(PhPause);
+export const PlayMark = make(PhPlay);
 export const Plus = make(PhPlus);
 export const Minus = make(PhMinus);
 export const NudgeLeft = make(ArrowLineLeft);
@@ -53,9 +64,14 @@ export const Down = make(ArrowDown);
 export const Chequered = make(FlagCheckered);
 export const MenuIcon = make(List);
 export const Close = make(PhX);
+export const Photo = make(Camera);
+export const OwnColour = make(Eyedropper);
+export const Locked = make(PhLock);
 export const Rain = make(CloudRain);
 export const SoundOn = make(SpeakerHigh);
 export const SoundOff = make(SpeakerSlash);
+export const Broadcast = make(VideoCamera);
+export const LineMark = make(Path);
 export const LowDownforce = make(Wind);
 export const Swords = make(Sword);
 
@@ -65,4 +81,6 @@ export const GameMarks = {
   mystery: make(Question),
   "pit-stop": make(Wrench),
   "higher-lower": make(ArrowsDownUp),
+  "make-the-corner": make(ArrowBendUpRight),
+  "speed-detective": make(MagnifyingGlass),
 } as const;

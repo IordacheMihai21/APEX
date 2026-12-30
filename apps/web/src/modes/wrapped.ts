@@ -1,5 +1,5 @@
 import { CATALOG } from "../game/catalog";
-import { playedDays } from "../games/profile";
+import { fullSet, playedDays } from "../games/profile";
 import { type GameId, game } from "../games/registry";
 import { allDailies, bestMedal } from "./daily";
 import { cornerDoneDays, cornerScore, dayRuns } from "./makeCornerDay";
@@ -91,7 +91,7 @@ export function wrapped(year = 2026): Wrapped {
   const corner = cornerDoneDays().filter((k) => k.startsWith(y));
   const scores = corner.map((k) => cornerScore(dayRuns(k)));
   const hardRuns = corner.flatMap((k) => dayRuns(k)).filter((r) => r.hard).length;
-  const perfectDays = played.filter(([, g]) => g.length >= 5).length;
+  const perfectDays = played.filter(([k, g]) => fullSet(k, g)).length;
 
   // the first that fits, most special first
   const id: Persona["id"] =

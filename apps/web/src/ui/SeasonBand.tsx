@@ -23,10 +23,10 @@ export function SeasonBand() {
     <section aria-label={t("Season 2027")} className="border-b border-line bg-board/80">
       <div className="mx-auto max-w-[1240px] px-4 py-5 md:px-8">
         {day <= SEASON_NEWS_TO && (
-          <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="mb-4 flex flex-col items-start gap-x-6 gap-y-3 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <h2 className="wide flex items-center gap-2 text-[17px] text-paint uppercase">
-                <Flag aria-hidden="true" weight="bold" className="text-ink" />
+                <Flag aria-hidden="true" weight="bold" className="shrink-0 text-ink" />
                 {t("Season 2027 starts now")}
               </h2>
               <p className="mt-1 text-[14px] leading-snug text-paint/90">

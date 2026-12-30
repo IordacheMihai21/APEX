@@ -58,7 +58,8 @@ describe("real-circuit import", () => {
     };
     for (const [id, [len, dir]] of Object.entries(expected)) {
       const t = loadTrack(id);
-      expect(Math.abs(t.lengthMeters - len) / len).toBeLessThan(0.005);
+      // Monaco is surveyed at true size (the middle of the road is 0.7% shorter); the others are stretched to the figure
+      expect(Math.abs(t.lengthMeters - len) / len).toBeLessThan(id === "monaco" ? 0.01 : 0.005);
       expect(t.direction).toBe(dir);
     }
   });

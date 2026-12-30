@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t, tn } from "../i18n";
-import { HowToPlay, modalOpen } from "./HowToPlay";
+import { GameTop, ModeSwitch } from "./GameTop";
+import { modalOpen } from "./HowToPlay";
 import { AdBelow } from "./Ads";
 import { GameAbout } from "../content/GameAbout";
 import { FinishCard } from "./FinishCard";
@@ -32,15 +33,71 @@ import { shareLink } from "../shareLink";
 
 type Phase = "ask" | "right" | "wrong";
 
-function Card({ c, label, shown, tone, roll }: { c: CircuitFacts; label: string; shown: string | null; tone?: "right" | "wrong"; roll?: boolean }) {
+/** one circuit, half the board: its outline, and the number to beat or to guess */
+function Half({ c, label, shown, tone, roll }: { c: CircuitFacts; label: string; shown: string | null; tone?: "right" | "wrong"; roll?: boolean }) {
   return (
-    <div className={`hl-card flex min-w-0 flex-col border bg-board/70 p-3 sm:p-5 ${tone === "right" ? "border-green" : tone === "wrong" ? "border-kerb" : "border-line"}`}>
-      <CircuitOutline track={c.id} className="mx-auto aspect-square w-full max-w-[200px] text-paint/85" />
-      <p className="wide mt-4 text-[17px] leading-tight text-paint [overflow-wrap:anywhere] sm:text-[22px]">{c.name}</p>
-      <p className="mt-1 text-[13px] text-steel">{t(c.country)}</p>
-      <p className="caption mt-5">{label}</p>
-      <p className="wide mt-1 h-[38px] text-[22px] leading-none whitespace-nowrap text-paint sm:text-[32px]">{shown === null ? <span className="text-steel/50">?</span> : roll ? <Roll text={shown} /> : <span className="num">{shown}</span>}</p>
+    <div
+      className={`hl-card flex min-h-0 min-w-0 items-center gap-4 px-4 lg:flex-col lg:justify-center lg:gap-6 lg:px-8 lg:text-center ${tone === "right" ? "bg-green text-night" : tone === "wrong" ? "bg-kerb text-night" : roll ? "bg-graphite text-paint" : "bg-board text-paint"} ${tone ? "**:[text-shadow:none]!" : ""}`}
+    >
+      <CircuitOutline track={c.id} className="aspect-square h-[min(82%,38vw)] shrink-0 lg:h-[min(52%,360px)]" />
+      <div className="min-w-0">
+        <p className="wide text-[18px] leading-tight lg:text-[clamp(24px,2.4vw,34px)]">{c.name}</p>
+        <p className={`mt-3 text-[14px] lg:mt-4 ${tone ? "" : "text-paint/75"}`}>{label}</p>
+        <p className="wide mt-0.5 h-[38px] text-[30px] leading-none whitespace-nowrap lg:h-[60px] lg:text-[52px]">
+          {shown === null ? <span className="text-ink">?</span> : roll ? <Roll text={shown} /> : <span className="num">{shown}</span>}
+        </p>
+      </div>
     </div>
+  );
+}
+
+/** The board both modes play on: two circuits filling the screen, the question and the two calls under them. */
+function Board({ round, phase, onCall, sub, score, marks, over, children, note }: { round: Round; phase: Phase; onCall: (higher: boolean) => void; sub: React.ReactNode; score: React.ReactNode; marks?: React.ReactNode; over?: React.ReactNode; children?: React.ReactNode; note: string }) {
+  const { stat, left, right } = round;
+  const callBtn = "wide flex h-14 [@media(max-height:460px)]:h-11 items-center justify-center gap-2 bg-ink text-[17px] text-night transition-[transform,opacity] duration-75 [text-shadow:none]! active:translate-y-px disabled:opacity-35";
+  return (
+    <>
+      <section className="flex h-[calc(100%-36px)] min-h-[520px] flex-col lg:max-h-[860px] [@media(max-height:460px)]:min-h-[290px]">
+        <div className="bg-board pb-3">
+          <GameTop game="higher-lower" title={t("Higher or lower")} sub={<span className="mt-2.5 block">{sub}</span>}>
+            {score}
+          </GameTop>
+          {marks && <div className="px-4 pt-3 lg:px-6 [@media(max-height:460px)]:hidden">{marks}</div>}
+        </div>
+        {children ?? (
+          <>
+            <div
+              key={`${left.id}-${right.id}-${stat.key}`}
+              className="hl-deal grid min-h-0 flex-1 grid-rows-2 overflow-hidden lg:grid-cols-2 lg:grid-rows-1 [@media(max-height:460px)]:grid-cols-2 [@media(max-height:460px)]:grid-rows-1"
+            >
+              <Half c={left} label={stat.label} shown={stat.format(value(left, stat.key)!)} />
+              <Half c={right} label={stat.label} shown={phase === "ask" ? null : stat.format(value(right, stat.key)!)} tone={phase === "ask" ? undefined : phase} roll />
+            </div>
+            <div className="bg-night px-3 pt-3 pb-3 lg:pt-4 lg:pb-5">
+              {over ?? (
+                <>
+              <p className="grid min-h-[44px] [@media(max-height:460px)]:min-h-0 place-items-center text-center text-[16px] leading-snug text-balance text-paint lg:min-h-[28px] lg:text-[18px]" aria-live="polite">
+                {phase === "ask" ? stat.ask(left.name, right.name) : phase === "right" ? t("Right.") : t("Wrong call.")}
+              </p>
+              <div className="mx-auto mt-2 grid max-w-[720px] grid-cols-2 gap-2 lg:mt-3">
+                <button className={callBtn} disabled={phase !== "ask"} onClick={() => onCall(true)}>
+                  <Up /> {stat.up}
+                </button>
+                <button className={callBtn} disabled={phase !== "ask"} onClick={() => onCall(false)}>
+                  <Down /> {stat.down}
+                </button>
+              </div>
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+      <p className="bg-board px-4 py-4 text-center text-[14px] leading-snug text-steel">
+        {note} {t("Pole laps are the real 2025 qualifying times.")}
+        <span className="hidden [@media(hover:hover)]:inline"> {t("Arrow keys work too.")}</span>
+      </p>
+    </>
   );
 }
 
@@ -100,7 +157,6 @@ function Endless({ onPlayDaily, modeSwitch }: { onPlayDaily: () => void; modeSwi
     return () => window.removeEventListener("keydown", k);
   });
 
-  const { stat, left, right } = round;
   const runShare = () => t("Lapdle Higher or lower: {n} in a row on real circuit facts (best {best}). {link}", { n: streak, best: rec.best, link: shareLink("/higher-lower", "share-higher-lower") });
   const share = async () => {
     shared("higher-lower");
@@ -119,77 +175,47 @@ function Endless({ onPlayDaily, modeSwitch }: { onPlayDaily: () => void; modeSwi
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-[880px] px-4 pt-8 pb-12 md:px-8 lg:pt-12">
-        {modeSwitch}
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <h1 className="wide text-[clamp(30px,6vw,52px)] leading-none text-paint">{t("Higher or lower")}</h1>
-              <HowToPlay game="higher-lower" />
-            </div>
-            <p className="mt-3 max-w-[46ch] text-[15px] text-steel">{t("Real facts about the circuits. Call the next one right and keep going; one miss ends the run.")}</p>
-          </div>
-          <dl className="flex gap-6 text-center">
+      <Board
+        round={round}
+        phase={phase}
+        onCall={call}
+        sub={modeSwitch}
+        score={
+          <dl className="flex gap-4 text-right">
             <div>
-              <dd className="wide num text-[28px] leading-none text-paint">
+              <dt className="text-[12px] text-steel">{t("Streak")}</dt>
+              <dd className="wide num text-[20px] leading-tight text-paint">
                 <Roll text={String(streak)} />
               </dd>
-              <dt className="caption mt-1">{t("Streak")}</dt>
             </div>
             <div>
-              <dd className="wide num text-[28px] leading-none text-steel">{Math.max(rec.best, streak)}</dd>
-              <dt className="caption mt-1">{t("Best")}</dt>
+              <dt className="text-[12px] text-steel">{t("Best")}</dt>
+              <dd className="wide num text-[20px] leading-tight text-paint">{Math.max(rec.best, streak)}</dd>
             </div>
           </dl>
-        </div>
-
-        <p className="mt-8 text-center text-[16px] text-paint/85" aria-live="polite">
-          {phase === "ask" ? (
-            stat.ask(left.name, right.name)
-          ) : phase === "right" ? (
-            <span className="text-green">{t("Right.")}</span>
-          ) : (
-            <span className="text-kerb">{t("Wrong call.")}</span>
-          )}
-        </p>
-
-        <div key={`${left.id}-${right.id}-${stat.key}`} className="hl-deal mt-5 grid grid-cols-2 gap-3 sm:gap-5">
-          <Card c={left} label={stat.label} shown={stat.format(value(left, stat.key)!)} />
-          <Card c={right} label={stat.label} shown={phase === "ask" ? null : stat.format(value(right, stat.key)!)} tone={phase === "ask" ? undefined : phase} roll />
-        </div>
-
-        {phase === "wrong" ? (
-          <div className="rise mt-8 flex flex-col items-center text-center">
-            <p className="wide text-[24px] text-paint">{newBest ? t("New best: {n} in a row.", { n: streak }) : t("{n} in a row.", { n: streak })}</p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {streak > 0 && (
-                <button className={secondaryBtn} onClick={share}>
-                  <Share className="h-4 w-4" /> {copied ? t("Copied") : t("Share")}
-                </button>
-              )}
-              <button className={secondaryBtn} onClick={again}>
-                {t("Go again")}
+        }
+        over={
+          phase === "wrong" ? (
+        <div className="rise flex min-h-[108px] flex-col items-center justify-center text-center">
+          <p className="wide text-[20px] text-paint">{newBest ? t("New best: {n} in a row.", { n: streak }) : t("{n} in a row.", { n: streak })}</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {streak > 0 && (
+              <button className={secondaryBtn} onClick={share}>
+                <Share className="h-4 w-4" /> {copied ? t("Copied") : t("Share")}
               </button>
-              <button className={primaryBtn} onClick={onPlayDaily}>
-                {t("Play the Daily Quali")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5">
-            <button className={`${secondaryBtn} h-14 text-[16px]`} disabled={phase !== "ask"} onClick={() => call(true)}>
-              <Up /> {stat.up}
+            )}
+            <button className={primaryBtn} onClick={again}>
+              {t("Go again")}
             </button>
-            <button className={`${secondaryBtn} h-14 text-[16px]`} disabled={phase !== "ask"} onClick={() => call(false)}>
-              <Down /> {stat.down}
+            <button className={secondaryBtn} onClick={onPlayDaily}>
+              {t("Daily Quali")}
             </button>
           </div>
-        )}
-        <p className="caption mt-6 text-center">
-          {t("Pole laps are the real 2025 qualifying times.")}
-          <span className="hidden [@media(hover:hover)]:inline"> {t("Arrow keys work too.")}</span>
-        </p>
-      </div>
+        </div>
+          ) : undefined
+        }
+        note={t("Real facts about the circuits. Call the next one right and keep going; one miss ends the run.")}
+      />
       {finish && phase === "wrong" && (
         <FinishCard
           game="higher-lower"
@@ -224,21 +250,7 @@ type Mode = "daily" | "endless";
  */
 export function HigherLower({ onPlayDaily }: { onPlayDaily: () => void }) {
   const [mode, setMode] = useState<Mode>(() => (dailyDone(dailyCalls()) ? "endless" : "daily"));
-  const modeSwitch = (
-    <div role="radiogroup" aria-label={t("Mode")} className="inline-flex border border-line">
-      {(["daily", "endless"] as const).map((m) => (
-        <button
-          key={m}
-          role="radio"
-          aria-checked={mode === m}
-          onClick={() => setMode(m)}
-          className={`px-4 py-2 text-[13px] font-semibold transition-colors ${mode === m ? "bg-paint text-night" : "text-steel hover:text-paint"}`}
-        >
-          {m === "daily" ? t("Daily #{n}", { n: dailyNumber() }) : t("Endless")}
-        </button>
-      ))}
-    </div>
-  );
+  const modeSwitch = <ModeSwitch mode={mode} free="endless" freeLabel={t("Endless")} onChange={setMode} />;
   return mode === "daily" ? (
     <Daily key="daily" modeSwitch={modeSwitch} onEndless={() => setMode("endless")} />
   ) : (
@@ -294,7 +306,7 @@ function Daily({ modeSwitch, onEndless }: { modeSwitch: React.ReactNode; onEndle
       {Array.from({ length: DAILY_CALLS }, (_, i) => (
         <li
           key={i}
-          className={`h-2.5 flex-1 ${i < calls.length ? (calls[i] ? "bg-green" : "bg-kerb") : i === calls.length && !done ? "bg-paint/40" : "bg-asphalt"}`}
+          className={`h-2 flex-1 ${i < calls.length ? (calls[i] ? "bg-green" : "bg-kerb") : i === calls.length && !done ? "bg-paint/40" : "bg-asphalt"}`}
         />
       ))}
     </ol>
@@ -302,40 +314,31 @@ function Daily({ modeSwitch, onEndless }: { modeSwitch: React.ReactNode; onEndle
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-[880px] px-4 pt-8 pb-12 md:px-8 lg:pt-12">
-        {modeSwitch}
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <h1 className="wide text-[clamp(30px,6vw,52px)] leading-none text-paint">{t("Higher or lower")}</h1>
-              <HowToPlay game="higher-lower" />
-            </div>
-            <p className="mt-3 max-w-[46ch] text-[15px] text-steel">{t("Today's ten calls on real circuit facts, the same for everyone. A miss costs a point, not the round.")}</p>
-          </div>
-          <dl className="flex gap-6 text-center">
-            <div>
-              <dd className="wide num text-[28px] leading-none text-paint">
-                <Roll text={String(score)} />
-                <span className="text-steel">/{DAILY_CALLS}</span>
-              </dd>
-              <dt className="caption mt-1">{t("Score")}</dt>
-            </div>
-            <div>
-              <dd className="wide num text-[28px] leading-none text-steel">{Math.min(calls.length + (done ? 0 : 1), DAILY_CALLS)}</dd>
-              <dt className="caption mt-1">{t("Call")}</dt>
-            </div>
-          </dl>
-        </div>
-
-        <div className="mt-6">{squares}</div>
-
+      <Board
+        round={round}
+        phase={phase}
+        onCall={call}
+        sub={modeSwitch}
+        score={
+          <p className="text-right">
+            <span className="block text-[12px] text-steel">{t("Score")}</span>
+            <span className="wide num text-[20px] leading-tight whitespace-nowrap text-paint">
+              <Roll text={String(score)} />/{DAILY_CALLS}
+            </span>
+          </p>
+        }
+        marks={squares}
+        note={t("Today's ten calls on real circuit facts, the same for everyone. A miss costs a point, not the round.")}
+      >
         {done && phase === "ask" ? (
-          <div className="rise mt-10 flex flex-col items-center text-center">
-            <p className="wide text-[clamp(40px,10vw,64px)] leading-none text-paint">
+          <div className="rise grid flex-1 place-content-center justify-items-center bg-night px-4 text-center">
+            <p className="wide num text-[clamp(64px,18vw,132px)] leading-none text-paint">
               {score}/{DAILY_CALLS}
             </p>
-            <p className="mt-3 text-[16px] text-paint/85">{verdict(score)}. {t("New calls tomorrow.")}</p>
-            <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <p className="mt-4 text-[17px] text-paint/85">
+              {verdict(score)}. {t("New calls tomorrow.")}
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-2">
               <button className={secondaryBtn} onClick={() => setFinish(true)}>
                 {t("See result")}
               </button>
@@ -344,42 +347,8 @@ function Daily({ modeSwitch, onEndless }: { modeSwitch: React.ReactNode; onEndle
               </button>
             </div>
           </div>
-        ) : (
-          <>
-            <p className="mt-8 text-center text-[16px] text-paint/85" aria-live="polite">
-              {phase === "ask" ? (
-                round.stat.ask(round.left.name, round.right.name)
-              ) : phase === "right" ? (
-                <span className="text-green">{t("Right.")}</span>
-              ) : (
-                <span className="text-kerb">{t("Wrong call.")}</span>
-              )}
-            </p>
-            <div key={`${shownIndex}`} className="hl-deal mt-5 grid grid-cols-2 gap-3 sm:gap-5">
-              <Card c={round.left} label={round.stat.label} shown={round.stat.format(value(round.left, round.stat.key)!)} />
-              <Card
-                c={round.right}
-                label={round.stat.label}
-                shown={phase === "ask" ? null : round.stat.format(value(round.right, round.stat.key)!)}
-                tone={phase === "ask" ? undefined : phase}
-                roll
-              />
-            </div>
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5">
-              <button className={`${secondaryBtn} h-14 text-[16px]`} disabled={phase !== "ask"} onClick={() => call(true)}>
-                <Up /> {round.stat.up}
-              </button>
-              <button className={`${secondaryBtn} h-14 text-[16px]`} disabled={phase !== "ask"} onClick={() => call(false)}>
-                <Down /> {round.stat.down}
-              </button>
-            </div>
-          </>
-        )}
-        <p className="caption mt-6 text-center">
-          {t("Pole laps are the real 2025 qualifying times.")}
-          <span className="hidden [@media(hover:hover)]:inline"> {t("Arrow keys work too.")}</span>
-        </p>
-      </div>
+        ) : undefined}
+      </Board>
       {finish && done && (
         <FinishCard
           game="higher-lower"

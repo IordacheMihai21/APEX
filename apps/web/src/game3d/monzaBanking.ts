@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { groundAt } from "./geometry";
 
 /**
@@ -134,7 +135,7 @@ export function buildBanking(chain: P[], t: BankingTrack): { surface: THREE.Buff
   const wuv: number[] = [];
   const rail: number[] = [];
   const footprint: P[] = [];
-  const U = [0, 0.3, 0.55, 0.78, 1];
+  const U = [0, 0.2, 0.38, 0.55, 0.7, 0.85, 1];
   // a cross-section: inner edge to outer, the outer part steeper (the banking's curved face)
   const section = (i: number) => {
     const bank = Math.min(1, (Math.abs(curv[i]) * R_CURVE));
@@ -194,5 +195,8 @@ export function buildBanking(chain: P[], t: BankingTrack): { surface: THREE.Buff
     g.computeVertexNormals();
     return g;
   };
-  return { surface: geo(surf, suv), walls: geo(wall, wuv), rail: geo(rail), footprint };
+  // (one curved face, not a stair of flat ones)
+  const surface = mergeVertices(geo(surf, suv).deleteAttribute("normal"), 1e-3);
+  surface.computeVertexNormals();
+  return { surface, walls: geo(wall, wuv), rail: geo(rail), footprint };
 }

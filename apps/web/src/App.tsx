@@ -75,6 +75,7 @@ const FastestPage = lazy(() => fresh(() => import("./ui/Leaderboards")).then((m)
 const ClubPage = lazy(() => fresh(() => import("./ui/Leaderboards")).then((m) => ({ default: m.ClubPage })));
 const Team = lazy(() => fresh(() => import("./ui/Team")).then((m) => ({ default: m.Team })));
 const OrderCorners = lazy(() => fresh(() => import("./ui/OrderCorners")).then((m) => ({ default: m.OrderCorners })));
+const SpeedDetective = lazy(() => fresh(() => import("./ui/SpeedDetective")).then((m) => ({ default: m.SpeedDetective })));
 const SpeedTrap = lazy(() => fresh(() => import("./ui/SpeedTrap")).then((m) => ({ default: m.SpeedTrap })));
 const Lineup = lazy(() => fresh(() => import("./ui/Lineup")).then((m) => ({ default: m.Lineup })));
 const DeepCut = lazy(() => fresh(() => import("./ui/DeepCut")).then((m) => ({ default: m.DeepCut })));
@@ -85,7 +86,7 @@ const HigherLower = lazy(() => fresh(() => import("./ui/HigherLower")).then((m) 
 
 /** A screen with its own address: a game's page or an info page (both declared in games/registry). */
 type Mini = GamePage | InfoPage;
-type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "prize-rules" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { kind: "reaction" } | { kind: "mystery" } | { kind: "higher-lower" } | { kind: "make-the-corner" } | { kind: "corner-order" } | { kind: "speed-trap" } | { kind: "line-up" } | { kind: "aerial" } | { kind: "backmarker" } | { kind: "grid-contexto" } | { kind: "paddock-grid" } | { kind: "pit-stop" } | { kind: "archive" } | { kind: "records" } | { kind: "championship" } | { kind: "champions" } | { kind: "numbers" } | { kind: "fastest" } | { kind: "team" } | { kind: "wrapped" } | { kind: "club"; id: string } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
+type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "prize-rules" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { kind: "reaction" } | { kind: "mystery" } | { kind: "higher-lower" } | { kind: "make-the-corner" } | { kind: "corner-order" } | { kind: "speed-detective" } | { kind: "speed-trap" } | { kind: "line-up" } | { kind: "aerial" } | { kind: "backmarker" } | { kind: "grid-contexto" } | { kind: "paddock-grid" } | { kind: "pit-stop" } | { kind: "archive" } | { kind: "records" } | { kind: "championship" } | { kind: "champions" } | { kind: "numbers" } | { kind: "fastest" } | { kind: "team" } | { kind: "wrapped" } | { kind: "club"; id: string } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
 
 /** A practice link (?play=practice&track=…&cond=…), as the circuit guides use. */
 function practiceFromQuery(search: string): Screen | null {
@@ -404,6 +405,8 @@ export function App() {
           <AerialView />
         ) : screen.kind === "line-up" ? (
           <Lineup />
+        ) : screen.kind === "speed-detective" ? (
+          <SpeedDetective />
         ) : screen.kind === "speed-trap" ? (
           <SpeedTrap />
         ) : screen.kind === "corner-order" ? (

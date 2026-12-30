@@ -10,18 +10,20 @@
  */
 
 export type Species = "broad" | "conifer" | "palm";
-export type Flora = "temperate" | "conifer" | "mixed" | "mediterranean" | "tropical";
+export type Flora = "temperate" | "conifer" | "mixed" | "mediterranean" | "tropical" | "dunes" | "oaks" | "desert";
 
 /** Share of each species around each circuit (the rest is broadleaf). */
 export const FLORA_BY_TRACK: Record<string, Flora> = {
   spa: "mixed",
   "red-bull-ring": "conifer",
   suzuka: "mixed",
-  zandvoort: "mixed",
+  zandvoort: "dunes",
   monaco: "mediterranean",
   barcelona: "mediterranean",
   interlagos: "tropical",
-  austin: "temperate",
+  austin: "oaks",
+  "yas-marina": "desert",
+  "las-vegas": "desert",
   monza: "temperate",
   imola: "temperate",
   hungaroring: "temperate",
@@ -34,6 +36,9 @@ const MIX: Record<Flora, { conifer: number; palm: number }> = {
   mixed: { conifer: 0.35, palm: 0 },
   mediterranean: { conifer: 0.22, palm: 0.38 },
   tropical: { conifer: 0, palm: 0.22 },
+  dunes: { conifer: 0, palm: 0 },
+  oaks: { conifer: 0, palm: 0 },
+  desert: { conifer: 0, palm: 1 },
 };
 
 export function pickSpecies(flora: Flora, r: number): Species {

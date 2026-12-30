@@ -39,7 +39,8 @@ for (const spec of specs) {
   track.optimalLine = opt.line;
   track.optimalTimeMs = result.lapTimeMs;
 
-  const file = resolve(outDir, `${track.id}.v${track.version}.json`);
+  // (v1 is the file format; the layout's own version is inside)
+  const file = resolve(outDir, `${track.id}.v1.json`);
   writeFileSync(file, JSON.stringify(track) + "\n");
   console.log(
     `${track.name} v${track.version}: ${track.lengthMeters.toFixed(0)} m, ${track.corners.length} corners, ` +

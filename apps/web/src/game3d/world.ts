@@ -6,7 +6,8 @@ import type { SceneryData } from "../game/surroundings";
 import { FLORA_BY_TRACK, pickSpecies, type Species } from "../game/trees";
 import { extrude, groundAt, inside, polygon, strip, toWorld } from "./geometry";
 import { TERRAIN_N, TERRAIN_STEP, type Terrain } from "./terrain";
-import { type Surfaces, crowdTexture, surfaceTextures, windowsTexture } from "./textures";
+import { FACADES, facadeTextures } from "./rivieraFacade";
+import { type Surfaces, crowdTexture, masonryTextures, patchyTarmac } from "./textures";
 
 /**
  * The world around the corner, in the corner's coordinates (metres from the
@@ -33,11 +34,11 @@ export function buildWorld(c: CornerData, track: GameTrack, osm: SceneryData | n
   const keep = <T extends { dispose(): void }>(x: T) => (disposables.push(x), x);
   const [ox, oy] = c.origin;
   const near = (x: number, y: number, r = RADIUS) => x * x + y * y < r * r;
-  const tex = surfaceTextures(wet);
+  const tex = masonryTextures();
   for (const t of Object.values(tex)) keep(t);
 
   // ---- the ground: the real terrain round the corner (2.6 km across), and a plain beyond it to the horizon
-  const grassMat = keep(new THREE.MeshStandardMaterial({ map: photo.grass.map, normalMap: photo.grass.normal, roughness: 1, color: wet ? "#9fae98" : "#d9e2cf" }));
+  const grassMat = keep(new THREE.MeshStandardMaterial({ map: photo.grass.map, normalMap: photo.grass.normal, roughness: 1, color: wet ? "#a0ae98" : "#e4ead5" }));
   const beyond = terrain ? terrain.edgeMean() - 1.5 : 0;
   // the plain has a hole where the terrain is, or it would cover every valley lower than the terrain's edge
   const outline = new THREE.Shape([new THREE.Vector2(-4000, -4000), new THREE.Vector2(4000, -4000), new THREE.Vector2(4000, 4000), new THREE.Vector2(-4000, 4000)]);
@@ -148,12 +149,13 @@ export function buildWorld(c: CornerData, track: GameTrack, osm: SceneryData | n
     new THREE.MeshStandardMaterial({
       map: photo.asphalt.map,
       normalMap: photo.asphalt.normal,
-      roughness: wet ? 0.36 : 0.88,
-      envMapIntensity: wet ? 0.9 : 0.4,
-      color: new THREE.Color().setScalar(wet ? 2.6 : 7),
+      roughness: wet ? 0.4 : 0.72,
+      envMapIntensity: wet ? 0.8 : 0.4,
+      color: new THREE.Color().setScalar(wet ? 1 : 1.575),
     }),
   );
-  const runoffMat = keep(new THREE.MeshStandardMaterial({ map: tex.runoff, roughness: wet ? 0.45 : 0.9, envMapIntensity: 0.3 }));
+  patchyTarmac(roadMat, wet);
+  const runoffMat = keep(new THREE.MeshStandardMaterial({ map: photo.asphalt.map, normalMap: photo.asphalt.normal, roughness: wet ? 0.45 : 0.9, envMapIntensity: 0.3, color: new THREE.Color(wet ? "#ffffff" : "#b0aba4").multiplyScalar(wet ? 0.8 : 4) }));
   const lineMat = keep(new THREE.MeshStandardMaterial({ color: "#efefea", roughness: 0.6 }));
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, cast = false) => {
     const x = new THREE.Mesh(keep(g), m);
@@ -273,15 +275,18 @@ export function buildWorld(c: CornerData, track: GameTrack, osm: SceneryData | n
       }
       return strip(st);
     };
-    const streetMat = keep(new THREE.MeshStandardMaterial({ map: photo.asphalt.map, color: new THREE.Color().setScalar(7.5), roughness: 0.9 }));
+    const streetMat = keep(new THREE.MeshStandardMaterial({ map: photo.asphalt.map, color: new THREE.Color().setScalar(1.7), roughness: 0.9 }));
     for (const r of osm.roads) mesh(ribbon(r.p, r.w, 0.012), streetMat);
     for (const r of osm.raceway) if (r.pit) mesh(ribbon(r.p, 12, 0.016), roadMat);
     for (const w of osm.waterways) if (w.w >= 6) mesh(ribbon(w.p, w.w, 0.04), waterMat);
 
     // buildings: at their height; grandstands raked towards the track and full of people
-    const windows = keep(windowsTexture());
-    const WALL_TINTS = street ? ["#efe3c8", "#e8cfa8", "#f2ede2", "#d9c2a0", "#e6d9c9"] : ["#e7e4dc", "#d6d2c8", "#c9c4b8", "#e2dccd"];
-    const wallMats = WALL_TINTS.map((t) => keep(new THREE.MeshStandardMaterial({ map: windows, color: t, roughness: 0.85, side: THREE.DoubleSide })));
+    // plastered fronts with windows and shutters, warmer in a town
+    const facades = FACADES.map((f) => facadeTextures(f));
+    for (const f of facades) keep(f.map), keep(f.roughnessMap);
+    const wallMats = (street ? ["#f0e4cc", "#f1ece1", "#e9e3d8", "#e9cfa4", "#dfd6cc", "#f3f0ea"] : ["#eeeae2", "#dce0df", "#e7e7df"]).map((color, k) =>
+      keep(new THREE.MeshStandardMaterial({ map: facades[k % facades.length].map, color, roughness: 0.93, side: THREE.DoubleSide })),
+    );
     const roofMat = keep(new THREE.MeshStandardMaterial({ color: "#6b6d70", roughness: 0.9, side: THREE.DoubleSide }));
     const standWallMat = keep(new THREE.MeshStandardMaterial({ map: tex.concrete, roughness: 0.9, side: THREE.DoubleSide }));
     const crowdMat = keep(new THREE.MeshStandardMaterial({ map: keep(crowdTexture()), roughness: 0.95, side: THREE.DoubleSide }));
@@ -341,6 +346,13 @@ export function buildWorld(c: CornerData, track: GameTrack, osm: SceneryData | n
         const e = extrude(flat, rake);
         if (!e) continue;
         bucket(standWallMat, e.walls);
+        // the rows run along the stand
+        const uv = e.roof.getAttribute("uv");
+        for (let i = 0; i < uv.count; i++) {
+          const x = uv.getX(i);
+          const y = uv.getY(i);
+          uv.setXY(i, y * fx - x * fy, x * fx + y * fy);
+        }
         bucket(crowdMat, e.roof);
         // the roof covers the back 55% of the seats (a half-plane clip of the footprint)
         const cut = lo + 0.45 * (hi - lo);
@@ -437,7 +449,7 @@ export function buildWorld(c: CornerData, track: GameTrack, osm: SceneryData | n
     pictures.forEach((pic, v) => {
       const mine = trees.filter((t, i) => t.s === s && i % pictures.length === v);
       if (!mine.length) return;
-      const mat = keep(new THREE.MeshStandardMaterial({ map: pic.map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, color: wet ? "#c6cfc6" : "#ffffff" }));
+      const mat = keep(new THREE.MeshStandardMaterial({ map: pic.map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, color: wet ? "#a3ab9f" : "#b4bd9c" }));
       const mesh = new THREE.InstancedMesh(quad(pic.aspect), mat, mine.length);
       mine.forEach((t, k) => {
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.tint * 6.28);

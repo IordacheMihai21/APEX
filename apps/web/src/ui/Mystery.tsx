@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
-import { HowToPlay } from "./HowToPlay";
+import { GameTop } from "./GameTop";
 import { AdBelow } from "./Ads";
 import { GameAbout } from "../content/GameAbout";
 import { FinishCard } from "./FinishCard";
@@ -37,7 +37,7 @@ const CELL: Record<Mark, string> = {
 function Cell({ mark, dir, children, delay }: { mark: Mark; dir?: Dir; children: React.ReactNode; delay: number }) {
   return (
     <td className="p-0.5">
-      <span className={`flip flex h-11 items-center justify-center gap-1 px-1 text-center text-[13px] font-semibold ${CELL[mark]}`} style={{ animationDelay: `${delay}ms` }}>
+      <span className={`flip flex h-9 items-center justify-center gap-1 px-1 text-center text-[13px] lg:h-11 font-semibold ${CELL[mark]}`} style={{ animationDelay: `${delay}ms` }}>
         <span className="num">{children}</span>
         {dir === "up" && <Up className="h-3.5 w-3.5" />}
         {dir === "down" && <Down className="h-3.5 w-3.5" />}
@@ -54,7 +54,7 @@ function Row({ f }: { f: Feedback }) {
         {c.name}
       </th>
       <Cell mark={f.country} delay={0}>
-        {c.country === "Great Britain" ? "GB" : c.country === "United States" ? t("USA") : t(c.country)}
+        <span className={c.country === "Netherlands" ? "block text-[11px] leading-tight" : ""}>{c.country === "Great Britain" ? "GB" : c.country === "United States" ? t("USA") : t(c.country)}</span>
       </Cell>
       <Cell mark={f.length.mark} dir={f.length.dir} delay={90}>
         {c.lengthKm.toFixed(2)}
@@ -123,147 +123,142 @@ export function Mystery({ onPlayDaily }: { onPlayDaily: () => void }) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-[1080px] gap-8 px-4 pt-8 pb-12 max-lg:gap-5 md:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pt-12">
-        {/* phones: this column dissolves so the outline can pin to the top while the guesses scroll under it */}
-        <div className="max-lg:contents">
-          <div>
-          <p className="caption">{t("Mystery circuit #{n}", { n: dailyNumber(day.key) })}</p>
-          <div className="mt-2 flex items-start justify-between gap-3">
-            <h1 className="wide text-[clamp(30px,6vw,52px)] leading-none text-paint">{t("Name the circuit")}</h1>
-            <HowToPlay game="mystery" />
+      <div className="game-split max-lg:contents lg:grid lg:h-full lg:max-h-[860px] lg:min-h-[480px] lg:grid-cols-[minmax(0,1fr)_minmax(380px,440px)]">
+        {/* the lap, as much of it as has been given away; phones: pinned, with room left under it for the clues and the answers */}
+        <figure className={`mystery-stage relative z-10 flex flex-col overflow-hidden max-lg:top-0 ${over ? "mystery-over" : "max-lg:sticky"}`} style={{ "--rows": day.guesses.length } as CSSProperties}>
+          <div className="max-lg:absolute max-lg:inset-x-0 max-lg:top-0">
+            <GameTop game="mystery" title={t("Name the circuit")} sub={t("Mystery circuit #{n}", { n: dailyNumber(day.key) })} />
           </div>
-          <p className="mt-3 max-w-[42ch] text-[15px] text-steel">
-            {t("{n} guesses. Every miss draws more of the lap, and the clues say how close you were.", { n: MYSTERY_TRIES })}
-          </p>
-          </div>
-
-          <figure className="relative mt-6 border border-line bg-board/70 p-6 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:mt-0 max-lg:bg-board max-lg:p-3 max-lg:shadow-[0_10px_18px_rgb(10_11_13/0.85)]">
-            <svg viewBox="0 0 1000 1000" className="mx-auto aspect-square w-full max-w-[420px] max-lg:h-[min(34vh,300px)] max-lg:w-auto" role="img" aria-label={over ? t("{circuit} circuit outline", { circuit: a.name }) : t("{n} percent of the mystery circuit", { n: Math.round(shown * 100) })}>
-              <path d={o.outline} fill="none" stroke="var(--color-asphalt)" strokeWidth={over ? 46 : 0} strokeLinejoin="round" />
-              <path
-                d={o.outline}
-                pathLength={1}
-                fill="none"
-                stroke={over ? (solved ? "var(--color-green)" : "var(--color-paint)") : "var(--color-ink)"}
-                strokeWidth={26}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                strokeDasharray={`${shown} ${1 - shown + 0.0001}`}
-                strokeDashoffset={-offset}
-                className="mystery-line"
-              />
-              {over && <circle cx={o.start[0]} cy={o.start[1]} r={40} fill="var(--color-ink)" stroke="var(--color-night)" strokeWidth={16} />}
+          <div className={`min-h-0 flex-1 lg:p-6 ${over ? "max-lg:pt-14 max-lg:pb-12" : day.guesses.length > 2 ? "max-lg:pt-3 max-lg:pl-[34%]" : "max-lg:pt-12 max-lg:pb-6"}`}>
+            <svg viewBox="0 0 1000 1000" className="h-full w-full" role="img" aria-label={over ? t("{circuit} circuit outline", { circuit: a.name }) : t("{n} percent of the mystery circuit", { n: Math.round(shown * 100) })}>
+              {/* a piece of track: white edges, asphalt, and the line down its middle */}
+              {([
+                ["var(--color-paint)", 58],
+                ["#33363c", 46],
+                [over && solved ? "var(--color-green)" : "var(--color-ink)", 14],
+              ] as [string, number][]).map(([stroke, width]) => (
+                <path
+                  key={width}
+                  d={o.outline}
+                  pathLength={1}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={width}
+                  strokeLinejoin="round"
+                  strokeDasharray={`${shown} ${1 - shown + 0.0001}`}
+                  strokeDashoffset={-offset}
+                  className="mystery-line"
+                />
+              ))}
+              {over && <circle cx={o.start[0]} cy={o.start[1]} r={34} fill="var(--color-ink)" stroke="var(--color-night)" strokeWidth={14} />}
             </svg>
-            <figcaption className="mt-4 flex items-baseline justify-between text-[13px] text-steel max-lg:mt-2">
-              {over ? (
-                <>
-                  <span className="wide text-[20px] text-paint">{a.name}</span>
-                  <span>
-                    {t(a.country)}, {a.lengthKm.toFixed(3)} km
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span>{t("{n}% of the lap shown", { n: Math.round(shown * 100) })}</span>
-                  <span>
-                    {t("Guess {n} of {total}", { n: day.guesses.length + 1, total: MYSTERY_TRIES })}
-                  </span>
-                </>
-              )}
-            </figcaption>
-          </figure>
-        </div>
+          </div>
+          <figcaption className="flex items-end max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 justify-between gap-4 px-4 pb-3 lg:px-6 lg:pb-5">
+            {over ? (
+              <>
+                <span className="wide text-[clamp(22px,3vw,40px)] leading-none text-paint">{a.name}</span>
+                <span className="text-right text-[14px] text-paint/80">
+                  {t(a.country)}, {a.lengthKm.toFixed(3)} km
+                </span>
+              </>
+            ) : (
+              <span className="text-[14px] text-paint/80">{t("{n}% of the lap shown", { n: Math.round(shown * 100) })}</span>
+            )}
+          </figcaption>
+        </figure>
 
-        <div className="flex flex-col lg:block lg:pt-[92px]">
-          <table className="w-full table-fixed border-separate border-spacing-0">
-            <colgroup>
-              <col className="w-[30%]" />
-              <col />
-              <col />
-              <col />
-              <col />
-            </colgroup>
-            <thead>
-              <tr className="caption text-center">
-                <th className="pb-2 text-left font-normal">{t("Circuit")}</th>
-                <th className="pb-2 font-normal">{t("Country")}</th>
-                <th className="pb-2 font-normal">Km</th>
-                <th className="pb-2 font-normal">{t("Corners")}</th>
-                <th className="pb-2 font-normal">{t("First GP")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {day.guesses.map((g) => (
-                <Row key={g} f={judge(g, answer)} />
-              ))}
-              {Array.from({ length: MYSTERY_TRIES - day.guesses.length }, (_, i) => (
-                <tr key={`e${i}`} aria-hidden="true">
-                  <td className="py-0.5 pr-2">
-                    <span className="block h-11 border-b border-line/60" />
-                  </td>
-                  {[0, 1, 2, 3].map((j) => (
-                    <td key={j} className="p-0.5">
-                      <span className="block h-11 border border-line/60" />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="caption mt-3 flex flex-wrap gap-x-4 gap-y-1">
-            <span><span className="mr-1.5 inline-block h-2.5 w-2.5 bg-green align-middle" />{t("Exact")}</span>
-            <span><span className="mr-1.5 inline-block h-2.5 w-2.5 bg-yellow align-middle" />{t("Close: same continent, within 0.5 km, 2 corners or 10 years")}</span>
-          </p>
+        <div className="flex flex-col gap-3 border-line bg-board px-3 pt-3 pb-4 max-lg:border-t lg:gap-5 lg:overflow-y-auto lg:border-l lg:px-5 lg:pt-5">
+          {/* one mark per guess */}
+          <ol className="flex gap-1" aria-label={t("Guess {n} of {total}", { n: Math.min(day.guesses.length + 1, MYSTERY_TRIES), total: MYSTERY_TRIES })}>
+            {Array.from({ length: MYSTERY_TRIES }, (_, i) => (
+              <li key={i} className={`h-2 flex-1 ${i < day.guesses.length ? (day.guesses[i] === answer ? "bg-green" : "bg-kerb") : i === day.guesses.length && !over ? "bg-paint/40" : "bg-asphalt"}`} />
+            ))}
+          </ol>
 
           {over ? (
-            <div className="rise mt-8 border-t border-line pt-6">
+            <div className="rise">
               <p className="wide text-[24px] leading-tight text-paint">
                 {solved ? t("Got it in {n}.", { n: day.guesses.length }) : t("It was {circuit}.", { circuit: a.name })}
               </p>
-              <p className="mt-2 text-[15px] text-steel">
+              <p className="mt-1.5 text-[15px] text-steel">
                 {t("Next mystery in")} <span className="num text-paint">{hms(left)}</span>
               </p>
-              <div className="mt-6 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button className={primaryBtn} onClick={onPlayDaily}>
+                  {t("Play the Daily Quali")}
+                </button>
                 <button className={secondaryBtn} onClick={share}>
                   <Share className="h-4 w-4" /> {copied ? t("Copied") : t("Share")}
                 </button>
                 <button className={secondaryBtn} onClick={() => setFinish(true)}>
                   {t("See result")}
                 </button>
-                <button className={primaryBtn} onClick={onPlayDaily}>
-                  {t("Play the Daily Quali")}
-                </button>
               </div>
             </div>
           ) : (
-            // phones: the answers come straight under the pinned outline, before the clue table
-            <div className="mt-8 max-lg:order-first max-lg:mt-0 max-lg:mb-6">
-              <h2 className="text-[15px] font-semibold text-paint">{t("Your guess")}</h2>
-              <ul className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {CIRCUITS.map((c) => {
-                  const used = day.guesses.includes(c.id);
-                  return (
-                    <li key={c.id}>
-                      <button
-                        disabled={used}
-                        onClick={() =>
-                          setDay((d) => {
-                            const next = recordGuess(d, c.id);
-                            if (d.guesses.length === 0) gameStarted("mystery", "daily");
-                            if (isOver(next) && !isOver(d)) gameFinished("mystery", "daily", { solved: isSolved(next), guesses: next.guesses.length });
-                            return next;
-                          })
-                        }
-                        className="guess-chip w-full border border-line bg-board/70 px-3 py-2.5 text-left text-[14px] font-semibold text-paint disabled:text-steel/50 disabled:line-through"
-                      >
-                        {c.name}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+            // phones: the answers stay at the foot of the screen, under the clues; beside the lap they come first, so they never move
+            <ul className="grid grid-cols-3 gap-1.5 max-lg:order-last" aria-label={t("Your guess")}>
+              {CIRCUITS.map((c) => {
+                const used = day.guesses.includes(c.id);
+                return (
+                  <li key={c.id}>
+                    <button
+                      disabled={used}
+                      onClick={() =>
+                        setDay((d) => {
+                          const next = recordGuess(d, c.id);
+                          if (d.guesses.length === 0) gameStarted("mystery", "daily");
+                          if (isOver(next) && !isOver(d)) gameFinished("mystery", "daily", { solved: isSolved(next), guesses: next.guesses.length });
+                          return next;
+                        })
+                      }
+                      className="guess-chip h-12 w-full border border-line bg-graphite px-1.5 text-center text-[14px] leading-[1.15] font-semibold text-paint disabled:bg-transparent disabled:text-steel disabled:line-through lg:h-14"
+                    >
+                      {c.name}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
+
+          {day.guesses.length > 0 && (
+            <table className="w-full table-fixed border-separate border-spacing-0">
+              <colgroup>
+                <col className="w-[30%]" />
+                <col />
+                <col />
+                <col />
+                <col />
+              </colgroup>
+              <thead>
+                <tr className="text-center text-[12px] text-steel">
+                  <th className="pb-0.5 text-left font-normal">{t("Circuit")}</th>
+                  <th className="pb-0.5 font-normal">{t("Country")}</th>
+                  <th className="pb-0.5 font-normal">Km</th>
+                  <th className="pb-0.5 font-normal">{t("Corners")}</th>
+                  <th className="pb-0.5 font-normal">{t("First GP")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {day.guesses.map((g) => (
+                  <Row key={g} f={judge(g, answer)} />
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="text-[14px] leading-snug text-steel max-lg:order-last max-lg:pt-2">
+            {day.guesses.length > 0 ? (
+              <>
+                <span className="mr-1.5 inline-block h-2.5 w-2.5 bg-green align-middle" />
+                {t("Exact")}
+                <span className="mr-1.5 ml-4 inline-block h-2.5 w-2.5 bg-yellow align-middle" />
+                {t("Close: same continent, within 0.5 km, 2 corners or 10 years")}
+              </>
+            ) : (
+              t("{n} guesses. Every miss draws more of the lap, and the clues say how close you were.", { n: MYSTERY_TRIES })
+            )}
+          </p>
         </div>
       </div>
       {finish && over && (() => {

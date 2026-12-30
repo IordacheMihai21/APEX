@@ -18,7 +18,7 @@
  * at the origin, the ground at y = 0, wheels wheel-FL/FR/RL/RR about their hubs (+x is the car's right).
  *
  * Input (not in git): marketing/models/era/dl/{fw26,w11}/*.obj. Outputs: apps/web/src/game3d/car-{2004,2020}{,-lite}.glb.
- * Usage: npm run build:car-print -- 2004|2020
+ * Usage: npm run build:car-print -- 2004|2020, then npm run build:car-smooth -- car-2004 (or car-2020)
  */
 import { resolve } from "node:path";
 import { readFileSync, statSync } from "node:fs";

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { GAMES, type GamePage, todayProgress } from "../games/registry";
+import { GAMES, type GamePage, inSet, todayProgress } from "../games/registry";
 import { loadSeason, seasonDone } from "../modes/season";
 import type { HubAction } from "./Hub";
 import { Chequered, Close, GameMarks } from "./icons";
@@ -38,7 +38,7 @@ export function Menu({ open, onClose, onAction }: { open: boolean; onClose: () =
   const run = loadSeason().run;
   const underWay = !!run && !seasonDone(run);
   const more: [string, HubAction | string][] = [
-    ...GAMES.filter((g) => !g.inDailySet && g.route).map((g): [string, HubAction] => [g.name, { kind: "mini", game: g.route!.slice(1) as GamePage }]),
+    ...GAMES.filter((g) => !inSet(g) && g.route).map((g): [string, HubAction] => [g.name, { kind: "mini", game: g.route!.slice(1) as GamePage }]),
     [t("Free Practice"), { kind: "practice" }],
     [t("Corner of the week"), { kind: "corner" }],
     [t("Perfect Season"), { kind: "season", fresh: !underWay }],

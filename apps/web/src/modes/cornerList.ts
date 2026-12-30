@@ -25,5 +25,5 @@ export const WEEKLY_CORNERS: WeeklyCorner[] = [
   { trackId: "monza", complex: 5, name: "Parabolica", note: "A long right that opens onto the main straight. Brake once, then let the car run out wide on the exit." },
   { trackId: "spa", complex: 10, name: "Bus Stop", note: "The last chicane before the line: hard on the brakes, right-left, then flat out to the finish." },
   { trackId: "hungaroring", complex: 0, name: "Hungaroring's Turn 1", note: "Downhill into a long right hairpin. Late on the brakes, and patient on the throttle." },
-  { trackId: "monaco", complex: 8, name: "Rascasse", note: "The slow corners that end the lap, round the harbour and up to the line. Every metre of kerb counts." },
+  { trackId: "monaco", complex: 9, name: "Rascasse", note: "The slow corners that end the lap, round the harbour and up to the line. Every metre of kerb counts." },
 ];

@@ -1,4 +1,4 @@
-import { DAILY_SET } from "../games/registry";
+import { dailySet } from "../games/registry";
 import { t, withLang } from "../i18n";
 import { OPERATOR } from "../legal";
 import { Page, Section, link } from "./Guides";
@@ -22,7 +22,7 @@ export function PrizeRules() {
         <p>{t("From 10 December 2026, a day with the complete set (all five daily games finished, as below) counts as two Grands Prix.")}</p>
         <p>{t("If drivers are level, these decide it, in this order:")}</p>
         <ol className="list-decimal space-y-2 pl-6">
-          <li>{t("The most complete sets. A set is all five daily games finished on the same day: {games}. The Daily Quali counts as finished when you have driven all its laps or ended your day.", { games: DAILY_SET.map((g) => g.name).join(", ") })}</li>
+          <li>{t("The most complete sets. A set is all five daily games finished on the same day: {games}. The Daily Quali counts as finished when you have driven all its laps or ended your day.", { games: dailySet().map((g) => g.name).join(", ") })} {t("From 1 January 2027 The Speed Detective takes the place of Pit stop in the set.")}</li>
           <li>{t("The longer run of days in a row this month, still going when the month ends.")}</li>
           <li>{t("Whoever first played Lapdle on an earlier day.")}</li>
           <li>{t("The alphabetical order of the racing names.")}</li>

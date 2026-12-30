@@ -6,7 +6,7 @@ import * as THREE from "three";
  * from the scene's overhead "sun" (one shadow-casting light stands in for the hundreds of real ones).
  * Track frame: x east, y north; three.js: (x, height, -y).
  */
-export function buildFloodlights(centerline: [number, number][], lengthMeters: number, ground: (x: number, y: number) => number) {
+export function buildFloodlights(centerline: [number, number][], lengthMeters: number, ground: (x: number, y: number) => number, beams = false) {
   const n = centerline.length;
   const step = lengthMeters / n;
   const every = Math.max(1, Math.round(45 / step));
@@ -64,6 +64,41 @@ export function buildFloodlights(centerline: [number, number][], lengthMeters: n
   poles.castShadow = true;
   const group = new THREE.Group();
   group.add(poles, heads);
+  // the light in the night's haze: a cone from each bank, fading before the ground, seen best side on
+  const LONG = 15;
+  const beamGeo = new THREE.CylinderGeometry(1.3, 5.6, LONG, 20, 1, true).translate(0, -LONG / 2, 0);
+  const beamMat = new THREE.ShaderMaterial({
+    vertexShader: `varying float vDown; varying vec3 vN; varying vec3 vEye;
+      void main() {
+        vDown = -position.y / ${LONG.toFixed(1)};
+        vec4 v = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vN = normalMatrix * mat3(instanceMatrix) * normal;
+        vEye = v.xyz;
+        gl_Position = projectionMatrix * v;
+      }`,
+    fragmentShader: `varying float vDown; varying vec3 vN; varying vec3 vEye;
+      void main() {
+        float side = abs(dot(normalize(vN), normalize(vEye)));
+        float far = length(vEye);
+        float a = pow(1.0 - vDown, 1.7) * smoothstep(0.0, 0.8, side) * smoothstep(4.0, 22.0, far) * exp(-far * 0.004);
+        gl_FragColor = vec4(vec3(0.8, 0.9, 1.0) * a * 0.075, 1.0);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  if (beams) {
+    const light = new THREE.InstancedMesh(beamGeo, beamMat, masts.length);
+    masts.forEach((s, i) => {
+      const out = new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(1.4);
+      e.set(-0.5, s.yaw, 0, "YXZ");
+      m.compose(new THREE.Vector3(s.x, s.h + HEIGHT, -s.y).add(out), q.setFromEuler(e), one);
+      light.setMatrixAt(i, m);
+    });
+    light.renderOrder = 4;
+    group.add(light);
+  }
   return {
     group,
     count: masts.length,
@@ -72,6 +107,8 @@ export function buildFloodlights(centerline: [number, number][], lengthMeters: n
       headGeo.dispose();
       poleMat.dispose();
       headMat.dispose();
+      beamGeo.dispose();
+      beamMat.dispose();
     },
   };
 }

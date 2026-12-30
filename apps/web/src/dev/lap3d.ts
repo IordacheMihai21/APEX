@@ -30,7 +30,7 @@ resize();
 
 // the cameras through the lap (seconds): chase, then TV, cockpit and back
 const CUTS: [number, LapCamera][] = [[0, "chase"], [13, "tv"], [24, "tcam"], [34, "cockpit"], [44, "chase"], [56, "tv"], [66, "tcam"], [76, "chase"], [88, "tv"]];
-const NAME: Record<LapCamera, string> = { chase: "Chase", tcam: "T-cam", cockpit: "Cockpit", tv: "TV" };
+const NAME: Record<LapCamera, string> = { chase: "Chase", tcam: "T-cam", cockpit: "Cockpit", nose: "Nose", low: "Front wheel", rear: "Rear", tv: "TV", aerial: "Helicopter" };
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const lapMs = sim.rawLapTimeMs;
 const fmt = (ms: number) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, "0")}`;
@@ -56,7 +56,7 @@ function demoFrame(tMs: number) {
 }
 (window as unknown as { demoFrame: typeof demoFrame; demoReady: boolean; lapMs: number }).demoFrame = demoFrame;
 (window as unknown as { lapMs: number }).lapMs = lapMs;
-(window as unknown as { lapScene: LapScene }).lapScene = scene;
+Object.assign(window, { lapScene: scene, lapSim: sim });
 /**
  * The sound of the lap from t0 to t1 (s), rendered offline at 30 frames a second with the cameras as demoFrame cuts
  * them, as a WAV (base64), for putting under a recording.
@@ -66,11 +66,11 @@ async function renderSound(t0: number, t1: number) {
   const off = new OfflineAudioContext(2, Math.ceil((t1 - t0) * rate), rate);
   const snd = new LapSound();
   await snd.start(off);
-  for (let f = 0; f <= (t1 - t0) * 30; f++) {
-    const t = t0 + f / 30;
+  for (let f = 0; f <= (t1 - t0) * 60; f++) {
+    const t = t0 + f / 60; // as often as the game does
     demoFrame(t * 1000);
     const tele = scene.telemetry;
-    snd.update(tele.v, tele.along, { distance: tele.cameraDistance, onboard: tele.onboard, wall: tele.wallNear }, tele.crowdNear, f / 30);
+    snd.update(tele.v, tele.along, { distance: tele.cameraDistance, onboard: tele.onboard, wall: tele.wallNear }, tele.crowdNear, f / 60);
   }
   const buf = await off.startRendering();
   // 16-bit PCM WAV

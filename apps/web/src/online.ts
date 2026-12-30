@@ -271,8 +271,8 @@ export async function fetchBoard(b: Board, limit = 10): Promise<BoardRow[] | nul
 /** Publish the local 3D car colours for this device's named standings entry. */
 export async function syncGarageLook(): Promise<void> {
   if (!ONLINE || !myNickname()) return;
-  const [{ loadGarage }, { myInviteCode }] = await Promise.all([import("./game3d/garage"), import("./community")]);
-  const { paint, paint2 } = loadGarage();
+  const [{ loadGarage, sharedLook }, { myInviteCode }] = await Promise.all([import("./game3d/garage"), import("./community")]);
+  const { paint, paint2 } = sharedLook(loadGarage());
   await rpc<string>("set_garage_look", { p_device: deviceId(), p_code: myInviteCode(), p_paint: paint, p_paint2: paint2 });
   window.dispatchEvent(new CustomEvent(EVENT, { detail: "garage" }));
 }

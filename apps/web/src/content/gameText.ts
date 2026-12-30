@@ -47,6 +47,13 @@ export const GAME_ABOUT: Record<GameId, { about: string[]; learn: string[] }> = 
     ],
     learn: ["learning-a-circuit", "corner-types"],
   },
+  "speed-detective": {
+    about: [
+      "Every braking zone is a sum the driver does by feel: how fast the car arrives, how slow the corner is, and how much road is left between the two. Rain takes grip away, so the same stop needs about a third more road. Smaller wings do the same at high speed, where most of the grip comes from downforce.",
+      "The Speed Detective turns that sum round. A car has gone straight on, and you can see where it braked and where it stopped, on the real circuit in 3D. Accident investigators do the same: they measure the marks and work back to the speed. Here you test your answer by driving it.",
+    ],
+    learn: ["braking-points", "corner-types", "low-downforce"],
+  },
   "speed-trap": {
     about: [
       "Speeds on a racing lap span a huge range. At the end of a long straight a car can top 340 km/h; in a tight hairpin it slows to well under 80 km/h. Fast sweeps sit in between, often taken at more than 250 km/h, with the driver close to flat out.",

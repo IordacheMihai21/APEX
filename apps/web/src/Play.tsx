@@ -325,6 +325,8 @@ function GameView({
     const visible = g && (showGrades || (racing && i < s.revealed));
     return { name, grade: visible ? g.grade : null, deltaMs: visible ? g.deltaMs : null };
   });
+  // the 3D lap keeps the picture for the car: no list of corners, no tab, no credit button (it stands on the setup screen)
+  const lap3D = racing && use3D && ready3D;
   const lap = Math.min(s.lapsUsed + (s.phase === "result" ? 0 : 1), s.lapLimit ?? Infinity);
   const header = s.lapLimit !== null ? t("Lap {n}/{total}", { n: Math.max(1, lap), total: s.lapLimit }) : t("Practice");
 
@@ -342,21 +344,10 @@ function GameView({
           {t("3D was too slow on this device just now, so this lap plays on the map. Your time isn't affected.")}
         </p>
       )}
-      {/* ODbL: the credit stays visible whenever the map is on screen */}
-      {game.scenery.hasOsm && (
-        <a
-          href="https://www.openstreetmap.org/copyright"
-          target="_blank"
-          rel="noreferrer"
-          className="absolute top-2 left-1/2 -translate-x-1/2 bg-night/60 px-1.5 py-0.5 text-[11px] text-steel/80 hover:text-paint max-[719px]:hidden"
-        >
-          {t("Map data © OpenStreetMap contributors")}
-        </a>
-      )}
       {/* one corner needs no tower of corners */}
-      <div className="absolute top-2 left-2 flex flex-col items-start gap-1.5">
+      <div className={`absolute left-2 flex flex-col items-start gap-1.5 ${lap3D ? "hidden" : phone && racing ? "top-[60px]" : "top-2"}`}>
       {/* phones: the corners fold into a tab (setup and race); the result sheet lists them itself */}
-      {phone && game.focus === null && s.phase !== "result" && (
+      {phone && game.focus === null && s.phase === "setup" && (
         <button
           type="button"
           onClick={() => setTowerOpen((o) => !o)}
@@ -377,7 +368,7 @@ function GameView({
           onSelect={s.phase === "setup" && !s.locked ? (i) => game.selectGate(i, 0) : s.phase === "result" && !s.locked ? (i) => game.adjust(game.controls.complexes[i].corners[0]) : undefined}
         />
       </div>
-      {phone && game.scenery.hasOsm && <OsmCredit />}
+      {game.scenery.hasOsm && <OsmCredit />}
       </div>
       {s.phase === "setup" && !s.locked && <ViewControls game={game} view3D={can3D ? view3D : null} onToggle3D={toggle3D} onGarage={openGarage} />}
       {garage && (
@@ -387,9 +378,9 @@ function GameView({
       )}
       {s.phase === "setup" && !s.locked && <ControlBar s={s} game={game} coach={coach} onRace={startRace} />}
       {s.phase === "setup" && s.locked && daily && <LockedNote daily={daily} game={game} onHub={() => onNext(null)} />}
-      {racing && <RaceHud s={s} onSkip={() => game.skip()} />}
+      {racing && <RaceHud s={s} onSkip={lap3D ? undefined : () => game.skip()} />}
       {s.phase === "result" && s.result && s.mode === "corner" && <CornerResult game={game} week={week} onGrid={() => onNext(null)} />}
-      {s.phase === "result" && s.result && s.mode !== "corner" && <ResultSheet s={s} game={game} lapRows={lapRows} daily={daily} round={round} onNext={onNext} names={names} onHint={onHint} onEndDay={onEndDay} />}
+      {s.phase === "result" && s.result && s.mode !== "corner" && <ResultSheet s={s} game={game} lapRows={lapRows} daily={daily} round={round} onNext={onNext} names={names} onHint={onHint} onEndDay={onEndDay} replay3D={use3D} />}
     </>
   );
 }
@@ -867,6 +858,7 @@ function ResultSheet({
   names,
   onHint,
   onEndDay,
+  replay3D,
 }: {
   s: Snapshot;
   game: Game;
@@ -877,6 +869,7 @@ function ResultSheet({
   names: string[];
   onHint: () => void;
   onEndDay: () => void;
+  replay3D: boolean;
 }) {
   const r = s.result!;
   // hints open after two laps in the daily, any time elsewhere; daily hints are counted for the share text
@@ -1001,6 +994,12 @@ function ResultSheet({
     );
   }
 
+  // in 3D only: that's where the cameras, the pause and the scrub bar are
+  const watchAgain = replay3D && (
+    <button className={secondaryBtn} onClick={() => game.watchAgain()}>
+      {t("Watch the lap again")}
+    </button>
+  );
   const lapMedal = medalFor(game.track.id, r.lapTimeMs, r.grades.map((g) => g.grade), game.condition);
   const pole = realPole(game.track.id, game.condition);
   const trace = useMemo(() => game.speedTrace(), [game, r]);
@@ -1026,7 +1025,7 @@ function ResultSheet({
           <MedalRow trackId={game.track.id} medal={lapMedal} lapTimeMs={r.lapTimeMs} stamp={!!lapMedal && r.newPb} condition={game.condition} />
           {s.mode === "daily" && daily && <StandingLine daily={daily} className="border-t border-line py-2" />}
           <div className="border-t border-line pt-2 pb-1">
-            <SectorCells sectors={s.sectors} large />
+            <SectorCells sectors={s.sectors} />
             <p className="caption mt-1 flex flex-wrap gap-x-3">
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-2 bg-purple" />
@@ -1107,7 +1106,10 @@ function ResultSheet({
               )}
             </div>
             {s.mode === "daily" && <p className="mt-1.5 text-[14px] leading-snug text-paint/80">{body}</p>}
-            <div className="mt-3 flex flex-wrap gap-2.5">{actions}</div>
+            <div className="mt-3 flex flex-wrap gap-2.5">
+              {actions}
+              {watchAgain}
+            </div>
           </>
         }
       >
@@ -1131,7 +1133,10 @@ function ResultSheet({
         {outcomeBlock}
         {lapBoard}
         <Legend />
-        <div className="mt-3 flex flex-wrap gap-2">{actions}</div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {actions}
+          {watchAgain}
+        </div>
       </div>
     </div>
   );
@@ -1327,9 +1332,8 @@ function CornerResult({ game, week, onGrid }: { game: Game; week: CornerWeek | n
 }
 
 /**
- * The OpenStreetMap credit on phones: shown for five seconds, then folded into
- * an (i) in the corner that brings it back. The OSMF attribution guidelines
- * allow this on mobile devices; wider screens keep it on show.
+ * The OpenStreetMap credit (ODbL): shown for five seconds, then folded into an (i) in the corner that brings it back,
+ * as the OSMF attribution guidelines allow.
  */
 function OsmCredit() {
   const [open, setOpen] = useState(true);
@@ -1339,7 +1343,7 @@ function OsmCredit() {
     return () => clearTimeout(timer);
   }, [open]);
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1 [@media(max-height:460px)]:min-[720px]:absolute [@media(max-height:460px)]:min-[720px]:bottom-0 [@media(max-height:460px)]:min-[720px]:left-full [@media(max-height:460px)]:min-[720px]:ml-1.5 [@media(max-height:460px)]:min-[720px]:w-max">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

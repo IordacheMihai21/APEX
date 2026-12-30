@@ -3,7 +3,7 @@ import { recordDailyCall } from "../modes/higherLower";
 import { STOPS_PER_DAY, recordStop } from "../modes/braking";
 import { RUNS_PER_DAY, recordRun } from "../modes/makeCornerDay";
 import { loadMystery, mysteryAnswer, recordGuess } from "../modes/mystery";
-import { playStreak } from "./profile";
+import { fullSet, monthGps, playStreak } from "./profile";
 import { todayProgress } from "./registry";
 
 const store: Record<string, string> = {};
@@ -77,5 +77,18 @@ describe("play streak", () => {
     expect(playStreak("2026-10-16")).toMatchObject({ current: 2, daysPlayed: 2 });
     for (let i = 0; i < STOPS_PER_DAY; i++) recordStop({ metres: -3, cornerV: 20, off: false, lost: 0.05, points: 90 }, TODAY);
     expect(playStreak(TODAY).playedToday).toBe(false);
+  });
+
+  it("asks for that day's own set: Pit stop until 31 December, The Speed Detective from 1 January", () => {
+    const rest = ["quali", "mystery", "higher-lower", "make-the-corner"] as const;
+    expect(fullSet("2026-12-31", [...rest, "pit-stop"])).toBe(true);
+    expect(fullSet("2026-12-31", [...rest, "speed-detective"])).toBe(false);
+    expect(fullSet("2027-01-01", [...rest, "pit-stop"])).toBe(false);
+    expect(fullSet("2027-01-01", [...rest, "speed-detective"])).toBe(true);
+    expect(fullSet("2026-10-15", ["quali", "mystery", "higher-lower", "pit-stop", "braking-point"])).toBe(true);
+    // Pit stop alone still makes a Grand Prix and keeps the run going, as on the server
+    pitStop("2027-01-02");
+    expect(monthGps("2027-01-02")).toBe(1);
+    expect(playStreak("2027-01-02").playedToday).toBe(true);
   });
 });

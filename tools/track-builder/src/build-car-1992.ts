@@ -7,10 +7,10 @@
  * - the wheels: the four drums about the hubs (found from the wheel pieces, mirrored across the car's centre if one is
  *   welded to its upright); in each, "tyre" beyond 72 % of the radius, "rim" inside;
  * - "carbon": everything but the bodywork shell (suspension, engine, radiators, bolts), and the shell's floor and
- *   faces turned down;
- * - "paint2": the wings;
- * - "paint": the rest of the shell, which the game paints in its second colour below PAINT_SPLIT (per pixel: the
- *   STL's long triangles would cut it in a saw-tooth);
+ *   undersides (what has more shell above it: the STL's halves are wound both ways, so a face can't tell up from down);
+ * - "paint": the rest of the shell, coloured by place in the game (carF1.ts);
+ * - dropped: the source's wings, flat slabs. Ours are drawn here after photographs of the real car: a front wing with a
+ *   pale leading strip, twisted flaps and long low endplates in carbon; a rear wing of main plane, flap and beam;
  * - dropped: the raised lettering (a period sponsor's name), rows of small pieces on one baseline.
  * Normals are smoothed across edges under 40 degrees (the STL's are per face). The materials are double-sided: the
  * STL's mirrored half is wound the other way round, so one-sided it would show the engine through the right sidepod.
@@ -20,10 +20,12 @@
  * Root extras: cockpit cameras and the helmet's place, in the game frame.
  *
  * Input (not in git): marketing/models/era/rgfw14b.glb. Outputs: apps/web/src/game3d/car-1992.glb and car-1992-lite.glb.
- * Usage: npm run build:car-1992
+ * Usage: npm run build:car-1992 (NOAO=1 OUT_DIR=/some/folder: a quick look at the shape, without the shading)
  */
 import { resolve } from "node:path";
 import { statSync } from "node:fs";
+import { BufferAttribute, BufferGeometry } from "three";
+import { plate, rounded, wingElement } from "../../../apps/web/src/game3d/carParts";
 import { bakeOcclusion } from "./bake-occlusion";
 import { Document, type Material, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -33,13 +35,13 @@ import sharp from "sharp";
 
 const root = resolve(import.meta.dirname, "../../..");
 const SRC = resolve(root, "marketing/models/era/rgfw14b.glb");
-const OUT = resolve(root, "apps/web/src/game3d");
+const OUT = process.env.OUT_DIR ?? resolve(root, "apps/web/src/game3d");
 const WHEELBASE = 2.92;
 const FRONT_TRACK = 1.803;
-/** where the bodywork's second colour stops, metres up (the lower sidepods and the floor's edge) */
-const PAINT_SPLIT = 0.3;
-/** where the third colour starts, metres up: the cockpit surround and the engine cover (the sidepods stay below) */
-const PAINT_TOP = 0.5;
+/** the sidepods' tops, metres up: below it, their back part is in the main colour */
+const PAINT_SPLIT = 0.5;
+/** where the third colour starts, metres up: the cockpit's top and, higher, the airbox */
+const PAINT_TOP = 0.56;
 /** the lite file's share of each mesh's triangles */
 const LITE = 0.4;
 
@@ -204,7 +206,34 @@ const add = (k: string, t: number) => {
   if (!g) groups.set(k, (g = []));
   g.push(t);
 };
+const sizeOf = (piece: number) => { const p = byRoot.get(piece)!; return Math.max(...[0, 1, 2].map((k) => p.max[k] - p.min[k])) * S; };
+// the shell from above, for `covered`: whether more of it lies over a point
+const roof: number[][] = [];
+for (let t = 0; t < triCount; t++) if (pieceOf[t] === mainPiece) roof.push([0, 1, 2].flatMap((c) => game(P[3 * I[3 * t + c]], P[3 * I[3 * t + c] + 1], P[3 * I[3 * t + c] + 2])));
+const covered = (x: number, y: number, z: number) =>
+  roof.some((q) => {
+    if (Math.max(q[1], q[4], q[7]) < y + 0.01 || Math.max(q[0], q[3], q[6]) < x || Math.min(q[0], q[3], q[6]) > x || Math.max(q[2], q[5], q[8]) < z || Math.min(q[2], q[5], q[8]) > z) return false;
+    const d = (q[5] - q[8]) * (q[0] - q[6]) + (q[6] - q[3]) * (q[2] - q[8]);
+    if (Math.abs(d) < 1e-12) return false;
+    const a = ((q[5] - q[8]) * (x - q[6]) + (q[6] - q[3]) * (z - q[8])) / d;
+    const b = ((q[8] - q[2]) * (x - q[6]) + (q[0] - q[6]) * (z - q[8])) / d;
+    return a >= 0 && b >= 0 && a + b <= 1 && a * q[1] + b * q[4] + (1 - a - b) * q[7] > y + 0.01;
+  });
+/** how wide (half) the nose is, from its tip back to where the wing ends */
+const nose = (at: number) => Math.min(0.215, 0.075 + 0.26 * (at + 2.32));
+/** the source's rear wing: loose pieces that reach up behind the rear axle */
+const rearWing = new Set([...byRoot].filter(([, p]) => p.max[1] * S > 0.62 && (p.max[0] - xMid) * S > 1.6).map(([id]) => id));
 const zFrontG = game(xFront, 0, cz)[2];
+/** the front suspension's pieces, by where they stand: the lower wishbones on their own, the upper ones on the uprights */
+const inBox = (z0: number, z1: number, x0: number, x1: number, y0: number, y1: number) =>
+  new Set([...byRoot].filter(([, p]) => {
+    const [a, b] = [game(p.min[0], p.min[1], p.min[2]), game(p.max[0], p.max[1], p.max[2])];
+    const wide = [Math.abs(a[0]), Math.abs(b[0])].sort((u, w) => u - w);
+    return [[a[2], z0], [b[2], z1], [wide[0], x0], [wide[1], x1], [a[1], y0], [b[1], y1]].every(([u, w]) => Math.abs(u - w) < 0.015);
+  }).map(([id]) => id));
+const wishbones = inBox(-1.77, -1.12, 0.2, 0.76, 0.12, 0.21);
+const uprights = inBox(-1.77, -1.14, 0.18, 0.89, 0.18, 0.5);
+if (wishbones.size !== 2 || uprights.size !== 2) throw new Error(`front suspension: ${wishbones.size} wishbones, ${uprights.size} uprights`);
 const zRearG = game(xRear, 0, cz)[2];
 for (let t = 0; t < triCount; t++) {
   const vs = [0, 1, 2].map((c) => I[3 * t + c]);
@@ -220,10 +249,93 @@ for (let t = 0; t < triCount; t++) {
   const ax = Math.abs(x);
   if (lettering.has(pieceOf[t])) continue;
   const shell = pieceOf[t] === mainPiece;
-  if (z > zRearG + 0.2 && y > 0.45) add("paint2", t); // the rear wing (its elements are loose pieces)
-  else if (!shell || y < 0.07 || (ny < -0.6 && y < 0.45)) add("carbon", t); // suspension, engine, floor, undersides
-  else if (z < zFrontG - 0.3 && y < 0.3 && ax > 0.12) add("paint2", t); // the front wing, the nose stays
+  if (!shell && y > 0.4 && rearWing.has(pieceOf[t])) continue;
+  // the front wing: what lies beside the nose
+  const beside = vs.some((v) => { const q = game(P[3 * v], P[3 * v + 1], P[3 * v + 2]); return Math.abs(q[0]) > nose(q[2]) + 0.03; });
+  if (shell && z < zFrontG - 0.2 && y < 0.5 && (ax > nose(z) || beside)) continue;
+  // the maker's initial on each sidepod's front, a piece of its own
+  if (!shell && y > 0.3 && y < 0.5 && z > -0.55 && z < -0.4 && ax > 0.4 && sizeOf(pieceOf[t]) < 0.07) continue;
+  // the front wishbones' square bars: drawn anew below
+  if (!shell && wishbones.has(pieceOf[t])) continue;
+  if (!shell && uprights.has(pieceOf[t]) && vs.some((v) => { const q = game(P[3 * v], P[3 * v + 1], P[3 * v + 2]); return Math.abs(q[0]) < 0.3 && q[1] < 0.4; })) continue;
+  if (!shell || y < 0.07 || (Math.abs(ny) > 0.6 && y < 0.3 && covered(x, y, z))) add("carbon", t); // suspension, engine, floor, undersides
   else add("paint", t);
+}
+
+// ---- the wings, right half and left
+const drawn = new Map<string, BufferGeometry[]>();
+const draw = (key: string, geo: BufferGeometry, where?: (z: number) => boolean) => {
+  if (where) {
+    const at = geo.getAttribute("position");
+    const ix = [...geo.getIndex()!.array];
+    geo.setIndex(ix.filter((_, i) => where((at.getZ(ix[i - (i % 3)]) + at.getZ(ix[i - (i % 3) + 1]) + at.getZ(ix[i - (i % 3) + 2])) / 3)));
+  }
+  drawn.set(key, [...(drawn.get(key) ?? []), geo]);
+};
+{
+  const steps = (n: number, at: (u: number) => Parameters<typeof wingElement>[0][number]) => Array.from({ length: n + 1 }, (_, i) => at(i / n));
+  const main = () => wingElement(steps(2, (u) => ({ x: -0.7 + 1.4 * u, y: 0.1, z: -2.42, chord: 0.33, aoa: 0.05 })), 0.13, 0.05);
+  draw("paint", main(), (z) => z < -2.31);
+  draw("carbon", main(), (z) => z >= -2.31);
+  for (const s of [-1, 1]) {
+    // the front wishbones: slim streamlined legs, as on the real car, from the tub out to the upright
+    for (const [from, to] of [[[0.2, 0.135, -1.745], [0.735, 0.195, -1.47]], [[0.24, 0.14, -1.155], [0.735, 0.195, -1.45]], [[0.235, 0.325, -1.55], [0.7, 0.445, -1.45]], [[0.235, 0.325, -1.18], [0.7, 0.445, -1.44]]]) {
+      const ends = [from, to].map(([x, y, z]) => ({ x: s * x, y, z: z - 0.028, chord: 0.056, aoa: 0 }));
+      draw("carbon", wingElement(s > 0 ? ends : ends.reverse(), 0.32, 0));
+    }
+    // the flap: nearly flat by the nose, twisted up towards the endplate
+    const flap = steps(10, (u) => ({ x: s * (0.16 + 0.54 * u), y: 0.135 + 0.02 * u, z: -2.12, chord: 0.24 + 0.06 * u, aoa: 0.16 + 0.42 * u ** 1.5 }));
+    draw("carbon", wingElement(s > 0 ? flap : flap.reverse(), 0.09, 0.05));
+    const end: [number, number][] = [[-2.44, 0.05], [-1.8, 0.05], [-1.78, 0.32], [-1.86, 0.34], [-2.1, 0.27], [-2.3, 0.235], [-2.4, 0.2], [-2.44, 0.14]];
+    draw("carbon", plate(s * 0.706, rounded(end, 0.07, 8), 0.011));
+    // the skid under it, out to the side
+    draw("carbon", wingElement(steps(1, (u) => ({ x: s * 0.72 - 0.035 + 0.07 * u, y: 0.05, z: -2.42, chord: 0.6, aoa: 0 })), 0.02, 0));
+    const rear: [number, number][] = [[1.58, 0.42], [2.06, 0.42], [2.06, 0.985], [1.66, 0.985], [1.58, 0.9]];
+    draw("paint2", plate(s * 0.476, rounded(rear, 0.06, 8), 0.01));
+    draw("carbon", plate(s * 0.075, [[1.6, 0.36], [1.8, 0.36], [1.85, 0.6], [1.85, 0.85], [1.71, 0.85], [1.67, 0.6]], 0.012));
+  }
+  // the nose's flanks, cut open where the old wing met them: a wall from the wing up to the nose's own side, whose place
+  // is read off the shell over the wing's height
+  const HEIGHTS = [0.075, 0.13, 0.17, 0.19, 0.21, 0.23, 0.25, 0.27, 0.29, 0.31, 0.33];
+  const wall: [number, number, number][][] = [];
+  for (let z = -2.31; z < -1.68; z += 0.03) {
+    const row = HEIGHTS.map((h) => {
+      let x = 0;
+      for (const q of roof)
+        for (let e = 0; e < 3; e++) {
+          // (each edge against the plane z, then its height against h)
+          const [a, b, c] = [3 * e, 3 * ((e + 1) % 3), 3 * ((e + 2) % 3)];
+          if ((q[a + 2] - z) * (q[b + 2] - z) >= 0 || (q[a + 2] - z) * (q[c + 2] - z) >= 0) continue;
+          const [u, w] = [b, c].map((k) => (z - q[a + 2]) / (q[k + 2] - q[a + 2]));
+          const [p1, p2] = [[b, u], [c, w]].map(([k, f]) => [q[a] + f * (q[k] - q[a]), q[a + 1] + f * (q[k + 1] - q[a + 1])]);
+          if ((p1[1] - h) * (p2[1] - h) > 0 || p1[1] === p2[1]) continue;
+          const at = Math.abs(p1[0] + ((h - p1[1]) / (p2[1] - p1[1])) * (p2[0] - p1[0]));
+          if (at < nose(z) + 0.02 && at > nose(z) - 0.06 && at > x) x = at;
+        }
+      return x;
+    });
+    // (where the hole is, straight on from the nearest height that has a side; above the top, along the last one's edge)
+    const has = row.flatMap((x, i) => (x ? [i] : []));
+    if (!has.length) continue;
+    const near = (i: number) => has.reduce((b, j) => (Math.abs(j - i) < Math.abs(b - i) ? j : b));
+    const top = has[has.length - 1];
+    wall.push(row.map((_, i) => [row[near(i)] - 0.002, HEIGHTS[Math.min(i, top)], z]));
+  }
+  for (const s of [-1, 1]) {
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new BufferAttribute(Float32Array.from(wall.flatMap((l) => l.flatMap(([x, y, z]) => [s * x, y, z]))), 3));
+    const n = HEIGHTS.length;
+    geo.setIndex(wall.slice(1).flatMap((l, i) => l.slice(1).flatMap((_, k) => {
+      const [a, b, c, d] = [i * n + k, i * n + k + 1, (i + 1) * n + k, (i + 1) * n + k + 1];
+      return s > 0 ? [a, b, c, c, b, d] : [a, c, b, c, d, b];
+    })));
+    geo.computeVertexNormals();
+    draw("paint", geo);
+  }
+  const across = (y: number, z: number, chord: number, aoa: number, thick = 0.12) => wingElement(steps(2, (u) => ({ x: -0.472 + 0.944 * u, y, z, chord, aoa })), thick, 0.06);
+  draw("paint", across(0.83, 1.64, 0.29, 0.2));
+  draw("paint", across(0.9, 1.89, 0.15, 0.62, 0.1));
+  draw("paint", across(0.53, 1.71, 0.18, 0.12));
 }
 console.log([...groups].map(([k, v]) => `${k} ${v.length}`).join(", "));
 
@@ -233,7 +345,7 @@ function geometry(key: string, keep: number, origin: [number, number, number]) {
   const nrm: number[] = [];
   const idx: number[] = [];
   const seen = new Map<string, number>();
-  for (const t of groups.get(key)!)
+  for (const t of groups.get(key) ?? [])
     for (let c = 0; c < 3; c++) {
       const v = I[3 * t + c];
       const g = game(P[3 * v], P[3 * v + 1], P[3 * v + 2]);
@@ -251,6 +363,12 @@ function geometry(key: string, keep: number, origin: [number, number, number]) {
       }
       idx.push(j);
     }
+  for (const g of drawn.get(key) ?? []) {
+    const base = pos.length / 3;
+    for (const v of g.getAttribute("position").array) pos.push(v);
+    for (const v of g.getAttribute("normal").array) nrm.push(v);
+    for (const v of g.getIndex()!.array) idx.push(base + v);
+  }
   let ix = Uint32Array.from(idx);
   const Pa = Float32Array.from(pos);
   if (keep < 1) [ix] = MeshoptSimplifier.simplify(ix, Pa, 3, Math.floor((ix.length / 3) * keep) * 3, 0.005, []);
@@ -303,16 +421,16 @@ async function build(file: string, keep: number, aoSize: number) {
     source: { body: 'This work is based on "Williams FW14B" by RubénGM14, CC BY 4.0' },
     tyreRadius: hubs[0].r * S,
     paintSplit: PAINT_SPLIT,
-    // the third colour on top behind the nose, the second all over the nose: ahead of the cockpit opening (30 units back)
+    // the front half in the second colour, back to here
     paintTop: PAINT_TOP,
-    paintNose: game(28, 0, cz)[2],
+    paintNose: 0.2,
     // the cockpit opening runs from 30 to 50 source units back, the roll hoop is at 55
     // the eye 10 cm over the scuttle (0.69 m) so the track shows past it; the T-cam over the airbox, behind the roll hoop
     cameras: { cockpit: game(45, 30.5, cz), tcam: game(58, 46, cz) },
     helmet: game(45, 24.5, cz),
   });
   doc.createScene("car").addChild(car);
-  for (const key of ["paint", "paint2", "carbon"]) if (groups.has(key)) car.addChild(doc.createNode(key).setMesh(meshOf(key, M[key], keep)));
+  for (const key of ["paint", "paint2", "carbon"]) if (groups.has(key) || drawn.has(key)) car.addChild(doc.createNode(key).setMesh(meshOf(key, M[key], keep)));
   for (const h of hubs) {
     const hub = game(...h.c);
     const node = doc.createNode(`wheel-${h.id}`).setTranslation(hub);
@@ -322,7 +440,7 @@ async function build(file: string, keep: number, aoSize: number) {
   }
   await doc.transform(dedup(), prune());
   // the STL's halves are wound both ways: Blender turns the faces outward before it bakes
-  const out = await bakeOcclusion(io, doc, file, aoSize, ["paint", "paint2", "carbon"], true);
+  const out = process.env.NOAO ? doc : await bakeOcclusion(io, doc, file, aoSize, ["paint", "paint2", "carbon"], true);
   await out.transform(textureCompress({ encoder: sharp, targetFormat: "webp", quality: 82 }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
   await io.write(file, out);
   let tris = 0;
@@ -331,4 +449,4 @@ async function build(file: string, keep: number, aoSize: number) {
 }
 
 await build(resolve(OUT, "car-1992.glb"), 1, 2048);
-await build(resolve(OUT, "car-1992-lite.glb"), LITE, 512);
+if (!process.env.NOAO) await build(resolve(OUT, "car-1992-lite.glb"), LITE, 512);
