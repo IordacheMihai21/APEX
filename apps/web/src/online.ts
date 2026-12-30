@@ -384,8 +384,13 @@ export function restoreCodeIn(text: string): string | null {
   return text.match(UUID_RE)?.[0].toLowerCase() ?? null;
 }
 
-/** A restore link this page was opened with (read before the app tidies the address), or null. */
-export const RESTORE_ARRIVAL: string | null = typeof location !== "undefined" ? restoreCodeIn(new URLSearchParams(location.search).get("restore") ?? "") : null;
+declare global {
+  interface Window {
+    __restore?: string;
+  }
+}
+/** The code of a restore link this page was opened with (index.html takes it out of the address), or null. */
+export const RESTORE_ARRIVAL: string | null = typeof window !== "undefined" ? restoreCodeIn(window.__restore ?? "") : null;
 
 /** Days a restore brought back from the server (the streak counts them as played). */
 export function restoredDays(): string[] {

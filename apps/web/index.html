@@ -2,6 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- must stay the first script: a restore link carries the player's own key, so it leaves the address before Analytics and ads read it (src/online.ts, RESTORE_ARRIVAL) -->
+    <script>
+      try {
+        var u = new URL(location.href), code = u.searchParams.get("restore");
+        if (code !== null) {
+          window.__restore = code;
+          u.searchParams.delete("restore");
+          history.replaceState(history.state, "", u.href);
+        }
+      } catch (e) {}
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0a0b0d" />
     <!-- Vice City week (14-23 Nov 2026), set before the first paint; same rule as src/game/vegasNight.ts -->

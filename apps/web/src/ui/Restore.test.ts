@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inAppBrowser } from "./Restore";
 import { restoreCodeIn } from "../online";
+import page from "../../index.html?raw";
 
 describe("in-app browsers and restore links", () => {
   it("knows the apps' own browsers", () => {
@@ -14,5 +15,19 @@ describe("in-app browsers and restore links", () => {
     expect(restoreCodeIn(`https://lapdle.com/?restore=${id}`)).toBe(id);
     expect(restoreCodeIn(` ${id.toUpperCase()} `)).toBe(id);
     expect(restoreCodeIn("lapdle.com/?restore=nope")).toBeNull();
+  });
+  it("takes the code out of the address in the page's first script, before Analytics and ads can read it", () => {
+    const id = "3f2b8c1e-9a4d-4e7f-8b2a-1c5d6e7f8a9b";
+    const first = page.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1]!;
+    const open = (href: string) => {
+      const win: { __restore?: string } = {};
+      let now = href;
+      new Function("window", "location", "history", first)(win, { href }, { state: null, replaceState: (_: unknown, __: string, to: string) => void (now = to) });
+      return { code: win.__restore, now };
+    };
+    expect(open(`https://lapdle.com/?restore=${id}`)).toEqual({ code: id, now: "https://lapdle.com/" });
+    expect(open(`https://lapdle.com/es?ref=tiktok&restore=${id}&utm_campaign=x#top`)).toEqual({ code: id, now: "https://lapdle.com/es?ref=tiktok&utm_campaign=x#top" });
+    // any other address is left exactly as it came
+    expect(open("https://lapdle.com/mystery?family")).toEqual({ code: undefined, now: "https://lapdle.com/mystery?family" });
   });
 });
