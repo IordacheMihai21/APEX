@@ -73,7 +73,7 @@ export const UPDATES: Update[] = [
       "New parts come from F1's past: a shark fin, the tall airbox of the 1970s, T-wings and X-wings fit all seven cars, and the 2026 car takes wings from the 1980s to the 2010s. The lap time never changes.",
       "The wall says whose garage it is: your board name, or any name you type in the Number tab. You can also save a picture of your car.",
     ],
-    links: [["Open the garage in Daily Quali", "/daily"]],
+    links: [["Open the garage in Daily Quali", "/?play=daily"]],
   },
   {
     date: "2026-12-25",
@@ -115,7 +115,7 @@ export const UPDATES: Update[] = [
       "Hugenholtz at Zandvoort is the bowl it is in real life, steeper the higher you go. Austin's first corner has its wide red run-off with the fence where it really stands, and Monza's old banking is pale concrete.",
       "The crowd wears the colours you'd expect: red at Monza and Imola, orange at the Red Bull Ring, yellow and green at Interlagos.",
     ],
-    links: [["Drive today's Quali", "/daily"]],
+    links: [["Drive today's Quali", "/?play=daily"]],
   },
   {
     date: "2026-12-25",
@@ -126,7 +126,7 @@ export const UPDATES: Update[] = [
       "Suzuka crosses over itself: you drive under the bridge after Degner and over it after 130R. Suzuka, Hungaroring, Imola and Austin have many more of their grandstands, with spectators in more varied colours.",
       "The kerbs have each circuit's colours and tyre marks, trees stand in small woods instead of a bare field, and Yas Marina sits in the desert.",
     ],
-    links: [["Drive today's Quali", "/daily"]],
+    links: [["Drive today's Quali", "/?play=daily"]],
   },
   {
     date: "2026-12-25",
@@ -139,7 +139,7 @@ export const UPDATES: Update[] = [
       "Spa has its gravel traps where they really are, seventeen of them, and the painted run-off at Eau Rouge and Raidillon. The light is new too: a weak sun comes through the clouds, the woods are no longer black, haze lies over the far hills, and the houses have proper roofs, window frames and stone walls.",
       "At Silverstone and Barcelona the buildings that cross the track are now bridges high above it, instead of walls you drove through.",
     ],
-    links: [["Drive today's Quali", "/daily"]],
+    links: [["Drive today's Quali", "/?play=daily"]],
   },
   {
     date: "2026-12-25",
@@ -149,7 +149,7 @@ export const UPDATES: Update[] = [
       "There are four new cameras: on the nose, low beside the front wheel, looking back over the rear wing, and from a helicopter. The Cam button now opens the whole list.",
       "Your car is easier to make out too. The chase camera sits higher, so you see the engine cover and the sidepods, the tyres and the suspension stand out from the shadows, and the 2026 car has panel lines and cooling louvres. In the sun the paint shines like real lacquer, with bright sky next to dark edges, and the 3D lap gets ready sooner.",
     ],
-    links: [["Drive today's Quali", "/daily"]],
+    links: [["Drive today's Quali", "/?play=daily"]],
   },
   {
     date: "2026-12-25",
