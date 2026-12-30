@@ -20,6 +20,23 @@ export function Page({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** The guides' author in structured data: the team, never a personal name. */
+export const TEAM = { "@type": "Organization", name: "Lapdle Team", url: "https://lapdle.com/about" };
+
+/** "By Lapdle Team · Updated 17 Dec 2026" under a guide's title (the guides are English only). */
+export function Byline({ updated }: { updated: string }) {
+  const day = new Date(`${updated}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return (
+    <p className="mt-3 text-[13px] text-steel">
+      By{" "}
+      <a className={link} href="/about">
+        Lapdle Team
+      </a>{" "}
+      · Updated <time dateTime={updated}>{day}</time>
+    </p>
+  );
+}
+
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-t border-line pt-5">
@@ -296,7 +313,6 @@ export function Press() {
   const assets: [string, string][] = [
     ["/icon-512.png", "Logo (512 × 512, PNG)"],
     ["/og.png", "Cover image (1200 × 630, PNG)"],
-    ["/yas-marina-night.jpg", "Yas Marina at night, the 3D lap (JPG)"],
   ];
   return (
     <Page>
@@ -309,7 +325,7 @@ export function Press() {
       </header>
 
       <Section title="In one line">
-        <p>Lapdle is a free daily set of Formula 1 games in the browser: draw the racing line round a real circuit and chase the perfect lap, then name the mystery circuit, nail a pit stop and more. No account, no download.</p>
+        <p>Lapdle is a free daily set of racing games in the browser: draw the racing line round a real circuit and chase the perfect lap, then name the mystery circuit, nail a pit stop and more. No account, no download.</p>
       </Section>
 
       <Section title="Fact sheet">

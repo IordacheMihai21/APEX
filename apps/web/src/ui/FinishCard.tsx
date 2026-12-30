@@ -222,6 +222,10 @@ export function FinishCard({
             <ChevronRight className="h-4 w-4 shrink-0" />
           </button>
         )}
+        <div className="mt-4 border border-line bg-night/60 px-3 py-3 text-center">
+          <p className="text-[13px] leading-snug text-steel">{t("Lapdle is free to play. A coffee helps keep the servers running.")}</p>
+          <KofiButton className="mt-2" />
+        </div>
         {daily && <ReminderOffer from={game} className="mt-3" />}
         {daily && route && (
           <button className={`${secondaryBtn} mt-2.5 w-full`} onClick={dare}>
@@ -284,9 +288,6 @@ export function FinishCard({
             </li>
           ))}
         </ul>
-        <div className="mt-4 text-center">
-          <KofiButton />
-        </div>
       </div>
     </div>
   );

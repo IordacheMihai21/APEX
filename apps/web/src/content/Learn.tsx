@@ -1,5 +1,6 @@
 import { ARTICLES, type Article, article, words } from "./articles";
-import { Page, Section, link } from "./Guides";
+import { DATES } from "./dates";
+import { Byline, Page, Section, TEAM, link } from "./Guides";
 
 /**
  * Learn: the articles on driving a racing line (content/articles.ts), an index and one page each. Rendered to static
@@ -39,6 +40,7 @@ export function LearnIndex() {
 export function LearnArticle({ slug }: { slug: string }) {
   const a = article(slug)!;
   const others = ARTICLES.filter((x) => x.slug !== slug);
+  const [published, updated] = DATES[`learn/${slug}`];
   const ld = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -46,6 +48,9 @@ export function LearnArticle({ slug }: { slug: string }) {
     description: a.description,
     url: `https://lapdle.com/learn/${a.slug}`,
     publisher: { "@type": "Organization", name: "Lapdle", url: "https://lapdle.com" },
+    author: TEAM,
+    datePublished: published,
+    dateModified: updated,
   };
   return (
     <Page>
@@ -58,6 +63,7 @@ export function LearnArticle({ slug }: { slug: string }) {
           · {a.kicker} · {minutes(a)} min read
         </p>
         <h1 className="wide mt-2 text-[clamp(30px,5.4vw,46px)] leading-[1.02] text-paint">{a.title}</h1>
+        <Byline updated={updated} />
         <div className="mt-5 space-y-4 text-[17px] leading-relaxed text-paint/90">
           {a.intro.map((p, i) => (
             <p key={i}>{p}</p>

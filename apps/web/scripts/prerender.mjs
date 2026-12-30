@@ -63,12 +63,12 @@ for (const { route, path, lang, renderPage } of jobs) {
     page = set(page, /(<meta name="twitter:title" content=")[^"]*/, attr(title));
     page = set(page, /(<meta name="twitter:description" content=")[^"]*/, attr(description));
   }
-  if (noindex) page = set(page, /(<meta name="robots" content=")[^"]*/, "noindex, follow");
+  if (noindex || (lang === "es" && !en.indexedSpanish(route))) page = set(page, /(<meta name="robots" content=")[^"]*/, "noindex, follow");
   if (lang === "es") {
     page = set(page, /(<html lang=")[^"]*/, "es");
     page = set(page, /(<meta property="og:locale" content=")[^"]*/, "es_ES");
   }
-  if (en.hasSpanish(route)) page = page.replace("</head>", `    ${alternates(route)}\n  </head>`);
+  if (en.indexedSpanish(route)) page = page.replace("</head>", `    ${alternates(route)}\n  </head>`);
   if (!page.includes('<div id="root"></div>')) throw new Error("prerender: index.html lost its empty #root");
   page = page.replace('<div id="root"></div>', `<div id="root">${html}</div>`);
 

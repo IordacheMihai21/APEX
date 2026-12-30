@@ -10,5 +10,6 @@ describe("community band", () => {
     const html = renderToString(<CommunityBand />);
     expect(html).toContain("/updates");
     expect(html).toContain("discord.gg");
+    expect(html).toContain("ko-fi.com");
   });
 });

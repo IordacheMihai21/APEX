@@ -19,7 +19,7 @@ import { CONTENT_ROUTES, NOINDEX_ROUTES } from "../games/registry";
 import { LANDING_ROUTES, landing } from "../content/Landing";
 import { t, withLang } from "../i18n";
 
-export { hasSpanish } from "../i18n";
+export { hasSpanish, indexedSpanish } from "../i18n";
 
 /** The app's frame around a page (the header as the app draws it, with a link back to the grid). */
 function Frame({ children }: { children: React.ReactNode }) {
