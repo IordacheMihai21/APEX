@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Flag } from "@phosphor-icons/react";
 import { CHAMPIONS } from "../content/champions";
 import { predictionsOpen } from "../modes/predictions";
@@ -17,7 +18,9 @@ export const seasonBandOn = (day = dateKey()) => day >= SEASON_FROM && predictio
 /** Season 2027: the January Championship opens at zero, last month's champion, and the picks for the year. */
 export function SeasonBand() {
   const day = dateKey();
-  if (!seasonBandOn(day)) return null;
+  // as the page opened: coming up at midnight, it pushed the New Year greeting off its place
+  const [on] = useState(() => seasonBandOn(day));
+  if (!on) return null;
   const champ = CHAMPIONS.find((c) => c.month === "2026-12");
   return (
     <section aria-label={t("Season 2027")} className="border-b border-line bg-board/80">
