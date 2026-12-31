@@ -126,7 +126,7 @@ function TodayBar({ daily, onAction }: { daily: ReturnType<typeof loadDaily>; on
       ),
   }));
   return (
-    <nav aria-label={t("Today's dailies")} className="border-b border-line bg-board/60">
+    <nav aria-label={t("Today's dailies")} className="@container border-b border-line bg-board/60">
       <div className="mx-auto flex max-w-[1240px] items-stretch gap-x-3 px-4 sm:gap-x-6 md:px-8">
         <p className="flex shrink-0 items-center gap-3 py-2.5">
           <span className="hidden text-[13px] text-steel sm:inline">{t("Today")}</span>
@@ -134,7 +134,7 @@ function TodayBar({ daily, onAction }: { daily: ReturnType<typeof loadDaily>; on
             {played}/{items.length}
             <span className="sr-only"> {t("daily games played today")}</span>
           </span>
-          <span className="hidden gap-1 sm:flex" aria-hidden="true">
+          <span className="hidden gap-1 @min-[1180px]:flex" aria-hidden="true">
             {items.map((i) => (
               <span key={i.key} className={`today-pip h-1.5 w-5 ${i.done ? "bg-ink" : "bg-asphalt"}`} />
             ))}
@@ -142,23 +142,23 @@ function TodayBar({ daily, onAction }: { daily: ReturnType<typeof loadDaily>; on
         </p>
         <ul className="flex min-w-0 flex-1 items-stretch">
           {items.map((i) => (
-            <li key={i.key} className="min-w-0 flex-1 border-line sm:border-l xl:flex-none">
-              <button onClick={i.act} aria-label={`${i.name}: ${i.state}`} className="today-item flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-2 text-center sm:flex-row sm:justify-start sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-left">
-                <span className={`grid h-5 w-4 shrink-0 place-items-center sm:h-6 sm:w-6 ${i.done ? "text-paint" : "text-steel/60"}`}>
+            <li key={i.key} className="min-w-0 flex-auto border-line sm:border-l @min-[1180px]:flex-none">
+              <button onClick={i.act} aria-label={`${i.name}: ${i.state}`} className="today-item flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-2 text-center @min-[880px]:flex-row @min-[880px]:justify-start @min-[880px]:gap-2.5 @min-[880px]:px-2.5 @min-[880px]:py-2.5 @min-[880px]:text-left @min-[1180px]:px-4">
+                <span className={`grid h-5 w-4 shrink-0 place-items-center @min-[880px]:h-6 @min-[880px]:w-6 ${i.done ? "text-paint" : "text-steel/60"}`}>
                   {i.medal ? <MedalDisc medal={i.medal} size={16} /> : i.done ? <Chequered className="h-4 w-4" /> : <TodayMark id={i.key} />}
                 </span>
-                <span className="min-w-0 leading-tight">
-                  <span className="block truncate text-[11px] font-semibold text-paint sm:text-[13px]">
+                <span className="max-w-full min-w-0 leading-tight">
+                  <span className="block truncate text-[11px] font-semibold text-paint @min-[880px]:text-[13px]">
                     {i.short ? (
                       <>
-                        <span className="xl:hidden">{i.short}</span>
-                        <span className="hidden xl:inline">{i.name}</span>
+                        <span className="@min-[1180px]:hidden">{i.short}</span>
+                        <span className="hidden @min-[1180px]:inline">{i.name}</span>
                       </>
                     ) : (
                       i.name
                     )}
                   </span>
-                  <span className={`hidden truncate text-[12px] sm:block ${i.done ? "text-paint/75" : "text-steel"}`}>{i.state}</span>
+                  <span className={`hidden truncate text-[12px] @min-[880px]:block ${i.done ? "text-paint/75" : "text-steel"}`}>{i.state}</span>
                 </span>
               </button>
             </li>
