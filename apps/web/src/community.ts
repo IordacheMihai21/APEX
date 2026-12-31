@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { C } from "./game/palette";
 import { playedDays } from "./games/profile";
 import { dateKey } from "./modes/schedule";
-import { ONLINE, deviceId, headers, myNickname } from "./online";
+import { ONLINE, call, deviceId, myNickname, rpc } from "./online";
 import { track } from "./analytics";
 import { markGiftLap } from "./game/holiday";
 
@@ -17,7 +17,6 @@ import { markGiftLap } from "./game/holiday";
  *   board nickname. The friend gets Magenta too. Colours only change how your line and buttons look.
  * Everything fails quietly: offline, the game plays the same.
  */
-const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 export const ROAD_GOAL = 1000;
 
 const CODE_KEY = "apex.invite.code";
@@ -195,19 +194,10 @@ export async function syncCarColour(): Promise<void> {
 }
 
 // ---- network -------------------------------------------------------------------------------------------------------
-async function rpc<T>(name: string, body: unknown): Promise<T | null> {
-  if (!ONLINE) return null;
-  try {
-    const res = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
-    return res.ok ? ((await res.json()) as T) : null;
-  } catch {
-    return null;
-  }
-}
 async function submit<T>(body: unknown): Promise<T | null> {
   if (!ONLINE || import.meta.env.DEV) return null;
   try {
-    const res = await fetch(`${URL_}/functions/v1/submit-lap`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+    const res = await call("/functions/v1/submit-lap", body);
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;

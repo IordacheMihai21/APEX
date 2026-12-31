@@ -120,6 +120,21 @@ async function rpc(name: string, args: Record<string, unknown>) {
   return text ? JSON.parse(text) : null;
 }
 
+/**
+ * Whether the caller may act as this device: an id tied to an account needs that account's own session
+ * (supabase/migrations/20261231_accounts.sql). Asked with the caller's own headers, so PostgREST checks the session.
+ */
+async function deviceAllowed(req: Request, deviceId: string): Promise<boolean> {
+  const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/device_allowed`, {
+    method: "POST",
+    headers: { apikey: req.headers.get("apikey") ?? "", Authorization: req.headers.get("authorization") ?? "", "Content-Type": "application/json" },
+    body: JSON.stringify({ p_device: deviceId }),
+  });
+  if (res.status === 401) return false; // an expired or made-up session
+  if (!res.ok) throw new Error(`device_allowed: ${res.status}`);
+  return (await res.json()) === true;
+}
+
 Deno.serve(async (req) => {
   CORS = corsFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -132,6 +147,14 @@ Deno.serve(async (req) => {
     body = JSON.parse(raw);
   } catch {
     return json(400, { error: "invalid JSON" });
+  }
+
+  if (typeof body.deviceId === "string" && UUID.test(body.deviceId)) {
+    try {
+      if (!(await deviceAllowed(req, body.deviceId))) return json(403, { error: "account" });
+    } catch (e) {
+      return json(500, { error: (e as Error).message });
+    }
   }
 
   // right to erasure: a device can remove everything it put on the board

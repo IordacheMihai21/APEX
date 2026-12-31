@@ -125,7 +125,7 @@ export function Menu({ open, onClose, onAction }: { open: boolean; onClose: () =
           </ul>
           <ColourPicker headingClass={heading} />
           <ReminderMenu rowClass={row} headingClass={heading} />
-          <RestoreMenu headingClass={heading} />
+          <RestoreMenu headingClass={heading} onGo={onClose} />
         </nav>
       </div>
     </div>

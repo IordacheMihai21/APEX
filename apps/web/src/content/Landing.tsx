@@ -1,3 +1,4 @@
+import { ACCOUNTS_ON } from "../online";
 import { CLUBS, GAMES, type GameDef, type GameId, PAGES, type InfoPage, PUBLIC_ROUTES, game } from "../games/registry";
 import { LANG, t, withLang } from "../i18n";
 import { GUIDE_CIRCUITS } from "../modes/circuits";
@@ -59,10 +60,20 @@ const INFO: Record<InfoPage, { h1: string; description: string; text: string }> 
     description: "The Road to 1,000 as a starting grid: every driver who plays a Lapdle daily game puts one car on that day's grid.",
     text: "Every driver who plays a daily game puts one car on that day's grid, with their racing name and their car colour. Fill all 1,000 places in one day and a new circuit joins Lapdle for everyone.",
   },
+  login: {
+    h1: "Save your progress",
+    description: "Sign in to Lapdle to keep your racing name, your streak and your car on every phone and computer. Playing stays free, without an account.",
+    text: "Sign in to keep your racing name, your streak and your car on every phone and computer. Playing stays free, without an account.",
+  },
+  profile: {
+    h1: "Your profile",
+    description: "Your Lapdle account: your racing name, the days you raced, your car, your purchases, signing out and deleting the account.",
+    text: "Your racing name, the days you raced, your car, your purchases and your account's settings.",
+  },
   privacy: {
     h1: "Privacy",
-    description: "How Lapdle handles data: no account, game progress kept on your device, an anonymous daily leaderboard entry, cookieless analytics, and ads and consent.",
-    text: "Lapdle has no accounts. Your progress is saved on your device; a finished Daily Quali sends your line with an anonymous device number for the leaderboard. Analytics are cookieless and aggregate.",
+    description: ACCOUNTS_ON ? "How Lapdle handles data: optional accounts, game progress kept on your device, an anonymous daily leaderboard entry, analytics, and ads and consent." : "How Lapdle handles data: no account, game progress kept on your device, an anonymous daily leaderboard entry, cookieless analytics, and ads and consent.",
+    text: ACCOUNTS_ON ? "You can play without an account. Your progress is saved on your device, or in an account if you make one." : "Lapdle has no accounts. Your progress is saved on your device; a finished Daily Quali sends your line with an anonymous device number for the leaderboard. Analytics are cookieless and aggregate.",
   },
   legal: {
     h1: "Legal notice and terms",

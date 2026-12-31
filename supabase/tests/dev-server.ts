@@ -1,0 +1,117 @@
+/**
+ * Supabase stood in for on this computer, to try accounts without a project (docs/ACCOUNTS.md): the real migrations and
+ * the real submit-lap on an in-memory Postgres, and just enough of the sign-in API. Nothing is kept once it stops.
+ * No email is sent: the code is always 123456. demo@lapdle.test already has an account, and "Google" signs in at once.
+ * Usage: npx tsx supabase/tests/dev-server.ts
+ */
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { database, rpcAs } from "./db";
+
+const PORT = 54321;
+const SELF = `http://127.0.0.1:${PORT}`;
+const SECRET = randomBytes(32);
+const SERVICE = randomUUID();
+const db = await database();
+
+const demo = (await db.query<{ id: string }>("insert into auth.users (email) values ('demo@lapdle.test') returning id")).rows[0].id;
+const demoDevice = randomUUID();
+await db.query("insert into public.accounts (user_id, device_id, garage) values ($1, $2, $3)", [demo, demoDevice, JSON.stringify({ paint: "#1e5bc6", paint2: "#c9a227", number: 27, model: "1992" })]);
+await db.query("insert into public.nicknames (device_id, nickname) values ($1, 'Demo Driver')", [demoDevice]);
+await db.query("insert into public.daily_players (day, device_id) select current_date - n, $1 from generate_series(0, 11) n", [demoDevice]);
+
+// the edge function, run as it is
+let edge: (req: Request) => Response | Promise<Response> = () => new Response(null, { status: 503 });
+const env: Record<string, string> = { SUPABASE_URL: SELF, SUPABASE_SERVICE_ROLE_KEY: SERVICE };
+(globalThis as Record<string, unknown>).Deno = { env: { get: (k: string) => env[k] }, serve: (h: typeof edge) => void (edge = h) };
+await import("../functions/submit-lap/src");
+
+const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
+const sign = (s: string) => createHmac("sha256", SECRET).update(s).digest("base64url");
+const CODE = "123456";
+const google = new Set<string>(); // one-time codes on their way back from "Google"
+const refresh = new Map<string, string>(); // refresh token → user id
+
+async function session(email: string) {
+  await db.query("insert into auth.users (email) values ($1) on conflict do nothing", [email]);
+  return sessionOf((await db.query<{ id: string; email: string; created_at: string }>("select id, email, created_at from auth.users where email = $1", [email])).rows[0]);
+}
+function sessionOf(user: { id: string; email: string; created_at: string }) {
+  const body = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })}`;
+  const refresh_token = randomUUID();
+  refresh.set(refresh_token, user.id);
+  return { access_token: `${body}.${sign(body)}`, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token, user: { ...user, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {} } };
+}
+/** The user in a session's token; null for the public key, undefined for a token that isn't ours or has run out. */
+function userOf(authorization: string | null): string | null | undefined {
+  const token = authorization?.replace(/^Bearer /, "") ?? "";
+  if (!token.includes(".")) return null;
+  const [h, p, s] = token.split(".");
+  const claims = JSON.parse(Buffer.from(p, "base64url").toString()) as { sub: string; exp: number };
+  return sign(`${h}.${p}`) === s && claims.exp > Date.now() / 1000 ? claims.sub : undefined;
+}
+
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*, authorization", "Access-Control-Allow-Methods": "*" };
+const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+async function answer(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  const url = new URL(req.url);
+  const auth = req.headers.get("authorization");
+  if (url.pathname === "/functions/v1/submit-lap") return edge(req);
+  const body = (req.method === "POST" ? await req.json().catch(() => ({})) : {}) as Record<string, string>;
+
+  const fn = /^\/rest\/v1\/rpc\/(\w+)$/.exec(url.pathname)?.[1];
+  if (fn) {
+    const service = auth === `Bearer ${SERVICE}`;
+    const user = service ? null : userOf(auth);
+    if (user === undefined) return json(401, { message: "JWT expired" });
+    const kind = (await db.query<{ set: boolean; type: string }>("select proretset as set, prorettype::regtype::text as type from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace", [fn])).rows[0];
+    if (!kind) return json(404, { message: `no function ${fn}` });
+    try {
+      const rows = await rpcAs(db, user, fn, body, service ? "service_role" : undefined);
+      return kind.type === "void" ? json(204, null) : json(200, kind.set ? rows : rows[0]?.[fn]);
+    } catch (e) {
+      const { code, message } = e as { code?: string; message: string };
+      return json(code === "42501" ? (user ? 403 : 401) : 400, { code, message });
+    }
+  }
+
+  switch (url.pathname) {
+    case "/auth/v1/otp":
+      return json(200, {});
+    case "/auth/v1/verify": {
+      if (body.token !== CODE) return json(403, { code: "otp_expired", message: "Token has expired or is invalid" });
+      return json(200, await session(body.email));
+    }
+    case "/auth/v1/authorize": {
+      const code = randomUUID();
+      google.add(code);
+      const to = new URL(url.searchParams.get("redirect_to")!);
+      to.searchParams.set("code", code);
+      return Response.redirect(to.href, 302);
+    }
+    case "/auth/v1/token": {
+      if (url.searchParams.get("grant_type") === "pkce") {
+        return google.delete(body.auth_code) ? json(200, await session("google@lapdle.test")) : json(403, { code: "flow_state_not_found", message: "invalid flow state" });
+      }
+      const user = (await db.query<{ id: string; email: string; created_at: string }>("select id, email, created_at from auth.users where id = $1", [refresh.get(body.refresh_token) ?? null])).rows[0];
+      refresh.delete(body.refresh_token);
+      return user ? json(200, sessionOf(user)) : json(400, { code: "refresh_token_not_found", message: "Invalid Refresh Token" });
+    }
+    case "/auth/v1/logout": {
+      const user = userOf(auth);
+      if (url.searchParams.get("scope") === "global") for (const [t, u] of refresh) if (u === user) refresh.delete(t);
+      return json(204, null);
+    }
+  }
+  return json(404, { message: "not here" });
+}
+
+createServer(async (req, res) => {
+  const chunks: Buffer[] = [];
+  for await (const c of req) chunks.push(c as Buffer);
+  const r = await answer(new Request(`${SELF}${req.url}`, { method: req.method, headers: req.headers as Record<string, string>, body: chunks.length ? Buffer.concat(chunks) : undefined })).catch((e: Error) => json(500, { message: e.message }));
+  res.writeHead(r.status, Object.fromEntries(r.headers));
+  res.end(Buffer.from(await r.arrayBuffer()));
+}).listen(PORT, "127.0.0.1", () => console.log(`accounts, on this computer only: ${SELF}, code ${CODE}`));

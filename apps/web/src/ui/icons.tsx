@@ -25,6 +25,7 @@ import {
   Wind,
   Sword,
   Wrench,
+  UserCircle,
   X as PhX,
 } from "@phosphor-icons/react";
 
@@ -53,6 +54,7 @@ export const Down = make(ArrowDown);
 export const Chequered = make(FlagCheckered);
 export const MenuIcon = make(List);
 export const Close = make(PhX);
+export const Person = make(UserCircle);
 export const Rain = make(CloudRain);
 export const SoundOn = make(SpeakerHigh);
 export const SoundOff = make(SpeakerSlash);

@@ -41,9 +41,10 @@
     "build:skyline": "tsx tools/track-builder/src/build-skyline.ts"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@types/node": "^24.0.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.3",
-    "@types/node": "^24.0.0"
+    "vitest": "^5.0.3"
   }
 }

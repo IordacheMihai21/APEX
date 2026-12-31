@@ -3,7 +3,7 @@ import { cleanNickname } from "../games/nickname";
 import { markOffered, shouldOfferName, suggestName } from "../games/pitName";
 import { t } from "../i18n";
 import { dateKey } from "../modes/schedule";
-import { ONLINE, myNickname, setNickname } from "../online";
+import { ONLINE, myNickname, setNickname, signedIn } from "../online";
 import { track } from "../analytics";
 import { primaryBtn, secondaryBtn } from "./styles";
 import { CopyRestoreLink, RestoreForm } from "./Restore";
@@ -80,7 +80,7 @@ export function Pitlane() {
         {state === "saved" ? (
           <div className="mt-4">
             <p className="text-[15px] text-paint">{t("You're {name} now.", { name: myNickname() ?? name })}</p>
-            <p className="mt-1.5 text-[14px] leading-snug text-steel">{t("Save your restore link somewhere safe. If this browser ever forgets Lapdle, it brings your name and streak back.")}</p>
+            {!signedIn() && <p className="mt-1.5 text-[14px] leading-snug text-steel">{t("Save your restore link somewhere safe. If this browser ever forgets Lapdle, it brings your name and streak back.")}</p>}
             <div className="mt-4 flex flex-wrap gap-2.5">
               <CopyRestoreLink className="flex-1 basis-40" />
               <button type="button" className={`${primaryBtn} flex-1 basis-28`} onClick={() => setOpen(false)}>

@@ -11,6 +11,11 @@
           u.searchParams.delete("restore");
           history.replaceState(history.state, "", u.href);
         }
+        // back from Google: the one-time sign-in code too (src/account.ts)
+        if (/\/login\/?$/.test(u.pathname) && (u.searchParams.has("code") || u.searchParams.has("error"))) {
+          window.__signIn = u.searchParams.get("code") || "!";
+          history.replaceState(history.state, "", u.pathname);
+        }
       } catch (e) {}
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

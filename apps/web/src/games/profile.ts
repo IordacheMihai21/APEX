@@ -60,14 +60,19 @@ export function monthGps(today = dateKey()): number {
   return n;
 }
 
+/** Days in a row up to today, or up to yesterday while today is still to play (the run lives until midnight). */
+export function currentRun(days: { has(day: string): boolean }, today = dateKey()): number {
+  let n = 0;
+  for (let d = days.has(today) ? today : previous(today); days.has(d); d = previous(d)) n++;
+  return n;
+}
+
 export function playStreak(today = dateKey()): PlayStreak {
   const days = playedDays();
   const played = (d: string) => days.has(d);
 
-  // the current run: from today if it counts already, otherwise from yesterday (it lives until midnight)
   const playedToday = played(today);
-  let current = 0;
-  for (let d = playedToday ? today : previous(today); played(d); d = previous(d)) current++;
+  const current = currentRun(days, today);
 
   // the best run: walk the played days in order, counting consecutive ones
   let best = 0;

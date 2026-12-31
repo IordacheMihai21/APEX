@@ -553,6 +553,8 @@ export const PAGES = {
   fastest: "Fastest today: the Daily Quali podium and every lap | Lapdle",
   team: "The team: every driver on the Road to 1,000 grid | Lapdle",
   wrapped: "Lapdle Wrapped 2026: your year in racing | Lapdle",
+  login: "Sign in | Lapdle",
+  profile: "Your profile | Lapdle",
   privacy: "Privacy | Lapdle",
   legal: "Legal notice and terms | Lapdle",
 } as const;
@@ -566,7 +568,7 @@ export const CLUBS: Record<string, string> = { setu: "SETU Formula Student" };
 export const CLUB_ROUTES = Object.keys(CLUBS).map((id) => `/club/${id}`);
 
 /** Pages that show the player's own data with little text of their own: no ads on them, and kept out of search (noindex, not in the sitemap). */
-export const NOINDEX_ROUTES = ["/archive", "/records", "/championship", "/fastest", "/team", "/wrapped", ...CLUB_ROUTES];
+export const NOINDEX_ROUTES = ["/archive", "/records", "/championship", "/fastest", "/team", "/wrapped", "/login", "/profile", ...CLUB_ROUTES];
 
 /** Every public address of the app itself; each is a pre-rendered page (content/Landing.tsx) that the app takes over. */
 export const PUBLIC_ROUTES = ["/", ...GAMES.flatMap((g) => (g.route ? [g.route] : [])), "/corner", ...Object.keys(PAGES).map((p) => `/${p}`), ...CLUB_ROUTES];

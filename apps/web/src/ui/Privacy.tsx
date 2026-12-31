@@ -1,7 +1,7 @@
 import { ANALYTICS_ON } from "../analytics";
 import { useState } from "react";
 import { ADS_CONSENT as ADS, OPERATOR, OPERATOR_SET, openConsent } from "../legal";
-import { ONLINE, existingDeviceId, forgetThisDevice } from "../online";
+import { ACCOUNTS_ON, GOOGLE_ON, ONLINE, existingDeviceId, forgetThisDevice, signedIn } from "../online";
 import { secondaryBtn } from "./styles";
 
 
@@ -25,7 +25,7 @@ function ForgetMe() {
             if (n === null) setState("failed");
             else {
               setRemoved(n);
-              setId(null);
+              setId(existingDeviceId);
               setState("done");
             }
           }}
@@ -33,7 +33,7 @@ function ForgetMe() {
           {state === "busy" ? "Deleting…" : "Delete my leaderboard results"}
         </button>
       )}
-      {state === "done" && <p className="text-paint">Done: {removed} {removed === 1 ? "result" : "results"} deleted, and this device has a new number from now on.</p>}
+      {state === "done" && <p className="text-paint">Done: {removed} {removed === 1 ? "result" : "results"} deleted{signedIn() ? ". Your account itself stays; you can delete it on your profile." : ", and this device has a new number from now on."}</p>}
       {state === "failed" && <p className="text-kerb">That didn't reach the server. Check your connection and try again, or write to us with your device number.</p>}
     </div>
   );
@@ -53,7 +53,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
  * what this build has switched on (ads, analytics, a contact address).
  */
 export function Privacy() {
-  const updated = "17 December 2026";
+  const updated = ACCOUNTS_ON ? "31 December 2026" : "17 December 2026";
   return (
     <div className="h-full overflow-y-auto">
       <article className="mx-auto max-w-[68ch] space-y-7 px-4 pt-8 pb-16 md:px-8 lg:pt-12">
@@ -62,9 +62,26 @@ export function Privacy() {
           <p className="mt-3 text-[14px] text-steel">Last updated {updated}.</p>
         </header>
 
-        <Section title="No account, no sign-in">
-          <p>Lapdle has no accounts. You never give us a name, an email address or a password to play.</p>
-        </Section>
+        {ACCOUNTS_ON ? (
+          <Section title="Accounts are optional">
+            <p>You can play everything without an account, and then you never give us a name, an email address or a password.</p>
+            <p>
+              If you choose to sign in, we keep your email address, when the account was made and when you last signed in, the player number of this browser, and the look of your car, so that your racing name, the days you played
+              and your car follow you to other devices.{" "}
+              {GOOGLE_ON && "If you sign in with Google, Google also sends us the name and picture on your Google account; we don't show them or use them. "}
+              There are no passwords: you get a code by email{GOOGLE_ON ? ", or Google confirms it's you" : ""}. Your email address is never shown to other players and we don't send you advertising.
+            </p>
+            <p>
+              The account is stored in the same Supabase database in the EU (Frankfurt), and an email delivery service sends the codes. Your browser keeps you signed in with a key in its local storage until you sign out. The legal
+              basis is providing the account you asked for (Art. 6(1)(b) GDPR). We keep it until you delete it: "Delete my account" on your profile erases the email address, racing name, days played, results and car at once. With an
+              account your racing name isn't deleted after 30 days without a game.
+            </p>
+          </Section>
+        ) : (
+          <Section title="No account, no sign-in">
+            <p>Lapdle has no accounts. You never give us a name, an email address or a password to play.</p>
+          </Section>
+        )}
 
         <Section title="Loading the site">
           <p>
@@ -85,7 +102,7 @@ export function Privacy() {
           <Section title="Daily leaderboard">
             <p>
               When you finish a Daily Quali lap, the app sends today's date, the circuit, the conditions, your best line of the day (the points of your racing line) and a random device number made on this device, so the
-              game can tell you how you compare. The server times the line itself; no name, account or email is involved.
+              game can tell you how you compare. The server times the line itself; no name or email is sent with it.
             </p>
             <p>
               It's stored in a database run by Supabase in the EU (Frankfurt). Other players only ever see totals (how many played, how many were faster, the median), never your device number or your line. We don't store
@@ -102,7 +119,7 @@ export function Privacy() {
             <p>
               Your restore link (Menu, Your progress) is the address of this site with your anonymous device number in it. Opened in another browser, it asks
               the server for that number's nickname and the days it played, and if you confirm, that browser becomes the same anonymous player. Nothing else
-              is sent or kept for it. Anyone with the link can play as you, so keep it to yourself.
+              is sent or kept for it. Anyone with the link can play as you, so keep it to yourself.{ACCOUNTS_ON && " Once you save your progress in an account, the link stops working."}
             </p>
             <ForgetMe />
           </Section>
@@ -177,7 +194,7 @@ export function Privacy() {
 
         <Section title="Children">
           <p>
-            Lapdle is a general-audience game, not directed at children. It has no accounts and asks for no personal details. Where ads are shown, players under the age of digital consent (16 in Romania) shouldn't agree to
+            Lapdle is a general-audience game, not directed at children. {ACCOUNTS_ON ? "It asks for no personal details to play; players under 16 should ask a parent before making an account." : "It has no accounts and asks for no personal details."} Where ads are shown, players under the age of digital consent (16 in Romania) shouldn't agree to
             personalised advertising; choose "Do not consent" in the cookie message, or ask a parent.
           </p>
         </Section>

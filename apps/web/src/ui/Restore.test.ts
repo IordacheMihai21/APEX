@@ -20,14 +20,18 @@ describe("in-app browsers and restore links", () => {
     const id = "3f2b8c1e-9a4d-4e7f-8b2a-1c5d6e7f8a9b";
     const first = page.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1]!;
     const open = (href: string) => {
-      const win: { __restore?: string } = {};
+      const win: { __restore?: string; __signIn?: string } = {};
       let now = href;
       new Function("window", "location", "history", first)(win, { href }, { state: null, replaceState: (_: unknown, __: string, to: string) => void (now = to) });
-      return { code: win.__restore, now };
+      return { code: win.__restore, signIn: win.__signIn, now };
     };
     expect(open(`https://lapdle.com/?restore=${id}`)).toEqual({ code: id, now: "https://lapdle.com/" });
     expect(open(`https://lapdle.com/es?ref=tiktok&restore=${id}&utm_campaign=x#top`)).toEqual({ code: id, now: "https://lapdle.com/es?ref=tiktok&utm_campaign=x#top" });
     // any other address is left exactly as it came
     expect(open("https://lapdle.com/mystery?family")).toEqual({ code: undefined, now: "https://lapdle.com/mystery?family" });
+    // back from Google: the one-time sign-in code goes the same way, on the sign-in page only
+    expect(open("https://lapdle.com/es/login?code=abc")).toEqual({ signIn: "abc", now: "/es/login" });
+    expect(open("https://lapdle.com/login?error=access_denied&error_description=x")).toEqual({ signIn: "!", now: "/login" });
+    expect(open("https://lapdle.com/mystery?code=abc")).toEqual({ now: "https://lapdle.com/mystery?code=abc" });
   });
 });

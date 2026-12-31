@@ -22,6 +22,33 @@ export interface Standing {
   medianMs: number;
 }
 
+/** How players can sign in: "email" or "email,google" (none: accounts are off). See docs/ACCOUNTS.md. */
+const SIGN_IN = ((import.meta.env.VITE_ACCOUNTS as string | undefined) ?? "").split(",");
+export const ACCOUNTS_ON = ONLINE && SIGN_IN.includes("email");
+export const GOOGLE_ON = ACCOUNTS_ON && SIGN_IN.includes("google");
+export const SESSION_KEY = "apex.session";
+/** Whether this browser holds an account's session (account.ts keeps it; the library loads only when there is one). */
+export function signedIn(): boolean {
+  try {
+    return ACCOUNTS_ON && localStorage.getItem(SESSION_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+/** The server refused this device's id because it belongs to an account that isn't signed in here: say so (Restore.tsx). */
+async function needsAccount(res: Response): Promise<boolean> {
+  if (res.status !== 401 && res.status !== 403) return false;
+  const e = (await res.clone().json().catch(() => null)) as { message?: string; error?: string } | null;
+  return e?.message === "account" || e?.error === "account";
+}
+export const ACCOUNT_NEEDED = "lapdle:account-needed";
+/** A call that acts as this device: tells the page when the id needs its account. */
+export async function call(url: string, body: unknown): Promise<Response> {
+  const res = await fetch(`${URL_}${url}`, { method: "POST", headers: await headers(), body: JSON.stringify(body) });
+  if (await needsAccount(res)) window.dispatchEvent(new Event(ACCOUNT_NEEDED));
+  return res;
+}
+
 const DEVICE_KEY = "apex.device";
 const CACHE_KEY = "apex.standing.v1";
 const EVENT = "apex:standing";
@@ -57,7 +84,7 @@ function recoverDeviceId(): string | null {
     if (!id || !UUID_ONLY.test(id)) return null;
     localStorage.setItem(DEVICE_KEY, id);
     // the name and the restored days went with localStorage: fetch them back for this id
-    void previewRestore(id).then((p) => p && p !== "failed" && applyRestore(id, p));
+    void previewRestore(id).then((p) => p && typeof p === "object" && applyRestore(id, p));
     return id;
   } catch {
     return null;
@@ -81,13 +108,16 @@ export async function forgetThisDevice(): Promise<number | null> {
   const id = existingDeviceId();
   if (!ONLINE || !id) return 0;
   try {
-    const res = await fetch(`${URL_}/functions/v1/submit-lap`, { method: "POST", headers: headers(), body: JSON.stringify({ action: "forget", deviceId: id }) });
+    const res = await call("/functions/v1/submit-lap", { action: "forget", deviceId: id });
     if (!res.ok) return null;
     const { removed } = (await res.json()) as { removed: number };
-    localStorage.removeItem(DEVICE_KEY);
     localStorage.removeItem(CACHE_KEY);
     localStorage.removeItem("apex.nickname");
-    keepDeviceCookie(null);
+    // an account keeps its id: only what was stored under it goes
+    if (!signedIn()) {
+      localStorage.removeItem(DEVICE_KEY);
+      keepDeviceCookie(null);
+    }
     return removed;
   } catch {
     return null;
@@ -133,18 +163,17 @@ function writeCache(b: Board, s: Standing) {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: cacheId(b) }));
 }
 
-export const headers = () => ({ apikey: KEY!, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" });
+export async function headers() {
+  const token = signedIn() ? await import("./account").then((m) => m.accessToken()) : null;
+  return { apikey: KEY!, Authorization: `Bearer ${token ?? KEY}`, "Content-Type": "application/json" };
+}
 
 /** Send the day's best line; the server times it and answers with where you stand. */
 export async function submitDailyLine(b: Board, knots: number[]): Promise<Standing | null> {
   // only the live site puts laps on the board: test laps from a development build never do
   if (!ONLINE || import.meta.env.DEV) return null;
   try {
-    const res = await fetch(`${URL_}/functions/v1/submit-lap`, {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ day: b.day, trackId: b.trackId, condition: b.condition, deviceId: deviceId(), knots }),
-    });
+    const res = await call("/functions/v1/submit-lap", { day: b.day, trackId: b.trackId, condition: b.condition, deviceId: deviceId(), knots });
     if (!res.ok) return null;
     const s = (await res.json()) as Standing;
     writeCache(b, s);
@@ -159,11 +188,7 @@ export async function submitDailyLine(b: Board, knots: number[]): Promise<Standi
 export async function refreshStanding(b: Board, yourBestMs: number): Promise<Standing | null> {
   if (!ONLINE) return null;
   try {
-    const res = await fetch(`${URL_}/rest/v1/rpc/daily_standing`, {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ p_day: b.day, p_track: b.trackId, p_condition: b.condition, p_lap_ms: yourBestMs }),
-    });
+    const res = await call("/rest/v1/rpc/daily_standing", { p_day: b.day, p_track: b.trackId, p_condition: b.condition, p_lap_ms: yourBestMs });
     if (!res.ok) return null;
     const [row] = (await res.json()) as { players: number; faster: number; best_ms: number; median_ms: number }[];
     if (!row || !row.players) return null;
@@ -221,7 +246,7 @@ export interface BoardDay {
 export async function rpc<T>(name: string, body: unknown): Promise<T | null> {
   if (!ONLINE) return null;
   try {
-    const res = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+    const res = await call(`/rest/v1/rpc/${name}`, body);
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -268,8 +293,9 @@ export async function fetchBoard(b: Board, limit = 10): Promise<BoardRow[] | nul
   return withGarageLooks(rows && rows.map((r) => ({ pos: r.pos, nickname: r.nickname, lapMs: r.lap_ms, badge: r.badge })));
 }
 
-/** Publish the local 3D car colours for this device's named standings entry. */
+/** Publish the local 3D car: the whole of it to the player's account, its colours to their named standings entry. */
 export async function syncGarageLook(): Promise<void> {
+  if (signedIn()) void rpc<null>("save_garage", { p_garage: (await import("./game3d/garage")).loadGarage() });
   if (!ONLINE || !myNickname()) return;
   const [{ loadGarage }, { myInviteCode }] = await Promise.all([import("./game3d/garage"), import("./community")]);
   const { paint, paint2 } = loadGarage();
@@ -284,7 +310,7 @@ export async function syncGarageLook(): Promise<void> {
 export async function setNickname(nickname: string | null): Promise<"ok" | "taken" | "invalid" | "failed"> {
   if (!ONLINE) return "failed";
   try {
-    const res = await fetch(`${URL_}/functions/v1/submit-lap`, { method: "POST", headers: headers(), body: JSON.stringify({ action: "nickname", deviceId: deviceId(), nickname }) });
+    const res = await call("/functions/v1/submit-lap", { action: "nickname", deviceId: deviceId(), nickname });
     if (res.status === 409) return "taken";
     if (res.status === 400) return "invalid";
     if (!res.ok) return "failed";
@@ -387,6 +413,8 @@ export function restoreCodeIn(text: string): string | null {
 declare global {
   interface Window {
     __restore?: string;
+    /** the code Google sign-in came back with, or "!" when it failed (account.ts) */
+    __signIn?: string;
   }
 }
 /** The code of a restore link this page was opened with (index.html takes it out of the address), or null. */
@@ -407,12 +435,12 @@ export interface RestorePreview {
   days: string[];
 }
 
-/** What a restore code would bring back: null when the code is unknown, "failed" when the server can't be reached. */
-export async function previewRestore(code: string): Promise<RestorePreview | null | "failed"> {
+/** What a restore code would bring back: null when the code is unknown, "account" when it's tied to one, "failed" when the server can't be reached. */
+export async function previewRestore(code: string): Promise<RestorePreview | null | "account" | "failed"> {
   if (!ONLINE) return "failed";
   try {
-    const res = await fetch(`${URL_}/rest/v1/rpc/restore_device`, { method: "POST", headers: headers(), body: JSON.stringify({ p_device: code }) });
-    if (!res.ok) return "failed";
+    const res = await fetch(`${URL_}/rest/v1/rpc/restore_device`, { method: "POST", headers: await headers(), body: JSON.stringify({ p_device: code }) });
+    if (!res.ok) return (await needsAccount(res)) ? "account" : "failed";
     const rows = (await res.json()) as { nickname: string | null; days: string[] }[];
     return rows[0] ? { nickname: rows[0].nickname, days: rows[0].days ?? [] } : null;
   } catch {
@@ -434,6 +462,16 @@ export function applyRestore(code: string, preview: RestorePreview) {
     /* storage is off: nothing to restore into */
   }
   window.dispatchEvent(new CustomEvent(EVENT));
+}
+
+/** Stop being the current device: its id, name and days leave this browser (the games' own records stay). */
+export function dropDevice() {
+  try {
+    for (const k of [DEVICE_KEY, NICK_KEY, RESTORED_DAYS_KEY, CACHE_KEY]) localStorage.removeItem(k);
+  } catch {
+    /* storage is off: nothing kept */
+  }
+  keepDeviceCookie(null);
 }
 
 // ---- standings -----------------------------------------------------------------------------------------------------

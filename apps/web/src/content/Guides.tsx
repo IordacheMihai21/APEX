@@ -1,3 +1,4 @@
+import { ACCOUNTS_ON } from "../online";
 import { OPERATOR, SOCIAL } from "../legal";
 import { GAMES, type GameDef, type GameId, game } from "../games/registry";
 import { t, withLang } from "../i18n";
@@ -282,7 +283,7 @@ export function Contact() {
 
       <Section title="Lost your racing name?">
         <p>
-          Lapdle has no accounts, so a browser that clears its data can forget you. Pick a name on the standings and keep the restore link it offers; if you've lost it, email us the name and the days you
+          {ACCOUNTS_ON ? "Without an account, a browser that clears its data can forget you. Sign in to save your name and days, or keep the restore link the standings offer; if you've lost it," : "Lapdle has no accounts, so a browser that clears its data can forget you. Pick a name on the standings and keep the restore link it offers; if you've lost it,"} email us the name and the days you
           played and we'll bring it back.
         </p>
       </Section>
