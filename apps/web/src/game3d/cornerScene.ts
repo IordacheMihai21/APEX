@@ -8,7 +8,7 @@ import { type Terrain, groundOf, loadTerrain } from "./terrain";
 import { type SkylineData, buildSkyline, loadSkyline } from "./skyline";
 import { buildTrackside } from "./trackside";
 import { Particles } from "./particles";
-import { BrightnessContrastEffect, Effect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
+import { BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 import { N8AOPostPass } from "n8ao";
 
 /**
@@ -24,13 +24,14 @@ const startQuality = (): Quality => {
   return phone ? "medium" : "high";
 };
 import { buildWorld } from "./world";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
-import { type Surfaces, loadSurfaces } from "./textures";
-import skyWet from "./assets/sky-belfast_open_field.hdr?url";
-import skyGolden from "./assets/sky-spruit_sunrise.hdr?url";
+import { type Surfaces, loadRoad, loadSurfaces } from "./textures";
+import { buildDaySky } from "./daySky";
+import { loadGarage } from "./garage";
+import { sunAt } from "./lapScene";
 
 /**
- * The 3D corner for Make the corner. A sky with a real sun (and the same sky
+ * The light 3D corner for Make the corner, for devices too slow for the whole circuit (cornerView.ts), in the same
+ * daylight, sky and grade as the 3D lap. A sky with a real sun (and the same sky
  * as the light the car's paint reflects), haze, the world around the corner
  * (world.ts: the rest of the circuit, buildings, grandstands, trees, water),
  * the corner itself (trackside.ts: road, kerbs, run-off, barriers, fences,
@@ -38,30 +39,6 @@ import skyGolden from "./assets/sky-spruit_sunrise.hdr?url";
  * camera. World units are metres; the track's (x, y) plane is three's
  * (x, -z), y up. Only game3d imports three, so it loads with the game.
  */
-
-type Look = {
-  /** the sky: a smooth gradient from the horizon up (the haze at the horizon is the fog's colour, so they meet) */
-  skyTop: string; horizon: string; elevation: number;
-  near: number; far: number; sun: number; hemi: number; exposure: number;
-  sunColor: string; hemiSky: string; hemiGround: string; env: number;
-};
-const SKY: Record<"wet" | "golden", Look> = {
-  wet: { skyTop: "#5e676e", horizon: "#959da3", elevation: 50, near: 90, far: 850, sun: 0.55, hemi: 1.6, exposure: 0.85, sunColor: "#e9eef2", hemiSky: "#d4dade", hemiGround: "#46603a", env: 0.85 },
-  // late afternoon, the look of every dry day: a hazy warm sky with no sun in it (a sun on screen glared as the car
-  // turned towards it), the low warm sun behind the camera to one side (set per corner, from the run-up), long shadows
-  golden: { skyTop: "#a7b0c0", horizon: "#f2d1ab", elevation: 12, near: 120, far: 1500, sun: 3.0, hemi: 1.35, exposure: 0.66, sunColor: "#ffbd7c", hemiSky: "#ffd6ad", hemiGround: "#3c4630", env: 1.0 },
-};
-/** Where the sun is in the golden sky photo (sky-spruit_sunrise.hdr): its bearing as three's spherical theta. */
-const GOLDEN_HDR_SUN_THETA = Math.PI / 2 - (0.578 - 0.5) * 2 * Math.PI;
-
-/** A warm grade for the golden-hour look: a touch more red, a little less blue, after tone mapping. */
-class WarmEffect extends Effect {
-  constructor() {
-    super("WarmEffect", "uniform vec3 tint; void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) { outputColor = vec4(inputColor.rgb * tint, inputColor.a); }", {
-      uniforms: new Map([["tint", new THREE.Uniform(new THREE.Vector3(1.06, 1.0, 0.88))]]),
-    });
-  }
-}
 
 const DUST = new THREE.Color("#9c8562");
 const SPRAY = new THREE.Color("#dde3e8");
@@ -76,8 +53,7 @@ export class CornerScene {
   private readonly rainLight: THREE.Mesh;
   private readonly sun: THREE.DirectionalLight;
   private readonly sunDir: THREE.Vector3;
-  /** the sky and the skyline move with the camera, so the hills always stand inside the sky */
-  private readonly sky: THREE.Mesh;
+  /** the skyline moves with the camera */
   private hills: THREE.Group | null = null;
   private readonly rain: THREE.LineSegments | null = null;
   /** dust and gravel off the road, spray in the wet */
@@ -98,9 +74,6 @@ export class CornerScene {
   private size = { w: 1, h: 1 };
   /** frame times, for stepping the quality down on a device that can't keep up */
   private slowFrames = 0;
-  private readonly exposure: number;
-  /** the golden-hour look (a warmer grade) */
-  private readonly golden: boolean;
   private readonly camPos = new THREE.Vector3();
   private readonly camLook = new THREE.Vector3();
   private readonly camDir = new THREE.Vector3(0, 0, -1);
@@ -114,15 +87,16 @@ export class CornerScene {
 
   /** Load the circuit and its surroundings, then build the corner. */
   static async create(canvas: HTMLCanvasElement, c: CornerData, condition: Condition): Promise<CornerScene> {
-    const [track, osm, photo, hdr, terrain, skyline] = await Promise.all([
+    const [track, osm, photo, road, terrain, skyline] = await Promise.all([
       loadTrack(c.trackId),
       loadScenery(c.trackId),
       loadSurfaces(),
-      new HDRLoader().loadAsync(condition === "wet" ? skyWet : skyGolden),
+      loadRoad(),
       loadTerrain(c.id),
       loadSkyline(c.id),
     ]);
-    const scene = new CornerScene(canvas, c, condition, track, osm, photo, hdr, terrain, skyline);
+    const scene = new CornerScene(canvas, c, condition, track, osm, { ...photo, asphalt: road }, terrain, skyline);
+    scene.track(photo, road.map, road.normal);
     await scene.carReady;
     return scene;
   }
@@ -134,7 +108,6 @@ export class CornerScene {
     track: Awaited<ReturnType<typeof loadTrack>>,
     osm: Awaited<ReturnType<typeof loadScenery>>,
     photo: Surfaces,
-    hdr: THREE.DataTexture,
     terrain: Terrain | null,
     skyline: SkylineData | null,
   ) {
@@ -143,66 +116,50 @@ export class CornerScene {
     const streetCircuit = CATALOG.find((t) => t.id === c.trackId)?.style === "street";
     setGround(terrain ? groundOf(terrain, track.centerline.map(([x, y]) => [x - ox, y - oy] as [number, number]), streetCircuit) : () => 0);
     const wet = condition === "wet";
-    // every dry (and low-downforce) day is late afternoon; a wet day keeps its low cloud
-    const golden = !wet;
-    this.golden = golden;
-    const look = wet ? SKY.wet : SKY.golden;
     const street = CATALOG.find((t) => t.id === c.trackId)?.style === "street";
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", logarithmicDepthBuffer: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.NeutralToneMapping; // keeps the orange paint orange in full sun (ACES bleached it to peach)
-    this.renderer.toneMappingExposure = look.exposure;
-    this.exposure = look.exposure;
+    this.renderer.toneMappingExposure = wet ? 1.05 : 0.88;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    // ---- the sky, and the same sky as the light everything reflects: a clear sky with a real sun, or low cloud on a wet day
-    // the sky: a smooth gradient, its horizon the fog's colour so the far hills fade into it
-    const makeSky = (scale: number): THREE.Mesh => {
-      const mat = new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        uniforms: { top: { value: new THREE.Color(look.skyTop) }, horizon: { value: new THREE.Color(wet ? "#a9b1b6" : look.horizon) } },
-        vertexShader: "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-        fragmentShader: `uniform vec3 top; uniform vec3 horizon; varying vec3 vDir; void main() { float t = pow(clamp(vDir.y, 0.0, 1.0), ${wet ? "0.45" : "0.6"}); gl_FragColor = vec4(mix(horizon, top, t), 1.0); }`,
-      });
-      return new THREE.Mesh(new THREE.SphereGeometry(scale / 2, 32, 16), mat);
-    };
-    // golden hour: the sun low behind the camera on the run-up, well to one side, so it lights the car and the road
-    // warm and throws long shadows across the track, but never shines into the view
+    // ---- the 3D lap's afternoon light (lapScene.ts): the sun behind the camera on the run-up, well to one side, so it
+    // never shines into the view
     const runUp = Math.min(c.x.length - 1, 20);
     const ahead = Math.atan2(c.x[runUp] - c.x[0], -(c.y[runUp] - c.y[0]));
-    const sunTheta = golden ? ahead + THREE.MathUtils.degToRad(140) : THREE.MathUtils.degToRad(205);
-    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - look.elevation), sunTheta);
-    const sky = makeSky(4000);
-    this.sky = sky;
-    this.scene.add(sky);
+    const sun = sunAt(16.8);
+    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - sun.elevation), ahead + THREE.MathUtils.degToRad(140));
+    const sky = buildDaySky(this.renderer, this.sunDir, { overcast: wet, horizon: wet ? undefined : sun.horizon, street });
     {
-      // what everything reflects and is lit by: a real photographed sky (CC0, Poly Haven): a low sun over a field
-      // (spruit_sunrise), or an overcast field on a wet day; the sky drawn behind stays the procedural one, with the sun
-      // where the shadows say
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      hdr.mapping = THREE.EquirectangularReflectionMapping;
-      const env = pmrem.fromEquirectangular(hdr);
-      this.scene.environment = env.texture;
-      this.scene.environmentIntensity = look.env;
-      // the photo's sun turned to where the scene's sun is, so the paint catches the light from the right side
-      if (golden) this.scene.environmentRotation.y = GOLDEN_HDR_SUN_THETA - sunTheta;
-      hdr.dispose();
-      this.track(env, pmrem, sky.geometry, sky.material as THREE.Material, photo);
+      // its clouds are far too much work for a slow device to draw every frame: drawn once, all round, as the backdrop
+      const cube = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType });
+      const eye = new THREE.CubeCamera(1, 40000, cube);
+      const alone = new THREE.Scene().add(sky.group);
+      sky.update(this.camera, 0);
+      eye.update(this.renderer, alone);
+      this.scene.background = cube.texture;
+      this.track(cube);
     }
-    this.scene.fog = new THREE.Fog(look.horizon, look.near, look.far);
+    this.track(sky);
+    this.scene.environment = sky.environment;
+    this.scene.environmentIntensity = wet ? 0.5 : 0.42;
+    this.scene.fog = new THREE.Fog(sky.horizon, wet ? 60 : 260, wet ? 1500 : 3200);
     // the real hills and mountains on the horizon, fading into the same haze
     if (skyline) {
-      const hills = buildSkyline(skyline, { wet, horizon: look.horizon, sunDir: this.sunDir });
+      const hills = buildSkyline(skyline, { wet, horizon: `#${sky.horizon.getHexString()}`, sunDir: this.sunDir });
       this.hills = hills.group;
       this.scene.add(hills.group);
       this.track(hills);
     }
 
-    this.scene.add(new THREE.HemisphereLight(look.hemiSky, look.hemiGround, look.hemi));
-    this.sun = new THREE.DirectionalLight(look.sunColor, look.sun);
+    this.scene.add(
+      wet
+        ? new THREE.HemisphereLight("#c9cfd5", "#4a5046", 2.1)
+        : new THREE.HemisphereLight(new THREE.Color(sun.skyLight).lerp(new THREE.Color("#e6e0d4"), 0.8), street ? "#8c867c" : "#5d6050", (street ? 1.45 : 0.9) * sun.fill),
+    );
+    this.sun = new THREE.DirectionalLight(wet ? "#e4e8ec" : sun.tint, wet ? 0.5 : sun.intensity * 1.1);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
@@ -246,18 +203,15 @@ export class CornerScene {
     this.wheels = built.wheels;
     this.frontWheels = built.front;
     this.rainLight = built.rainLight;
-    this.carReady = golden
-      ? built.ready.then(() => {
-          // in a low sun the paint shows off: glossier, with more of the sky in it
-          built.car.traverse((o) => {
-            const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
-            if (m?.name === "paint") {
-              Object.assign(m, { roughness: 0.32, clearcoatRoughness: 0.06, envMapIntensity: 1.3 });
-              m.color.multiplyScalar(0.78);
-            }
-          });
-        })
-      : built.ready;
+    this.carReady = built.ready.then(() => {
+      // in the colour of the player's own car
+      const { paint } = loadGarage();
+      built.car.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
+        // (deeper than picked: the sky in the lacquer and the grade pale it)
+        if (m?.name === "paint") Object.assign(m, { roughness: 0.42, specularIntensity: 0.45, envMapIntensity: 0.4 }).color.set(paint).multiplyScalar(0.7);
+      });
+    });
     this.scene.add(this.car);
     this.track(built);
 
@@ -283,7 +237,6 @@ export class CornerScene {
     }
     // tone mapping moves to the end of the chain, in high precision
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.toneMappingExposure = this.exposure;
     const composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType, stencilBuffer: this.quality === "high", depthBuffer: true });
     const render = new RenderPass(this.scene, this.camera);
     if (this.quality === "high") render.clearPass.setClearFlags(true, true, true);
@@ -299,11 +252,17 @@ export class CornerScene {
       this.ao = ao;
     }
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
-    const vignette = new VignetteEffect({ offset: 0.3, darkness: this.golden ? 0.55 : 0.42 });
     // the smoothest edges the device can afford (no bloom: glints on the paint flashed it on and off)
     composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: this.quality === "high" ? SMAAPreset.ULTRA : SMAAPreset.HIGH })));
-    if (this.golden) composer.addPass(new EffectPass(this.camera, tone, new WarmEffect(), new HueSaturationEffect({ saturation: 0.15 }), new BrightnessContrastEffect({ contrast: 0.12 }), vignette));
-    else composer.addPass(new EffectPass(this.camera, tone, vignette));
+    composer.addPass(
+      new EffectPass(
+        this.camera,
+        tone,
+        new HueSaturationEffect({ saturation: this.wet ? -0.14 : -0.22 }),
+        new BrightnessContrastEffect({ brightness: 0.02, contrast: this.wet ? -0.04 : 0.09 }),
+        new VignetteEffect({ offset: 0.35, darkness: this.wet ? 0.35 : 0.55 }),
+      ),
+    );
     composer.setSize(this.size.w, this.size.h, false);
     this.composer = composer;
   }
@@ -437,7 +396,6 @@ export class CornerScene {
     // over a crest the camera behind could end up in the hillside: keep it above the ground under it
     this.camPos.y = Math.max(this.camPos.y, groundAt(this.camPos.x, -this.camPos.z) + 1.2);
     this.camera.position.copy(this.camPos);
-    this.sky.position.set(this.camPos.x, 0, this.camPos.z);
     // the skyline's angles are seen from 3 m above the apex
     this.hills?.position.set(this.camPos.x, 3, this.camPos.z);
     // lean into the corner: tilt the camera's up a little against the turn

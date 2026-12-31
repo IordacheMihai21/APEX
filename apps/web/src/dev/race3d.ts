@@ -36,6 +36,7 @@ const S = scene as unknown as {
 };
 Object.assign(S.sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110 });
 S.sun.shadow.camera.updateProjectionMatrix();
+S.sun.shadow.autoUpdate = true; // every car here moves
 
 const LAUNCH = 3; // lights out (s of the scene's clock), restart only
 const lamps: THREE.Mesh[] = [];

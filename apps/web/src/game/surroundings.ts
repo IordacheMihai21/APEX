@@ -14,8 +14,9 @@ import { hex, noiseTexture, rng } from "./scenery";
 export interface SceneryData {
   attribution: string;
   box: [number, number, number, number];
-  areas: Record<"water" | "wood" | "scrub" | "sand" | "grass" | "farm" | "urban" | "parking" | "pier", number[][]>;
-  buildings: { p: number[]; h: number; k?: "stand" | "pits" }[];
+  areas: Record<"water" | "wood" | "scrub" | "sand" | "grass" | "farm" | "urban" | "parking" | "pier", number[][]> & { /** gravel traps, where the map has them */ gravel?: number[][] };
+  /** y: carried over the road, from y metres above it up to h */
+  buildings: { p: number[]; h: number; y?: number; k?: "stand" | "pits"; u?: "hall" | "garages" }[];
   trees: number[];
   roads: { w: number; p: number[] }[];
   rail: number[][];
@@ -170,8 +171,10 @@ export class Surroundings {
         box[2] = Math.max(box[2], x + m);
         box[3] = Math.max(box[3], y + m);
       };
+      // Monaco's file holds the whole city for the 3D lap; drawn from above, all of it costs three times the frame
+      const far = (p: number[]) => trackId === "monaco" && !centerline.some(([x, y]) => p.some((_, i) => i % 2 === 0 && (p[i] - x) ** 2 + (p[i + 1] - y) ** 2 < 100 * 100));
       for (const b of data.buildings) {
-        if (b.p.length < 6) continue;
+        if (b.p.length < 6 || far(b.p)) continue;
         const g = group(b.p[0], b.p[1]);
         g.b.push(b);
         for (let i = 0; i < b.p.length; i += 2) grow(g.box, b.p[i], b.p[i + 1], 4 + b.h * 1.2);

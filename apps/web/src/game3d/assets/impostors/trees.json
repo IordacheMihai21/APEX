@@ -22,5 +22,35 @@
     "height": 4.53,
     "centreY": 2.25,
     "radius": 2.65
+  },
+  "plane": {
+    "frames": 12,
+    "height": 22.24,
+    "centreY": 11.01,
+    "radius": 11.78
+  },
+  "maple": {
+    "frames": 12,
+    "height": 17.37,
+    "centreY": 8.59,
+    "radius": 10.38
+  },
+  "spruce": {
+    "frames": 12,
+    "height": 20.13,
+    "centreY": 9.83,
+    "radius": 11.07
+  },
+  "olive": {
+    "frames": 12,
+    "height": 6.06,
+    "centreY": 2.93,
+    "radius": 4.67
+  },
+  "cypress": {
+    "frames": 12,
+    "height": 18.76,
+    "centreY": 9.28,
+    "radius": 9.58
   }
 }

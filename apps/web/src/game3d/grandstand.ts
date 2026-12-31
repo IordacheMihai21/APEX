@@ -13,7 +13,7 @@ export interface StandParts {
   steel: THREE.BufferGeometry[];
   roof: THREE.BufferGeometry[];
   /** where people sit (track metres, height) and which way they face (radians, three's y rotation) */
-  people: { x: number; y: number; h: number; face: number }[];
+  people: { x: number; y: number; h: number; face: number; pose?: "stand" | "sit" }[];
 }
 
 /** a box in the stand's frame: centred at (t along the stand, f away from the track), from h0 to h1 up */
@@ -58,14 +58,28 @@ export function standPieces(flat: number[], near: (x: number, y: number) => { x:
   };
   const q0 = near(cx, cy);
   const away = q0 ? awayOf(cx, cy, q0) : ([0, -1] as [number, number]);
-  // how much of its rectangle the footprint fills: a straight stand nearly all of it
-  let fLo = Infinity, fHi = -Infinity, tLo = Infinity, tHi = -Infinity;
-  for (let i = 0; i < n; i++) {
-    const f = flat[2 * i] * away[0] + flat[2 * i + 1] * away[1];
-    const t = -flat[2 * i] * away[1] + flat[2 * i + 1] * away[0];
-    [fLo, fHi, tLo, tHi] = [Math.min(fLo, f), Math.max(fHi, f), Math.min(tLo, t), Math.max(tHi, t)];
+  // how much of its rectangle, turned so, the footprint fills: a straight stand nearly all of it
+  const filled = ([ax, ay]: [number, number]) => {
+    let fLo = Infinity, fHi = -Infinity, tLo = Infinity, tHi = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const f = flat[2 * i] * ax + flat[2 * i + 1] * ay;
+      const t = -flat[2 * i] * ay + flat[2 * i + 1] * ax;
+      [fLo, fHi, tLo, tHi] = [Math.min(fLo, f), Math.max(fHi, f), Math.min(tLo, t), Math.max(tHi, t)];
+    }
+    return Math.abs(area2) / 2 / ((fHi - fLo) * (tHi - tLo));
+  };
+  if (filled(away) >= 0.6) return [{ flat, away }];
+  // a straight one that stands askew to the nearest bit of track keeps its own line (the Hungaroring's, by the chicane)
+  let longest = 0;
+  let square = away;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const [ex, ey] = [flat[2 * i] - flat[2 * j], flat[2 * i + 1] - flat[2 * j + 1]];
+    const l = Math.hypot(ex, ey);
+    if (l <= longest) continue;
+    longest = l;
+    square = ex * away[1] - ey * away[0] > 0 ? [-ey / l, ex / l] : [ey / l, -ex / l];
   }
-  if (Math.abs(area2) / 2 >= 0.6 * (fHi - fLo) * (tHi - tLo)) return [{ flat, away }];
+  if (filled(square) >= 0.85) return [{ flat, away: square }];
   // the footprint's corners and a 2 m grid inside it, sorted by the stretch of track each is beside
   const inside = (x: number, y: number) => {
     let c = false;
@@ -107,8 +121,31 @@ export function standPieces(flat: number[], near: (x: number, y: number) => { x:
  * @param base the ground under it (m)
  * @param rnd a seeded random number
  * @param occupancy the share of seats taken
+ * @param scaffold put up for the weekend: decks on a frame of steel tubes, open underneath, instead of solid concrete
+ * @param cover its roof: a flat canopy, a row of white tents drawn up into ridges (Yas Marina), or none (it stands open, or something else covers it)
  */
-export function buildGrandstand(flat: number[], away: [number, number], height: number, base: number, rnd: () => number, occupancy = 0.72): StandParts | null {
+/** Moves a stand's front back, a metre at a time, until none of its length is over the road (a footprint not quite square to the track is built as its whole rectangle). */
+export function clearRoad(piece: { flat: number[]; away: [number, number] }, onRoad: (x: number, y: number) => boolean): void {
+  const [fx, fy] = piece.away;
+  const along = piece.flat.flatMap((_, i) => (i % 2 ? [] : piece.flat[i + 1] * fx - piece.flat[i] * fy));
+  const [t0, t1] = [Math.min(...along), Math.max(...along)];
+  for (let n = 0; n < 15; n++) {
+    let front = Infinity;
+    for (let i = 0; i < piece.flat.length; i += 2) front = Math.min(front, piece.flat[i] * fx + piece.flat[i + 1] * fy);
+    let hit = false;
+    for (let t = t0; t <= t1 + 0.01 && !hit; t += Math.max(0.5, (t1 - t0) / 40)) hit = onRoad(fx * front - fy * t, fy * front + fx * t);
+    if (!hit) return;
+    piece.flat = piece.flat.slice();
+    for (let i = 0; i < piece.flat.length; i += 2) {
+      const f = piece.flat[i] * fx + piece.flat[i + 1] * fy;
+      if (f < front + 1) {
+        piece.flat[i] += fx * (front + 1 - f);
+        piece.flat[i + 1] += fy * (front + 1 - f);
+      }
+    }
+  }
+}
+export function buildGrandstand(flat: number[], away: [number, number], height: number, base: number, rnd: () => number, occupancy = 0.72, scaffold?: { roof: boolean; fine: boolean }, cover: "flat" | "tents" | "none" = "flat"): StandParts | null {
   const [fx, fy] = away;
   const tx = -fy;
   const ty = fx;
@@ -148,7 +185,7 @@ export function buildGrandstand(flat: number[], away: [number, number], height: 
     const f0 = front + r * rowDepth;
     const h = 1.4 + (r + 1) * rise;
     // the tier: solid concrete down to the ground, its tread at h
-    boxAt(parts.concrete, o, len / 2, f0 + rowDepth / 2, len, rowDepth, 0, h);
+    boxAt(scaffold ? parts.steel : parts.concrete, o, len / 2, f0 + rowDepth / 2, len, rowDepth, scaffold ? h - 0.08 : 0, h);
     // the seat row: a blue bench with a low back at the front of the tread, broken by the aisles
     let t = 0.4;
     while (t < len - 0.4) {
@@ -158,6 +195,8 @@ export function buildGrandstand(flat: number[], away: [number, number], height: 
       if (runLen > 0.6) {
         boxAt(parts.seats, o, start + runLen / 2, f0 + 0.32, runLen, 0.42, h, h + 0.42);
         boxAt(parts.seats, o, start + runLen / 2, f0 + 0.55, runLen, 0.06, h + 0.42, h + 0.72);
+        // which of the broad diagonal bands of seats it is in, for stands in two colours (Spielberg's)
+        for (const g of parts.seats.slice(-2)) g.userData.block = Math.floor((Math.round(start / 12) + r / 6) / 3);
         for (let p = start + 0.25; p < t - 0.2; p += 0.52) {
           if (rnd() > occupancy) continue;
           const x = o.ox + tx * p + fx * (f0 + 0.36);
@@ -170,39 +209,79 @@ export function buildGrandstand(flat: number[], away: [number, number], height: 
   }
   const backH = 1.4 + rows * rise;
   const fBack = front + rows * rowDepth;
-  // the back wall, a parapet with a rail at the top, and the end walls
-  boxAt(parts.concrete, o, len / 2, fBack + 0.15, len, 0.3, 0, backH + 1.1);
-  for (const t of [0.15, len - 0.15]) {
-    const g = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(fBack + 0.3, 0), new THREE.Vector2(fBack + 0.3, backH + 1.1), new THREE.Vector2(front, 1.4 + rise), new THREE.Vector2(0, 1.4)]);
-    const side = new THREE.ExtrudeGeometry(g, { depth: 0.3, bevelEnabled: false });
-    // the shape's x is back from the track, its y up, the extrusion 0.3 m across: laid into the stand's frame at t
-    const pos = side.getAttribute("position");
-    for (let i = 0; i < pos.count; i++) {
-      const fLocal = pos.getX(i);
-      const tLocal = t - 0.15 + pos.getZ(i);
-      const x = o.ox + tx * tLocal + fx * fLocal;
-      const y = o.oy + ty * tLocal + fy * fLocal;
-      pos.setXYZ(i, x, base + pos.getY(i), -y);
+  if (scaffold) {
+    // standards every 2.5 m along and up the stand, ledgers tying them every 2 m of height, a brace in every other bay of
+    // the back and the ends, a guard rail round the top; the legs go on down, to the harbour bed where it stands in it
+    const bay = scaffold.fine ? 2.5 : 5;
+    const across = Math.max(1, Math.round(fBack / bay));
+    const along = Math.max(1, Math.round(len / bay));
+    const deckAt = (f: number) => Math.min(backH, 1.4 + Math.max(0, (f - front) / rowDepth) * rise);
+    const W = 0.07;
+    const tube = (t0: number, f0: number, h0: number, t1: number, f1: number, h1: number) => {
+      const p = (t: number, f: number, h: number) => new THREE.Vector3(o.ox + tx * t + fx * f, base + h, -(o.oy + ty * t + fy * f));
+      const [a, b] = [p(t0, f0, h0), p(t1, f1, h1)];
+      const g = new THREE.BoxGeometry(W, a.distanceTo(b), W);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+      g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      parts.steel.push(g);
+    };
+    for (let j = 0; j <= across; j++) {
+      const f = (fBack * j) / across;
+      const deck = deckAt(f);
+      for (let i = 0; i <= along; i++) {
+        const t = (len * i) / along;
+        const outer = i === 0 || i === along || j === across;
+        tube(t, f, -5, t, f, deck + (outer && j ? 1.1 : 0));
+      }
+      for (let h = 2; h < deck; h += 2) tube(0, f, h, len, f, h);
     }
-    side.computeVertexNormals();
-    parts.concrete.push(side);
+    for (let i = 0; i <= along; i++) {
+      const t = (len * i) / along;
+      const end = i === 0 || i === along;
+      for (let h = 2; h < backH; h += 2) tube(t, front + (Math.max(0, h - 1.4) / rise) * rowDepth, h, t, fBack, h);
+      if (end) for (const up of [0.55, 1.1]) tube(t, front, 1.4 + up, t, fBack, backH + up);
+      if (i < along && i % 2 === 0) for (let h = 0; h + 2 <= backH; h += 2) tube(t, fBack, h, (len * (i + 1)) / along, fBack, h + 2);
+    }
+    for (const up of [0.55, 1.1]) tube(0, fBack, backH + up, len, fBack, backH + up);
+  } else {
+    // the back wall, a parapet with a rail at the top, and the end walls
+    boxAt(parts.concrete, o, len / 2, fBack + 0.15, len, 0.3, 0, backH + 1.1);
+    for (const t of [0.15, len - 0.15]) {
+      const g = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(fBack + 0.3, 0), new THREE.Vector2(fBack + 0.3, backH + 1.1), new THREE.Vector2(front, 1.4 + rise), new THREE.Vector2(0, 1.4)]);
+      const side = new THREE.ExtrudeGeometry(g, { depth: 0.3, bevelEnabled: false });
+      // the shape's x is back from the track, its y up, the extrusion 0.3 m across: laid into the stand's frame at t
+      const pos = side.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        const fLocal = pos.getX(i);
+        const tLocal = t - 0.15 + pos.getZ(i);
+        const x = o.ox + tx * tLocal + fx * fLocal;
+        const y = o.oy + ty * tLocal + fy * fLocal;
+        pos.setXYZ(i, x, base + pos.getY(i), -y);
+      }
+      side.computeVertexNormals();
+      parts.concrete.push(side);
+    }
   }
   // a front rail
   boxAt(parts.steel, o, len / 2, 0.05, len, 0.05, 1.4, 2.4);
 
   // the roof: on a stand deep enough, a thin canopy cantilevered forward from columns at the back, high over the seats,
   // tilted up a little at the front, with a fascia along its edge
-  if (depth > 9) {
+  if (cover !== "none" && (scaffold ? scaffold.roof : depth > 9)) {
     const roofH = backH + 4.2;
     const reach = Math.min(fBack - 1, 0.8 * fBack + 3);
     const fFront = fBack - reach;
+    if (cover === "tents") parts.roof.push(tentRoof(o, len, fFront, fBack, roofH));
     const g = new THREE.BoxGeometry(len + 1, 0.25, reach + 0.6);
     g.rotateX(-0.06);
     g.rotateY(o.angle);
     const cf = (fFront + fBack) / 2;
     g.translate(o.ox + tx * (len / 2) + fx * cf, base + roofH + 0.3, -(o.oy + ty * (len / 2) + fy * cf));
-    parts.roof.push(g);
-    boxAt(parts.steel, o, len / 2, fFront, len + 1, 0.15, roofH, roofH + 0.9);
+    if (cover === "tents") g.dispose();
+    else {
+      parts.roof.push(g);
+      boxAt(parts.steel, o, len / 2, fFront, len + 1, 0.15, roofH, roofH + 0.9);
+    }
     for (let t = 0.5; t <= len - 0.5 + 1e-6; t += Math.max(6, len / Math.max(1, Math.round(len / 9)))) {
       boxAt(parts.steel, o, t, fBack + 0.5, 0.45, 0.45, 0, roofH + 0.3);
       // a rafter from the column forward under the roof
@@ -212,11 +291,43 @@ export function buildGrandstand(flat: number[], away: [number, number], height: 
   return parts;
 }
 
+/** Cloth over a stand: every 9 m a ridge from back to front, higher and further out than the valleys between, the front edge cut in curves. */
+function tentRoof(o: Frame, len: number, fFront: number, fBack: number, h: number): THREE.BufferGeometry {
+  const bays = Math.max(1, Math.round(len / 9));
+  const [across, deep] = [bays * 8, 5];
+  const at: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= across; i++) {
+    // 1 on the ridge, 0 in the valley: straight cloth that hangs a little
+    const ridge = (1 - Math.abs(((i / 8) % 1) * 2 - 1)) ** 1.35;
+    const t = -0.5 + ((len + 1) * i) / across;
+    for (let k = 0; k <= deep; k++) {
+      const v = k / deep;
+      const f = fBack + 0.6 + (fFront - 2.2 * ridge - fBack - 0.6) * v;
+      at.push(o.ox + o.tx * t + o.fx * f, o.base + h + 0.2 + ridge * (1.1 + 2.1 * v) + 0.5 * v, -(o.oy + o.ty * t + o.fy * f));
+      if (i && k) {
+        const c = i * (deep + 1) + k;
+        index.push(c, c - 1, c - deep - 2, c, c - deep - 2, c - deep - 1);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(at.flatMap((_, k) => (k % 3 ? [] : [at[k] / 6, at[k + 2] / 6])), 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  if (g.getAttribute("normal").getY(0) < 0) {
+    g.setIndex(index.map((_, k) => index[k - (k % 3) + 2 - (k % 3)]));
+    g.computeVertexNormals();
+  }
+  return g;
+}
+
 /**
  * The crowd: a person per place, sitting (torso and head), a few standing, shirts in every colour and a few in the
- * teams' colours, as two instanced meshes.
+ * teams' colours, as two instanced meshes. `fans`: the colours this circuit's crowd wears more than others, and how often. `lit`: under the lamps of a stand at night.
  */
-export function buildCrowd(people: StandParts["people"], rnd: () => number, detail: "full" | "lite" = "full", origin = new THREE.Vector3()): { group: THREE.Group; dispose(): void } {
+export function buildCrowd(people: StandParts["people"], rnd: () => number, detail: "full" | "lite" = "full", origin = new THREE.Vector3(), fans: [string, number][] = [], lit = false): { group: THREE.Group; distant: THREE.InstancedMesh; dispose(): void } {
   // faces per person: about 190 on a computer, 70 on a phone (tens of thousands of people)
   const fine = detail === "full";
   const group = new THREE.Group();
@@ -233,6 +344,11 @@ export function buildCrowd(people: StandParts["people"], rnd: () => number, deta
   armsGeo.translate(0, 0, 0.12);
   const torsoMat = new THREE.MeshStandardMaterial({ roughness: 0.92 });
   const headMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+  if (lit)
+    for (const mat of [torsoMat, headMat]) {
+      mat.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.34, 0.33, 0.3);"));
+      mat.customProgramCacheKey = () => "lapdle-crowd-lit";
+    }
   const n = people.length;
   const torsos = new THREE.InstancedMesh(torsoGeo, torsoMat, n);
   const heads = new THREE.InstancedMesh(headGeo, headMat, n);
@@ -241,8 +357,9 @@ export function buildCrowd(people: StandParts["people"], rnd: () => number, deta
   // a real crowd is mostly dark, white, grey and navy, with patches of colour: at Spa, a lot of orange (the Dutch
   // fans), the red of Ferrari, team shirts (weights: how often each turns up)
   const palette: [string, number][] = [
-    ["#1b1c20", 16], ["#2a2d33", 10], ["#e9e7e1", 12], ["#bfc2c6", 7], ["#6d7178", 7], ["#232c44", 9], ["#3b4f72", 5],
-    ["#5a4a3a", 4], ["#3d5a3a", 3], ["#ff6a13", 10], ["#c8262b", 5], ["#e10600", 3], ["#f2c230", 2], ["#00a19b", 2], ["#1e5bd6", 3],
+    ["#24262b", 11], ["#3a3e45", 9], ["#e9e7e1", 19], ["#c9cbcd", 12], ["#8b9097", 9], ["#2c3650", 8], ["#5b7196", 6], ["#a9bccd", 5],
+    ["#7d6a55", 4], ["#c9b698", 4], ["#5c7355", 2], ["#e0702c", 6], ["#b5383a", 6], ["#d9b548", 2], ["#3b918d", 1], ["#3f68b8", 3],
+    ...fans,
   ];
   const total = palette.reduce((a, [, w]) => a + w, 0);
   const pick = () => {
@@ -257,7 +374,7 @@ export function buildCrowd(people: StandParts["people"], rnd: () => number, deta
   const up = new THREE.Vector3(0, 1, 0);
   const col = new THREE.Color();
   people.forEach((p, k) => {
-    const standing = rnd() < 0.08;
+    const standing = p.pose ? p.pose === "stand" : rnd() < 0.08;
     const lift = standing ? 0.42 : 0;
     q.setFromAxisAngle(up, p.face + (rnd() - 0.5) * 0.35);
     const sc = 0.9 + rnd() * 0.18;
@@ -289,8 +406,16 @@ export function buildCrowd(people: StandParts["people"], rnd: () => number, deta
     mesh.computeBoundingSphere();
     group.add(mesh);
   }
+  // far away the heads, hair and arms are less than a pixel: the bodies alone, one draw per stand instead of four
+  const distant = new THREE.InstancedMesh(torsoGeo, torsoMat, 0);
+  distant.count = n;
+  distant.instanceMatrix = torsos.instanceMatrix;
+  distant.instanceColor = torsos.instanceColor;
+  distant.boundingSphere = torsos.boundingSphere;
+  distant.receiveShadow = true;
   return {
     group,
+    distant,
     dispose() {
       torsoGeo.dispose();
       headGeo.dispose();

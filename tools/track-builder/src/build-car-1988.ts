@@ -7,6 +7,7 @@
  * everything under them; the plinth goes. Its materials become the game's:
  * - the white paint: "paint" (the player's main colour), the red paint: "paint2";
  * - black / grey metal and plastic: "carbon"; the shiny metal (bolts, wishbones, exhaust): "metal";
+ * - the windscreen: "glass" (smoked);
  * - the tyres: "tyre"; the parts inside each tyre: "rim"; the rear light: "light"; the mirrors: "mirror".
  * Each is simplified to a budget (the rims and bolts are the bulk of the source).
  *
@@ -15,7 +16,7 @@
  * Root extras: cockpit cameras and the helmet's place, in the game frame.
  *
  * Input (not in git): marketing/models/era/rick.glb. Outputs: apps/web/src/game3d/car-1988.glb and car-1988-lite.glb.
- * Usage: npm run build:car-1988
+ * Usage: npm run build:car-1988 (NOAO=1 OUT_DIR=/some/folder: a quick look at the shape, without the shading)
  */
 import { resolve } from "node:path";
 import { statSync } from "node:fs";
@@ -28,7 +29,7 @@ import sharp from "sharp";
 
 const root = resolve(import.meta.dirname, "../../..");
 const SRC = resolve(root, "marketing/models/era/rick.glb");
-const OUT = resolve(root, "apps/web/src/game3d");
+const OUT = process.env.OUT_DIR ?? resolve(root, "apps/web/src/game3d");
 const WHEELBASE = 2.875;
 const FRONT_TRACK = 1.824;
 /** the meshes that get baked occlusion (Blender, ./bake-occlusion.ts) */
@@ -46,7 +47,7 @@ const MATERIAL: Record<string, string> = {
   New_Gray_Metal: "carbon",
   New_Bottoms_Plastic: "carbon",
   Default_Material: "carbon",
-  vidrio_panel_shd: "carbon",
+  vidrio_panel_shd: "glass",
   New_Shiny_Metal: "metal",
   espejo_shd: "mirror",
   aiStandardSurface10: "light",
@@ -62,6 +63,7 @@ if (!carNode) throw new Error("no 'mclaren' node in the source");
 
 // ---- every triangle of the car in the source's world frame (x left, y up, z forward), with its material
 interface Prim {
+  name: string;
   mat: string;
   inWheels: boolean;
   P: Float32Array;
@@ -97,7 +99,7 @@ carNode.traverse((node) => {
     }
     const ix = prim.getIndices();
     const I = ix ? Uint32Array.from(ix.getArray()!) : Uint32Array.from({ length: n }, (_, i) => i);
-    prims.push({ mat, inWheels: underWheels(node), P, N, I });
+    prims.push({ name: node.getName(), mat, inWheels: underWheels(node), P, N, I });
   }
 });
 console.log(`source: ${prims.reduce((s, p) => s + p.I.length / 3, 0)} triangles in ${prims.length} primitives`);
@@ -128,7 +130,123 @@ const WIDTH = FRONT_TRACK / (Math.abs(front[0].c[0] - front[1].c[0]) * S);
 console.log(`source wheelbase ${(zFront - zRear).toFixed(3)} m, scale ${S.toFixed(3)}, width x${WIDTH.toFixed(3)}`);
 /** source to game: the half turn about Y, the scale, the shift */
 const game = (x: number, y: number, z: number): [number, number, number] => [-x * S * WIDTH, (y - yGround) * S, -(z - zMid) * S];
+/** and back */
+const source = (x: number, y: number, z: number): [number, number, number] => [-x / (S * WIDTH), y / S + yGround, zMid - z / S];
 const tyreR = (hubs[0].max[1] - hubs[0].min[1]) / 2;
+
+// ---- the source's shape corrected against photographs of the real car
+const lerp = (stops: [number, number][], z: number) => {
+  if (z <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++)
+    if (z < stops[i][0]) return stops[i - 1][1] + ((stops[i][1] - stops[i - 1][1]) * (z - stops[i - 1][0])) / (stops[i][0] - stops[i - 1][0]);
+  return stops[stops.length - 1][1];
+};
+/** the nose: the source's tapers to a point, the real one is broad and blunt (by z: how much wider, how much taller) */
+const NOSE_WIDER: [number, number][] = [[-2.38, 1.75], [-2.3, 1.72], [-2.15, 1.5], [-1.95, 1.24], [-1.65, 1.06], [-1.45, 1]];
+const NOSE_TALLER: [number, number][] = [[-2.38, 1.95], [-2.3, 1.68], [-2.2, 1.44], [-2.05, 1.22], [-1.9, 1.09], [-1.7, 1]];
+const NOSE_FLOOR = 0.1;
+/** the mirrors' pods and glass, which are drawn anew below */
+const inMirror = (g: number[]) => Math.abs(g[0]) > 0.19 && Math.abs(g[0]) < 0.3 && g[1] > 0.535 && g[1] < 0.6 && g[2] > -0.86 && g[2] < -0.76;
+for (const p of prims) {
+  if (p.mat === "tyre" || p.inWheels) continue;
+  const g: [number, number, number][] = [];
+  let wide = 0;
+  let front = Infinity;
+  for (let i = 0; i < p.P.length; i += 3) {
+    const v = game(p.P[i], p.P[i + 1], p.P[i + 2]);
+    g.push(v);
+    wide = Math.max(wide, Math.abs(v[0]));
+    front = Math.min(front, v[2]);
+  }
+  // the fasteners and the lamp on the pylon's face, where the real one has its two slots
+  if (g.every(([x, y, z]) => Math.abs(x) < 0.07 && y > 0.6 && y < 0.72 && z > -0.12 && z < 0)) p.I = new Uint32Array(0);
+  // (the wings run through it and stay)
+  if (front < -1.45 && wide < 0.37)
+    g.forEach(([x, y, z], i) => {
+      if (z > -1.45) return;
+      p.P.set(source(x * lerp(NOSE_WIDER, z), NOSE_FLOOR + (y - NOSE_FLOOR) * (y > NOSE_FLOOR ? lerp(NOSE_TALLER, z) : 1), z), 3 * i);
+    });
+  if (p.mat === "paint2" || p.mat === "mirror") p.I = p.I.filter((_, i) => !inMirror(g[p.I[i - (i % 3)]]));
+}
+
+/** a mesh of our own, given in the game's frame */
+const draw = (mat: string, points: [number, number, number][], normals: [number, number, number][], tris: number[]) => {
+  prims.push({
+    name: "", mat, inWheels: false, I: Uint32Array.from(tris),
+    P: Float32Array.from(points.flatMap((p) => source(...p))),
+    N: Float32Array.from(normals.flatMap(([x, y, z]) => [-x * WIDTH, y, -z])),
+  });
+};
+/** a rounded pod: a superellipsoid about `c`, its back cut flat for the glass */
+for (const side of [-1, 1]) {
+  const c = [side * 0.262, 0.572, -0.81], half = [0.066, 0.033, 0.044], rings = 24, around = 40, back = 0.45;
+  const pow = (v: number, e: number) => Math.sign(v) * Math.abs(v) ** e;
+  const points: [number, number, number][] = [], normals: [number, number, number][] = [], tris: number[] = [];
+  for (let i = 0; i <= rings; i++)
+    for (let k = 0; k < around; k++) {
+      const a = (Math.PI * i) / rings, b = (2 * Math.PI * k) / around;
+      const dir = [pow(Math.sin(a), 0.75) * pow(Math.cos(b), 0.6), pow(Math.sin(a), 0.75) * pow(Math.sin(b), 0.6), -pow(Math.cos(a), 0.75)];
+      const cut = dir[2] > back;
+      points.push([c[0] + half[0] * dir[0], c[1] + half[1] * dir[1], c[2] + half[2] * Math.min(dir[2], back)]);
+      const n = cut ? [0, 0, 1] : [pow(Math.sin(a), 1.25) * pow(Math.cos(b), 1.4) / half[0], pow(Math.sin(a), 1.25) * pow(Math.sin(b), 1.4) / half[1], -pow(Math.cos(a), 1.25) / half[2]];
+      const l = Math.hypot(...n) || 1;
+      normals.push([n[0] / l, n[1] / l, n[2] / l]);
+      if (i < rings) {
+        const at = i * around + k, next = i * around + ((k + 1) % around);
+        tris.push(at, next, at + around, next, next + around, at + around);
+      }
+    }
+  draw("paint2", points, normals, tris);
+  const glass: [number, number, number][] = [], z = c[2] + half[2] * back + 0.0008;
+  for (let k = 0; k < 32; k++) {
+    const b = (2 * Math.PI * k) / 32;
+    glass.push([c[0] + 0.051 * pow(Math.cos(b), 0.5), c[1] + 0.023 * pow(Math.sin(b), 0.5), z]);
+  }
+  draw("mirror", glass, glass.map(() => [0, 0, 1]), Array.from({ length: 30 }, (_, i) => [0, i + 1, i + 2]).flat());
+}
+/** the pylon under the roll hoop: the source has an access hole in its face, the real one two upright slots. A patch
+ * under the face closes the hole, and the slots are laid on it */
+{
+  const face = prims.find((p) => p.name.startsWith("polySurface2768"))!;
+  const pts = Array.from({ length: face.P.length / 3 }, (_, i) => game(face.P[3 * i], face.P[3 * i + 1], face.P[3 * i + 2]));
+  /** the face's foremost point there: where a line along the car first meets it (over the hole: on the slope round it) */
+  const depth = (x: number, y: number) => {
+    let z = Infinity;
+    for (let t = 0; t < face.I.length; t += 3) {
+      const [a, b, c] = [pts[face.I[t]], pts[face.I[t + 1]], pts[face.I[t + 2]]];
+      const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+      if (Math.abs(d) < 1e-12) continue;
+      const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d;
+      const v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const at = u * a[2] + v * b[2] + (1 - u - v) * c[2];
+      if (at > -0.3) z = Math.min(z, at);
+    }
+    const slope = -0.086 + 0.36 * (y - 0.59);
+    return Math.abs(z - slope) < 0.012 ? z : slope;
+  };
+  const patch: [number, number, number][] = [], quads: number[] = [];
+  for (let i = 0; i <= 12; i++)
+    for (let k = 0; k <= 12; k++) {
+      patch.push([-0.05 + k / 120, 0.6 + i / 120, -0.086 + 0.36 * (0.01 + i / 120) + 0.0008]);
+      const at = 13 * i + k;
+      if (i < 12 && k < 12) quads.push(at, at + 13, at + 1, at + 1, at + 13, at + 14);
+    }
+  draw("paint", patch, patch.map(() => [0, 0.34, -0.94]), quads);
+  for (const side of [-1, 1]) {
+    const points: [number, number, number][] = [], tris: number[] = [];
+    const rows = 14, wide = 0.0095, bottom = 0.618, top = 0.69;
+    for (let i = 0; i <= rows; i++) {
+      const y = bottom + ((top - bottom) * i) / rows;
+      const end = Math.min(y - bottom, top - y, wide);
+      const w = Math.sqrt(Math.max(0, wide ** 2 - (wide - end) ** 2));
+      for (const x of [side * 0.043 - w, side * 0.043 + w]) points.push([x, y, depth(x, y) - 0.007]);
+      if (i < rows) tris.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
+    }
+    if (points.some((p) => !Number.isFinite(p[2]))) throw new Error("the pylon's slots miss its face");
+    draw("slot", points, points.map(() => [0, 0.2, -0.98]), tris);
+  }
+}
 
 // ---- triangles into output groups: the body by material, the wheels' parts by the hub they turn about
 const groups = new Map<string, { prim: Prim; tris: number[] }[]>();
@@ -249,6 +367,8 @@ async function build(file: string, budget: (typeof BUDGET)["full"], aoSize: numb
     carbon: mat("carbon", "#101114", 0.3, 0.5),
     metal: mat("metal", "#6a6b70", 0.9, 0.35),
     mirror: mat("mirror", "#9a9a9e", 1, 0.05),
+    glass: mat("glass", "#0b0c0e", 0, 0.04).setAlphaMode("BLEND").setBaseColorFactor([0.012, 0.013, 0.016, 0.72]).setDoubleSided(true),
+    slot: mat("slot", "#050506", 0, 0.9).setDoubleSided(true),
     light: mat("light", "#4a0606", 0, 0.3).setEmissiveFactor([1, 0.08, 0.05]),
     tyre: mat("tyre", "#1a1a1a", 0, 0.88),
     rim: mat("rim", "#2b2e34", 0.7, 0.35),
@@ -272,7 +392,7 @@ async function build(file: string, budget: (typeof BUDGET)["full"], aoSize: numb
     helmet: [0, 0.5, -0.3],
   });
   doc.createScene("car").addChild(car);
-  for (const key of ["paint", "paint2", "carbon", "metal", "mirror", "light"])
+  for (const key of ["paint", "paint2", "carbon", "metal", "mirror", "light", "glass", "slot"])
     if (groups.has(key)) car.addChild(doc.createNode(key).setMesh(meshOf(key, M[key], budget[key as keyof typeof budget] ?? budget.other)));
   for (const h of hubs) {
     const id = wheelId(h);
@@ -283,7 +403,7 @@ async function build(file: string, budget: (typeof BUDGET)["full"], aoSize: numb
     car.addChild(node);
   }
   await doc.transform(dedup(), prune());
-  const out = await bakeOcclusion(io, doc, file, aoSize, BAKED);
+  const out = process.env.NOAO ? doc : await bakeOcclusion(io, doc, file, aoSize, BAKED);
   await out.transform(textureCompress({ encoder: sharp, targetFormat: "webp", quality: 82 }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
   await io.write(file, out);
   let tris = 0;
@@ -292,4 +412,4 @@ async function build(file: string, budget: (typeof BUDGET)["full"], aoSize: numb
 }
 
 await build(resolve(OUT, "car-1988.glb"), BUDGET.full, 2048);
-await build(resolve(OUT, "car-1988-lite.glb"), BUDGET.lite, 512);
+if (!process.env.NOAO) await build(resolve(OUT, "car-1988-lite.glb"), BUDGET.lite, 512);

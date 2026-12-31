@@ -28,7 +28,7 @@ import sharp from "sharp";
 
 const root = resolve(import.meta.dirname, "../../..");
 const SRC = resolve(root, "marketing/models/era/dl/rb19/rb19.glb");
-const OUT = resolve(root, "apps/web/src/game3d");
+const OUT = process.env.OUT_DIR ?? resolve(root, "apps/web/src/game3d");
 const WIDTH = 2.0;
 /** 18-inch wheels: 720 mm tyres */
 const TYRE_R = 0.36;
@@ -108,6 +108,12 @@ const zMid = (zF + zR) / 2;
 const game = (x: number, y: number, z: number): [number, number, number] => [dir * (x - xMidRaw) * S, (y - y0) * S, dir * (z - zMid) * S];
 const G = new Float32Array(P.length);
 for (let i = 0; i < P.length; i += 3) G.set(game(P[i], P[i + 1], P[i + 2]), i);
+// the nose is a fifth broader on the real car: pushed out from its middle, the wing's elements on either side giving way
+const ease = (v: number) => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); };
+for (let i = 0; i < G.length; i += 3) {
+  const x = Math.abs(G[i]);
+  G[i] += Math.sign(G[i]) * 0.022 * Math.min(1, x / 0.1) * (1 - ease((x - 0.12) / 0.25)) * ease((-1.6 - G[i + 2]) / 0.7);
+}
 const hubs = [...patch].map(([id, b]) => {
   const c = game((b.min[0] + b.max[0]) / 2, y0, (b.min[2] + b.max[2]) / 2);
   return { id, c: [c[0], TYRE_R, c[2]] as [number, number, number], half: ((b.max[0] - b.min[0]) * S) / 2 + 0.02 };

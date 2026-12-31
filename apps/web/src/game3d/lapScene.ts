@@ -1,36 +1,52 @@
+import { newPace, pace } from "./pace";
+import { buildVegasMonorail } from "./vegasMonorail";
+import { buildVegasSphere } from "./vegasSphere";
 import { yieldToPlayer } from "./quiet";
 import * as THREE from "three";
 import { BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
+import { N8AOPostPass } from "n8ao";
 import type { Condition, SimulationResult } from "@apex/engine";
 import { CATALOG, loadScenery, loadTrack } from "../game/catalog";
-import type { CarModel, CarParts } from "./garage";
+import { DEFAULT_PARTS, type Garage, engineOf, loadGarage, lookOf } from "./garage";
+import { ENGINE_SPECS } from "./engines";
+import { rush } from "./rush";
 import { DEFAULT_LOOK, type RearLights, buildCarF1, carDetail } from "./carF1";
-import { CITY_CIRCUITS, TRACK_LOOKS, buildCircuitWorld, loadCircuitGround } from "./circuitWorld";
+import { CITY_CIRCUITS, TRACK_LOOKS, buildCircuitWorld, loadCanopy, loadPaint, loadCircuitGround } from "./circuitWorld";
 import { buildFloodlights } from "./floodlights";
+import { loadGroundMap } from "./groundMap";
 import { HOTEL_RING, buildYasHotel } from "./yasHotel";
 import { HeatHazeEffect, LapEffects, LensFlareEffect, RainField } from "./lapEffects";
 import { buildDaySky, buildNightSky } from "./daySky";
 import overcastSkyUrl from "./assets/overcast-soil-puresky-polyhaven.jpg?url";
+import { NIGHT_CIRCUITS } from "./available";
+import { FarShadows, NearShadows, Surroundings, warmShadows } from "./lapLight";
+import tunnelHdrUrl from "./assets/tunnel-concrete_tunnel_02-polyhaven.hdr?url";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 /** circuits whose dry days are grey, as they usually are */
 const OVERCAST_CIRCUITS = new Set(["spa"]);
+/** the circuits beside the sea, whose water mirrors what stands on the quays */
+const HARBOURS = new Set(["monaco", "yas-marina"]);
+import { bridged } from "./flyover";
 import { currentGround } from "./geometry";
 import { MotionBlurEffect } from "./motionBlur";
+import { FilmEffect, SunAirEffect } from "./filmLight";
+import { WetRoadEffect } from "./wetRoad";
 import { type LinePoints, buildRaceLine } from "./raceLine";
 import { buildSkyline, loadTrackSkyline } from "./skyline";
 import { loadSurfaces } from "./textures";
 import { loadTreeAtlases } from "./treeImpostors";
+import { loadNearTrees } from "./nearTrees";
 
-/** top speed in each gear (m/s): eight gears, as the lap's sound has them */
-const GEAR_TOP = [100, 135, 168, 200, 232, 265, 300, 345].map((k) => k / 3.6);
 
 /**
  * The Daily Quali lap in 3D: the whole circuit (circuitWorld), a day sky, the player's car driving the lap the game
  * simulated (where the line runs, at the physics' speed, steering, the nose into the bends, the 2026 rear lights) and a
  * ghost car at the pace target. The game's own clock drives it (frame(tMs)), so the timing tower, the sectors and the
- * 3D view always agree. Cameras: chase (behind, on a boom that rides with the car), cockpit, and TV (trackside cameras
- * on long lenses that cut from one to the next as the car passes).
+ * 3D view always agree. Cameras: chase (behind, on a boom that rides with the car), those mounted on the car, TV
+ * (trackside cameras on long lenses that cut from one to the next as the car passes), and a helicopter's.
  */
-export type LapCamera = "chase" | "tcam" | "cockpit" | "tv";
+export type LapCamera = "chase" | "tcam" | "cockpit" | "nose" | "low" | "rear" | "tv" | "aerial";
+const ONBOARD: readonly LapCamera[] = ["tcam", "cockpit", "nose", "low", "rear"];
 
 /** One simulated lap, laid on the 3D road: lookups by distance and by time. */
 class LapPath {
@@ -41,7 +57,7 @@ class LapPath {
   constructor(readonly sim: SimulationResult, ground: (x: number, y: number) => number) {
     const s = sim.samples;
     this.n = s.x.length;
-    this.h = Float64Array.from(s.x, (x, i) => ground(x, s.y[i]) + 0.03);
+    this.h = bridged(Float64Array.from(s.x, (x, i) => ground(x, s.y[i]) + 0.03), s.distance);
     this.length = s.distance[this.n - 1] + Math.hypot(s.x[0] - s.x[this.n - 1], s.y[0] - s.y[this.n - 1]);
     this.lapMs = sim.rawLapTimeMs;
   }
@@ -105,6 +121,9 @@ export class LapScene {
   private readonly sunTint: THREE.Color;
   private readonly sunElevation: number;
   private flare: LensFlareEffect | null = null;
+  private air: SunAirEffect | null = null;
+  /** the track's middle and half its width, for the dirt off the line */
+  private road: { cl: [number, number][]; half: number } | null = null;
   private readonly sun: THREE.DirectionalLight;
   private readonly sky: ReturnType<typeof buildDaySky>;
   private hills: THREE.Group | null = null;
@@ -126,6 +145,24 @@ export class LapScene {
   private lag = 0;
   /** how near the barriers stand to the track at every centre-line point (0 open, 1 a wall at the edge), for the sound */
   wallNear: Float32Array | null = null;
+  /** per centre-line point: 1 under a tunnel's roof (Monaco) */
+  tunnelAt: Float32Array | null = null;
+  /** how far the camera has adapted to a tunnel's dark (0 out in the open) */
+  private dark = 0;
+  private hemi!: THREE.HemisphereLight;
+  /** the whole circuit's shadows and what the paint mirrors: computers only */
+  private far?: FarShadows;
+  private near?: NearShadows;
+  private around?: Surroundings;
+  private mirror?: { rt: THREE.WebGLRenderTarget; cam: THREE.PerspectiveCamera; odd: boolean };
+  private lightBase = { hemi: 0, env: 0 };
+  /** a tunnel's lamps, where the circuit has one */
+  private lamps: THREE.PointLight | null = null;
+  /** the light inside a real road tunnel (CC0 HDRI, Poly Haven's Concrete Tunnel 02), swapped in under the roof */
+  private tunnelEnv: THREE.Texture | null = null;
+  /** how far a place is under the tunnel's roof (0 to 1): no rain falls there */
+  private roofAt: ((p: THREE.Vector3) => number) | null = null;
+  private outsideEnv: THREE.Texture | null = null;
   private lastD = 0;
   private lastT = -1;
   private clock = 0;
@@ -136,53 +173,112 @@ export class LapScene {
   /** what the sound follows: the car's speed and acceleration, the camera's distance, how near the crowd is */
   readonly telemetry = { v: 0, along: 0, vertical: 0, decel: 0, cameraDistance: 0, onboard: false, crowdNear: 0, wallNear: 0, racing: false };
 
-  static async create(canvas: HTMLCanvasElement, trackId: string, condition: Condition, hour = 16.8, look: { paint: string; paint2: string; paint3?: string; parts?: CarParts; model?: CarModel } | null = null): Promise<LapScene> {
+  static async create(canvas: HTMLCanvasElement, trackId: string, condition: Condition, hour = 16.8, mine: Garage | null = null): Promise<LapScene> {
     const debug = new URLSearchParams(location.search).has("perf") || (window as Window & { __lap3dDebug?: boolean }).__lap3dDebug === true;
     const mark = (stage: string) => { if (debug) performance.mark(`lap3d:${stage}`); };
     const detail = carDetail();
-    const [track, osm, photo, ground, skyline, treeAtlases] = await Promise.all([loadTrack(trackId), loadScenery(trackId), loadSurfaces(), loadCircuitGround(trackId), loadTrackSkyline(trackId), loadTreeAtlases(trackId)]);
+    const [track, osm, photo, ground, skyline, treeAtlases, nearTrees, canopy, paint] = await Promise.all([loadTrack(trackId), loadScenery(trackId), loadSurfaces(), loadCircuitGround(trackId), loadTrackSkyline(trackId), loadTreeAtlases(trackId), detail === "full" ? loadNearTrees(trackId) : undefined, loadCanopy(trackId), loadPaint(trackId)]);
+    const groundMap = await loadGroundMap(trackId, ground, detail === "lite");
     mark("assets-ready");
     // the Ardennes on a grey day: a dry lap under a real photographed overcast sky (?sky=clear in the dev pages to compare)
     const skyParam = new URLSearchParams(location.search).get("sky");
     const overcast = condition !== "wet" && hour < NIGHT_FROM && (skyParam ? skyParam === "overcast" : OVERCAST_CIRCUITS.has(trackId));
-    const scene = new LapScene(canvas, detail, condition === "wet", hour, overcast);
+    const street = CATALOG.find((c) => c.id === trackId)?.style === "street";
+    const scene = new LapScene(canvas, detail, condition === "wet", hour, overcast, street, SUN_TURN[trackId], HARBOURS.has(trackId));
     if (overcast) await scene.photoSky();
     mark("renderer-ready");
-    const street = CATALOG.find((c) => c.id === trackId)?.style === "street";
-    const world = await buildCircuitWorld(track, ground, osm, photo, { wet: condition === "wet", street, detail, treeAtlases, city: CITY_CIRCUITS.has(trackId), night: scene.night, look: TRACK_LOOKS[trackId] });
+    // the car first: its model comes in and unpacks while the world is being built
+    // on a wet day the car is on full wets (the blue band)
+    const look = { ...DEFAULT_LOOK, ...(mine ? lookOf(mine) : {}) };
+    const wets = { tyre: "wet", band: "#2f8be6" } as const;
+    scene.car = buildCarF1(detail, condition === "wet" ? { ...look, tyreBand: wets.band, parts: { ...DEFAULT_PARTS, ...mine?.parts, ...wets } } : look);
+    // by day the lacquer mirrors the sky and its colour runs deep, as on a real car
+    if (!scene.night) scene.car.setGloss(scene.wet || scene.overcast ? 1.4 : detail === "full" ? 1.3 : 1, scene.wet || scene.overcast ? 0.1 : 0.42);
+    scene.car.setMarks();
+    scene.scene.add(scene.car.car);
+    scene.disposables.push(scene.car);
+    scene.car.ready.catch(() => {}); // (awaited below, where a failure is dealt with)
+    const world = await buildCircuitWorld(track, ground, osm, photo, { wet: condition === "wet", street, detail, treeAtlases, nearTrees, canopy, paint, groundMap, city: CITY_CIRCUITS.has(trackId), night: scene.night, look: TRACK_LOOKS[trackId], sun: scene.night || overcast || condition === "wet" ? undefined : scene.sunDir });
     mark("world-ready");
     scene.scene.add(world.group);
     // this circuit's ground, kept: the corner view sets the shared one to its own corner when it opens
     scene.ground = currentGround();
     scene.disposables.push(world, photo);
+    if (groundMap) scene.disposables.push(groundMap);
     scene.stands = world.stands;
     scene.barriers = world.barriers;
     {
       const cl = track.centerline;
       const half = track.widthMeters / 2;
+      scene.road = { cl: cl as [number, number][], half };
       scene.wallNear = Float32Array.from(cl, ([x, y], i) => {
         const gap = Math.min(...world.barriers.map((line) => Math.hypot(line[i][0] - x, line[i][1] - y))) - half;
         return THREE.MathUtils.clamp(1 - (gap - 1.5) / 10, 0, 1);
       });
     }
+    scene.tunnelAt = world.tunnel;
+    if (world.tunnel.some((v) => v > 0)) {
+      const covered = (track.centerline as [number, number][]).filter((_, i) => world.tunnel[i] > 0);
+      scene.roofAt = (p) => THREE.MathUtils.clamp((14 - Math.min(...covered.map(([x, y]) => Math.hypot(x - p.x, y + p.z)))) / 6, 0, 1);
+      scene.lamps = new THREE.PointLight("#fff0d8", 0, 45, 1.3);
+      scene.scene.add(scene.lamps);
+      try {
+        const hdr = await new HDRLoader().loadAsync(tunnelHdrUrl);
+        hdr.mapping = THREE.EquirectangularReflectionMapping;
+        const pmrem = new THREE.PMREMGenerator(scene.renderer);
+        // through a scene, as the sky's is made, so both come out the same size: another size rebuilt every shader at the
+        // tunnel's mouth, 0.7 s of a frozen lap on a phone
+        const walls = new THREE.Scene();
+        walls.background = hdr;
+        scene.tunnelEnv = pmrem.fromScene(walls).texture;
+        pmrem.dispose();
+        hdr.dispose();
+        scene.disposables.push(scene.tunnelEnv);
+      } catch {
+        // the sky's light stays, dimmed
+      }
+    }
     scene.worldUpdate = world.update;
+    if (detail === "full") {
+      const { x, y, h } = world.line;
+      scene.far = new FarShadows(x.map((v, i) => new THREE.Vector3(v, h[i], -y[i])), scene.sunDir, scene.night || condition === "wet" ? 0 : overcast ? 0.7 : 0.68);
+      scene.around = new Surroundings();
+      scene.scene.add(scene.far.light, scene.far.light.target);
+      scene.disposables.push(scene.far, scene.around);
+    }
+    // (after the far one: the shader knows them by their order)
+    scene.near = new NearShadows(scene.sun, scene.sunDir, detail === "full" ? 1024 : 512);
+    scene.scene.add(scene.near.light, scene.near.light.target);
+    scene.disposables.push(scene.near);
     if (trackId === "yas-marina") {
       const hotel = buildYasHotel(scene.ground, track.centerline as [number, number][], scene.night);
       scene.scene.add(hotel.group);
       scene.disposables.push(hotel);
       const before = scene.worldUpdate;
-      scene.worldUpdate = (t: number) => {
-        before?.(t);
+      scene.worldUpdate = (t, camera) => {
+        before?.(t, camera);
         hotel.update(t);
       };
     }
+    if (trackId === "las-vegas") {
+      const sphere = buildVegasSphere(scene.ground, scene.night);
+      const monorail = buildVegasMonorail(scene.ground, (x, y) => Math.min(...track.centerline.map(([a, b]) => Math.hypot(a - x, b - y))), scene.night);
+      scene.scene.add(sphere.group, monorail.group);
+      scene.disposables.push(sphere, monorail);
+      const before = scene.worldUpdate;
+      scene.worldUpdate = (t, camera) => {
+        before?.(t, camera);
+        sphere.update(t);
+        monorail.update(t);
+      };
+    }
     if (scene.night) {
-      const lights = buildFloodlights(track.centerline as [number, number][], track.lengthMeters, scene.ground);
+      const lights = buildFloodlights(track.centerline as [number, number][], track.lengthMeters, scene.ground, detail === "full");
       scene.scene.add(lights.group);
       scene.disposables.push(lights);
     }
     if (skyline) {
-      const hills = buildSkyline(skyline, { wet: false, horizon: `#${scene.sky.horizon.getHexString()}`, sunDir: scene.sunDir });
+      const hills = buildSkyline(skyline, { wet: false, horizon: `#${scene.sky.horizon.getHexString()}`, sunDir: scene.sunDir, relief: true, night: scene.night });
       hills.group.scale.setScalar(2.6);
       scene.hills = hills.group;
       scene.scene.add(hills.group);
@@ -200,6 +296,12 @@ export class LapScene {
       }
       return { p, box: [x0, y0, x1, y1] as const };
     });
+    for (const t of world.trees) {
+      const key = `${Math.floor(t.x / 16)},${Math.floor(t.z / 16)}`;
+      const cell = scene.crowns.get(key);
+      if (cell) cell.push(t);
+      else scene.crowns.set(key, [t]);
+    }
     const inBuilding = (x: number, y: number) =>
       blocks.some((p) => {
         let hit = false;
@@ -223,16 +325,13 @@ export class LapScene {
         if (!clear(-side)) continue;
         side = -side;
       }
-      const x = cl[k][0] + (-dy / d) * 26 * side;
-      const y = cl[k][1] + (dx / d) * 26 * side;
+      // 26 m from the track, or closer where that's in a tree or its leaves would hang in front of the lens
+      const spot = (r: number): [number, number] => [cl[k][0] + (-dy / d) * r * side, cl[k][1] + (dx / d) * r * side];
+      const [x, y] = spot([26, 21, 16, 12].find((r) => !scene.inTree(...spot(r), -Infinity, 3)) ?? 12);
       // nor by a grandstand, whose roof would fill the shot
       if (scene.stands.some((st) => Math.hypot(st.x - x, -st.z - y) < 55)) continue;
       scene.tvCams.push(new THREE.Vector3(x, scene.ground(x, y) + 9, -y));
     }
-    // on a wet day the car is on full wets (the blue band)
-    scene.car = buildCarF1(detail, { ...DEFAULT_LOOK, ...(look ?? {}), ...(condition === "wet" ? { tyreBand: "#2f8be6" } : {}) });
-    scene.scene.add(scene.car.car);
-    scene.disposables.push(scene.car);
     await scene.car.ready;
     mark("car-ready");
     return scene;
@@ -254,13 +353,18 @@ export class LapScene {
     this.scene.add(o);
   }
 
-  private worldUpdate: ((t: number) => void) | null = null;
+  private worldUpdate: ((t: number, camera: THREE.PerspectiveCamera) => void) | null = null;
   private dashAt = -1;
   private dashGear = 0;
+  private lean = 0;
+  private shutter = 0.16;
+  private fast = 0;
+  /** top speed in each gear (m/s), as the lap's sound has them */
+  private readonly gears = ENGINE_SPECS[engineOf(loadGarage())].gears.map((k) => k / 3.6);
   /** Same one-based gear shown on the steering wheel. */
   get wheelGear() { return this.dashGear + 1; }
   /** Same 0–1 rev fraction used by the steering wheel's lights. */
-  get wheelRevs() { return Math.min(1, Math.max(0, (this.telemetry.v / GEAR_TOP[this.dashGear]))); }
+  get wheelRevs() { return Math.min(1, Math.max(0, (this.telemetry.v / this.gears[this.dashGear]))); }
   private ers = 0.9;
   private readonly fx = new LapEffects();
   private haze: HeatHazeEffect | null = null;
@@ -305,6 +409,18 @@ export class LapScene {
     return this.ray.intersectObjects(this.rayList, false).length === 0;
   }
 
+  /** the trees' crowns by 16 m squares */
+  private readonly crowns = new Map<string, { x: number; z: number; r: number; top: number }[]>();
+  /** in a tree, or `near` metres from one, at (x, y), track metres, `h` up (at any height by default) */
+  private inTree(x: number, y: number, h = -Infinity, near = 0) {
+    const i = Math.floor(x / 16);
+    const j = Math.floor(-y / 16);
+    for (let a = i - 1; a <= i + 1; a++)
+      for (let b = j - 1; b <= j + 1; b++)
+        for (const t of this.crowns.get(`${a},${b}`) ?? []) if (h < t.top && Math.hypot(t.x - x, t.z + y) < t.r + near) return true;
+    return false;
+  }
+
   private sightClear(c: THREE.Vector3, p: THREE.Vector3) {
     // every 2 m along the line (a stand's footprint can be narrow), a stand's roof reaching a few metres past it
     const n = Math.max(8, Math.ceil(c.distanceTo(p) / 2));
@@ -314,6 +430,7 @@ export class LapScene {
       const y = -(c.z + (p.z - c.z) * t);
       // the hillside in between (Monaco's cliffs, Spa's valley sides) hides the car as well as a building
       if (this.ground(x, y) > c.y + (p.y + 0.6 - c.y) * t - 0.5) return false;
+      if (this.inTree(x, y, c.y + (p.y + 0.6 - c.y) * t)) return false;
       for (const { p: poly, box } of this.blocks) {
         if (x < box[0] - 4 || x > box[2] + 4 || y < box[1] - 4 || y > box[3] + 4) continue;
         let hit = false;
@@ -354,7 +471,7 @@ export class LapScene {
     }
   }
 
-  private constructor(canvas: HTMLCanvasElement, detail: "full" | "lite", private readonly wet = false, hour = 16.8, private readonly overcast = false) {
+  private constructor(canvas: HTMLCanvasElement, detail: "full" | "lite", private readonly wet = false, hour = 16.8, private readonly overcast = false, street = false, turn = 0, harbour = false) {
     addEventListener("pagehide", this.onHide);
     // the sun at this hour of a summer's day in the Ardennes: high at midday, low and golden in the evening, moving
     // round from the south-east to the west
@@ -362,54 +479,82 @@ export class LapScene {
     const sun = sunAt(hour);
     // at night the scene's one shadow-casting light is the floodlights: high overhead, cold white, a little off vertical
     this.sunElevation = this.night ? 72 : sun.elevation;
-    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - this.sunElevation), THREE.MathUtils.degToRad(this.night ? 160 : sun.azimuth));
+    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - this.sunElevation), THREE.MathUtils.degToRad(this.night ? 160 : sun.azimuth + turn));
     this.sunTint = this.night ? new THREE.Color("#eef3ff") : sun.tint;
     // no canvas antialiasing: every frame goes through the post chain, whose SMAA does it (the canvas's own MSAA was
     // paid for at full resolution and thrown away)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    // asking each shader for its errors waits for the GPU: only while developing
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, detail === "full" ? 2 : 1.5));
     this.adapt.max = this.adapt.ratio = this.renderer.getPixelRatio();
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.toneMappingExposure = 0.82;
+    this.renderer.toneMappingExposure = wet ? 0.98 : this.night ? 0.95 : overcast ? 0.98 : 0.88;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     if (this.night) {
       this.sky = buildNightSky(this.renderer, wet);
-    } else this.sky = buildDaySky(this.renderer, this.sunDir, { overcast: wet || overcast, horizon: wet || overcast ? undefined : sun.horizon });
+    } else this.sky = buildDaySky(this.renderer, this.sunDir, { overcast: wet || overcast, horizon: wet || overcast ? undefined : sun.horizon, street });
     this.scene.add(this.sky.group);
     this.disposables.push(this.sky);
     // in the rain the air is thick with spray and drizzle: the far side of the circuit greys out; at night the dark
     // closes in sooner
+    // in a town by the sea the haze starts at the end of the street, and takes the hard edge off the far blocks' windows
     // under an overcast sky the hills fade into a grey haze the colour of the cloud base at the horizon
-    this.scene.fog = overcast ? new THREE.Fog("#8a8784", 220, 3400) : new THREE.Fog(this.sky.horizon, wet ? 60 : this.night ? 200 : 260, wet ? 1500 : this.night ? 2600 : 5200);
+    this.scene.fog = overcast ? new THREE.Fog("#a3a4a3", 90, 2300) : new THREE.Fog(this.sky.horizon, wet ? 60 : this.night ? 200 : street ? 90 : 260, wet ? 1500 : this.night ? 2600 : street ? 2400 : 5200);
     this.scene.environment = this.sky.environment;
-    this.scene.environmentIntensity = this.night ? 0.6 : wet ? 0.5 : overcast ? 0.7 : 0.42;
-    this.scene.add(
-      this.night
-        ? new THREE.HemisphereLight("#3a4a6a", "#14161a", wet ? 0.9 : 0.7)
-        : wet || overcast
-          ? new THREE.HemisphereLight("#c9cfd5", "#4a5046", overcast ? 1.8 : 2.1)
-          : new THREE.HemisphereLight(sun.skyLight, "#55603f", 1.1 * sun.fill),
-    );
+    // a clear dry day: the sun does the work and the sky's fill stays low, so shadows are deep and white walls
+    // keep their shade instead of burning out
+    const clear = !this.night && !wet && !overcast;
+    this.scene.environmentIntensity = this.night ? 0.6 : wet ? 0.5 : overcast ? 0.7 : street ? 0.42 : 0.28;
+    this.hemi = this.night
+      ? new THREE.HemisphereLight("#55627c", "#4a443c", wet ? 1.1 : 1.5)
+      : wet || overcast
+        ? new THREE.HemisphereLight("#c9cfd5", "#4a5046", overcast ? 1.15 : 2.1)
+        : new THREE.HemisphereLight(new THREE.Color(sun.skyLight).lerp(new THREE.Color("#e6e0d4"), 0.8), // (between buildings the pale streets and fronts throw the light back into the shade)
+          street ? "#8c867c" : "#5d6050", (street ? 1.45 : 0.55) * sun.fill);
+    this.scene.add(this.hemi);
+    this.lightBase = { hemi: this.hemi.intensity, env: this.scene.environmentIntensity };
     // under rain clouds the sun is weak and its shadows faint; the floodlights are as strong in the rain as in the dry
-    // a grey day: the sun a soft, weak light from above, its shadows faint
-    this.sun = new THREE.DirectionalLight(this.night ? this.sunTint : wet || overcast ? "#e4e8ec" : sun.tint, this.night ? 2.6 : wet ? 0.5 : overcast ? 0.85 : sun.intensity);
+    // a grey day: the sun comes through a thin place in the clouds, warm and weak, with soft shadows
+    this.sun = new THREE.DirectionalLight(this.night ? this.sunTint : wet ? "#e4e8ec" : overcast ? "#f4f0e6" : sun.tint, this.night ? 3.3 : wet ? 0.5 : overcast ? 2.8 : sun.intensity * (street ? 1.1 : 1.27));
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(detail === "full" ? 4096 : 1024, detail === "full" ? 4096 : 1024);
-    Object.assign(this.sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 800 });
+    this.sun.shadow.mapSize.setScalar(detail === "full" ? 4096 : 1536);
+    // (phones have no far map to take over at the edge)
+    const reach = detail === "full" ? 60 : 72;
+    Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 800 });
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.04;
     this.scene.add(this.sun, this.sun.target);
-    // post: motion blur on computers, the grade everywhere
+    // post: motion blur and the grade everywhere, the rest on computers
     const composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType });
     composer.addPass(new RenderPass(this.scene, this.camera));
     if (detail === "full") {
+      // the harbour mirrors its quays, its yachts and the town
+      if (!wet && harbour) composer.addPass(new EffectPass(this.camera, new WetRoadEffect(this.camera)));
+      // contact shadows: under the car and the barriers, in the corners of the buildings and the stands
+      // (not in the rain, whose flat light has none; and what's see-through is ignored: minding it costs 4 ms a frame)
+      if (!wet) {
+        const ao = new N8AOPostPass(this.scene, this.camera);
+        ao.setQualityMode("Low");
+        Object.assign(ao.configuration, { aoRadius: 2.2, distanceFalloff: 1, intensity: 2.4, halfRes: true, transparencyAware: false });
+        composer.addPass(ao);
+        this.ao = ao;
+      }
       // a grey day reads crisper, as on a broadcast camera: a shorter shutter
-      this.blur = new MotionBlurEffect(this.camera, { shutter: overcast ? 0.21 : 0.44 });
+      if (wet) composer.addPass(new EffectPass(this.camera, new WetRoadEffect(this.camera)));
+      // (shorter still in the rain, whose drops a long one breaks up into ladders)
+      this.shutter = wet ? 0.14 : overcast ? 0.22 : 0.24;
+      this.blur = new MotionBlurEffect(this.camera, { scatter: true });
       composer.addPass(new EffectPass(this.camera, this.blur));
       this.haze = new HeatHazeEffect();
       composer.addPass(new EffectPass(this.camera, this.haze));
+    } else if (!wet) {
+      // a phone draws fewer steps of it; without any, speed was only the lens opening and closing, a zoom
+      this.shutter = 0.24;
+      this.blur = new MotionBlurEffect(this.camera, { scatter: true, taps: 6 });
+      composer.addPass(new EffectPass(this.camera, this.blur));
     }
     this.scene.add(this.fx.group);
     if (wet) {
@@ -422,7 +567,8 @@ export class LapScene {
     // a low sun in the lens flares (computers only; never in the rain)
     if (detail === "full" && !wet && !overcast && !this.night) {
       this.flare = new LensFlareEffect();
-      composer.addPass(new EffectPass(this.camera, this.flare));
+      this.air = new SunAirEffect();
+      composer.addPass(new EffectPass(this.camera, this.air, this.flare));
     }
     composer.addPass(
       new EffectPass(
@@ -432,8 +578,9 @@ export class LapScene {
         ...(detail === "full" ? [new BloomEffect({ luminanceThreshold: 4.5, luminanceSmoothing: 0.5, intensity: 0.45, mipmapBlur: true, radius: 0.55 })] : []),
         new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
         // a grey day keeps its colour: the greens of the woods and the paint stay strong under the flat light
-        new HueSaturationEffect({ saturation: overcast ? 0.04 : -0.14 }),
-        new BrightnessContrastEffect({ brightness: 0.02, contrast: -0.04 }),
+        new HueSaturationEffect({ saturation: overcast ? -0.04 : clear ? -0.22 : -0.14 }),
+        new BrightnessContrastEffect(clear ? { brightness: 0.015, contrast: street ? 0.07 : 0.1 } : { brightness: 0.02, contrast: overcast ? 0.06 : -0.04 }),
+        new FilmEffect(clear ? 1 : this.night ? 0.7 : 0.45, detail === "full" ? 0.05 : 0),
         new VignetteEffect({ offset: 0.35, darkness: 0.35 }),
       ),
     );
@@ -535,6 +682,12 @@ export class LapScene {
     await Promise.all([this.car.ready, ghost?.ready]);
     mark("cars-ready");
     const wasGhost = ghost?.car.visible ?? false;
+    // the lap, and with it the line on the road, comes later: a stand-in, kept hidden after, holds its shader ready
+    const standIn = this.line ? null : buildRaceLine({ x: [0, 1, 2, 3, 4], y: [0, 0, 0, 0, 0], s: [0, 2, 4, 6, 8], v: [50, 50, 50, 50, 50] }, this.ground);
+    if (standIn) {
+      this.scene.add(standIn.mesh);
+      this.disposables.push(standIn);
+    }
     if (ghost) ghost.car.visible = true;
     // the scene is drawn into the composer's buffer, not the screen, and three.js builds other shader variants for that:
     // compile and pre-draw there, or the first composed frame rebuilds every material at once
@@ -553,12 +706,17 @@ export class LapScene {
         // a shader material keeps its textures in its uniforms (the tree impostors' atlases: over half a second at once)
         for (const v of [...Object.values(mat), ...Object.values((mat as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u.value)]) if (v instanceof THREE.Texture && !seen.has(v)) seen.add(v);
     });
-    let uploaded = 0;
+    // Doing it all in one task makes the setup map unresponsive; but a pause costs some 5 ms, and a scene has over a
+    // thousand parts: only when a frame's worth of work is done.
+    let since = performance.now();
+    const breathe = async () => {
+      if (performance.now() - since < 12) return;
+      await yieldToPlayer();
+      since = performance.now();
+    };
     for (const tex of seen) {
       this.renderer.initTexture(tex);
-      // Uploading many textures in one task makes the setup map unresponsive.
-      void ++uploaded;
-      await yieldToPlayer();
+      await breathe();
     }
     mark("textures-ready");
     // the first draw uploads every mesh and builds the shadow shaders, about a second in one task on a laptop: draw the
@@ -567,19 +725,83 @@ export class LapScene {
     const split = (list: THREE.Object3D[]) => list.flatMap((o) => (o.type === "Group" && o.children.length ? o.children : [o])).filter((o) => o.visible && !(o as THREE.Light).isLight);
     const parts = split(split(this.scene.children));
     for (const o of parts) o.visible = false;
+    this.far?.draw(this.renderer, this.scene, [], true);
+    // out of sight of the start too, and every level of detail: what waits for its place in the lap is uploaded there,
+    // mid-corner, and a phone dropped to half its frames
+    const culled: THREE.Object3D[] = [];
+    const hidden: THREE.Object3D[] = [];
+    const lods: THREE.LOD[] = [];
+    this.scene.traverse((o) => {
+      if (o.frustumCulled) culled.push(o);
+      if (!(o instanceof THREE.LOD) || !o.autoUpdate) return;
+      lods.push(o);
+      for (const l of o.levels) if (!l.object.visible) hidden.push(l.object);
+    });
+    for (const o of culled) o.frustumCulled = false;
+    for (const o of lods) o.autoUpdate = false;
+    for (const o of hidden) o.visible = true;
+    // nothing moves meanwhile: placing the whole scene once is enough
+    this.scene.updateMatrixWorld();
+    this.scene.matrixWorldAutoUpdate = false;
     for (const o of parts) {
       o.visible = true;
       this.renderer.setRenderTarget(this.composer?.inputBuffer ?? null);
       this.renderer.render(this.scene, this.camera);
-      await yieldToPlayer();
+      // (each part on its own: what is ready isn't drawn again with every one that follows)
+      o.visible = false;
+      await breathe();
     }
+    this.scene.matrixWorldAutoUpdate = true;
+    for (const o of culled) o.frustumCulled = true;
+    for (const o of lods) o.autoUpdate = true;
+    for (const o of hidden) o.visible = false;
+    for (const o of parts) o.visible = true;
+    this.far?.draw(this.renderer, this.scene, this.allCars());
+    warmShadows(this.renderer, this.scene, this.sun);
+    this.near?.update(this.renderer, this.scene, this.car.car);
+    await yieldToPlayer();
+    this.around?.update(this.renderer, this.scene, this.car.car, true);
+    await yieldToPlayer();
+    // the mirrors with a picture in them, as from the cockpit
+    const mode = this.cameraMode;
+    this.cameraMode = "cockpit";
+    this.updateMirror();
+    this.renderer.setRenderTarget(this.composer?.inputBuffer ?? null);
+    await this.renderer.compileAsync(this.car.car, this.camera, this.scene);
+    this.cameraMode = mode;
+    this.updateMirror();
     this.renderer.setRenderTarget(null);
     this.composer?.render(0.016);
+    await this.gpuIdle();
     mark("first-render-done");
+    if (standIn) standIn.mesh.visible = false;
     if (ghost) ghost.car.visible = wasGhost;
   }
 
+  /** all of that work done on the GPU too, not only handed to it: a phone still at it drops the lap's first frames */
+  private async gpuIdle() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!done) return;
+    gl.flush();
+    // (3 s at most: a lost context never answers)
+    for (const from = performance.now(); performance.now() - from < 3000 && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED; ) await new Promise((r) => setTimeout(r, 8));
+    gl.deleteSync(done);
+  }
+
   /** the player's race number on the car (null: none) */
+  /** Another car on the circuit, solid, put wherever it's told (track metres). It takes the light model: it is seen from outside. */
+  async addCar(look: { paint: string; paint2: string; accent: string }): Promise<(x: number, y: number, heading: number, v: number) => void> {
+    const g = buildCarF1("lite", look);
+    this.disposables.push(g);
+    await g.ready;
+    this.scene.add(g.car);
+    return (x, y, heading, v) => {
+      const flat = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
+      this.poseCar(g, new THREE.Vector3(x, this.ground(x, y) + 0.03, -y), flat, 0, v, 0, true);
+    };
+  }
+
   setCarNumber(n: number | null) {
     this.car.setNumber(n);
   }
@@ -588,20 +810,46 @@ export class LapScene {
     if (mode === this.cameraMode) return;
     this.cameraMode = mode;
     this.tvAt = -1;
+    this.snap = true;
+    this.dashAt = -1;
     this.blur?.reset();
+  }
+
+  /** a camera of its own, in place of the car's (The Speed Detective); null: back to the car's */
+  shot: { eye: THREE.Vector3; at: THREE.Vector3; fov: number } | null = null;
+  /** where a place is in the picture (0..1 across and down); null when it's behind the camera */
+  onScreen(p: THREE.Vector3): [number, number] | null {
+    const v = p.clone().project(this.camera);
+    return v.z > 1 ? null : [(v.x + 1) / 2, (1 - v.y) / 2];
+  }
+
+  /** the next frame is a cut to another moment of the lap, not the car moving there */
+  cut() {
+    this.lastT = -1;
+  }
+
+  /** the camera's boom takes up its place at once (just switched to: with the lap paused it would never ease there) */
+  private snap = false;
+
+  /** the height of the bodywork on the car's centreline, z metres from its origin (its own frame), measured once */
+  private noseTop: number | null = null;
+  private bodyTop(z: number) {
+    const m = this.car.car.matrixWorld;
+    const from = new THREE.Vector3(0, 2, z).applyMatrix4(m);
+    this.ray.set(from, new THREE.Vector3(0, 0, z).applyMatrix4(m).sub(from).normalize());
+    this.ray.far = 2;
+    this.ray.camera = this.camera; // the lights' glows are sprites, which ask for one
+    const hit = this.ray.intersectObject(this.car.car, true)[0];
+    return hit ? 2 - hit.distance : 0.6;
   }
 
   get cameraName(): LapCamera {
     return this.cameraMode;
   }
 
-  /**
-   * Resolution that follows the frame rate: below about 52 fps for a second it steps down (a quarter of the screen's
-   * pixel ratio at a time, to 1), and back up after sustained near-60 fps. A browser saving battery runs the page at 30
-   * fps whatever is drawn: still at a steady 30 at the lowest resolution, it's that, so the resolution climbs
-   * back, up to where a frame no longer fits in 30 fps.
-   */
-  private adapt = { max: 1, ratio: 1, ema: 16.7, last: 0, slowFor: 0, fastFor: 0, capped: false };
+  private adapt = newPace();
+  /** the contact shadows: the dearest of the finishing touches, left out where even the lowest usual resolution is too slow */
+  private ao: N8AOPostPass | null = null;
   /** off for recordings, which draw their frames slowly one by one */
   adaptive = true;
   private adaptResolution() {
@@ -610,24 +858,9 @@ export class LapScene {
     const now = performance.now();
     const ms = a.last ? Math.min(100, now - a.last) : 16.7;
     a.last = now;
-    a.ema += (ms - a.ema) * 0.1;
-    a.slowFor = a.ema > (a.capped ? 38 : 19) ? a.slowFor + ms : 0;
-    // A 60 Hz screen reports ~16.7 ms between frames, so a 13 ms recovery
-    // threshold could never restore full resolution on those devices.
-    a.fastFor = a.ema < (a.capped ? 36 : 17.2) ? a.fastFor + ms : 0;
-    let next = a.ratio;
-    // far too slow: straight to the lowest, not a step a second
-    if (a.slowFor > 1000 && a.ratio > 1) {
-      next = a.ema > 60 ? 1 : Math.max(1, a.ratio - 0.25);
-      if (a.capped) a.max = next;
-    } else if (a.slowFor > 1000 && !a.capped && a.ema > 31 && a.ema < 36) {
-      a.capped = true;
-      next = Math.min(a.max, a.ratio + 0.25);
-    } else if (a.fastFor > (a.capped ? 2000 : 4000) && a.ratio < a.max) next = Math.min(a.max, a.ratio + 0.25);
-    if (next === a.ratio) return;
-    a.ratio = next;
-    a.slowFor = a.fastFor = 0;
-    this.renderer.setPixelRatio(next);
+    if (!pace(a, ms)) return;
+    this.renderer.setPixelRatio(a.ratio);
+    if (this.ao) this.ao.enabled = a.ratio >= 1;
     this.resize(this.size.w, this.size.h);
   }
 
@@ -683,7 +916,9 @@ export class LapScene {
     for (const [a, l] of patches) {
       const x = p.x + flat.x * a + right.x * l;
       const z = p.z + flat.z * a + right.z * l;
-      const h = this.ground(x, -z) + 0.03;
+      // (on a bridge the ground is the road below)
+      const g = this.ground(x, -z) + 0.03;
+      const h = p.y - g > 1.2 ? p.y : g;
       sum += h;
       if (a > 0) (hf += h), nf++;
       else (hr += h), nr++;
@@ -758,6 +993,7 @@ export class LapScene {
       spot: d,
       tMs,
       wall: this.wallNear ? this.wallNear[Math.min(this.wallNear.length - 1, Math.max(0, Math.round(((d % path.length) + path.length) % path.length / path.length * this.wallNear.length)))] : 0,
+      tunnel: this.tunnelAt ? this.tunnelAt[Math.min(this.tunnelAt.length - 1, Math.max(0, Math.round(((d % path.length) + path.length) % path.length / path.length * this.tunnelAt.length)))] : 0,
       racing: tMs > 0 && tMs < path.lapMs,
       lapMs: Math.max(0, Math.min(tMs, path.lapMs)),
       deltaMs: ghostMs != null && tMs > 500 ? path.timeAt(d) - ghostMs : null,
@@ -813,7 +1049,7 @@ export class LapScene {
     aero: boolean;
     /** the bend the car is about to turn into, where on the lap it is (m), and the clock (ms) */
     turn: number; spot: number; tMs: number;
-    wall: number; racing: boolean; lapMs: number; deltaMs: number | null;
+    wall: number; tunnel?: number; racing: boolean; lapMs: number; deltaMs: number | null;
     shake?: number;
     /** keep a wide view across on an upright phone, so the corner is seen coming */
     wide?: boolean;
@@ -859,26 +1095,37 @@ export class LapScene {
     this.car.setAero(this.att.aero);
     this.car.setDriverVisible(this.cameraMode !== "cockpit");
     // the camera
-    if (this.cameraMode === "chase") {
-      const k = jumped ? 1 : 1 - Math.pow(1 - 0.22, dt * 60);
-      if (jumped) {
+    const snap = jumped || this.snap;
+    this.snap = false;
+    // how fast it feels, for the cameras: it follows the speed over about a second, so a stab of the brakes is no zoom
+    this.fast = snap ? rush(v) : this.fast + (rush(v) - this.fast) * (1 - Math.pow(0.975, dt * 60));
+    const fast = this.fast;
+    if (this.shot) {
+      this.camera.position.copy(this.shot.eye);
+      this.camera.lookAt(this.shot.at);
+      this.camera.fov = this.shot.fov;
+      this.camera.near = 0.3;
+    } else if (this.cameraMode === "chase") {
+      const k = snap ? 1 : 1 - Math.pow(1 - 0.22, dt * 60);
+      if (snap) {
         this.boomDir.copy(flat);
         this.boomPitch = pitch;
       } else {
         this.boomDir.lerp(flat, k).normalize();
         this.boomPitch += (pitch - this.boomPitch) * k;
       }
-      // low and close, as in the F1 games, with the lens opening up with the speed: at a fixed narrow lens from
-      // higher up, 300 km/h looked like 30 (no shake: the car read as trembling)
-      const fast = THREE.MathUtils.clamp(v / 90, 0, 1);
+      // low and close, as in the arcade racers, on a wide lens that hardly moves: opened and closed with every corner it
+      // read as a zoom. The camera sinks towards the road as the speed builds, and the road and the barriers stream by
+      // (no shake: the car read as trembling)
       // the camera lags the car: it drops back as the car pulls away and closes in under braking
-      const lagTo = THREE.MathUtils.clamp((along / 9.81) * 0.5, -0.45, 0.4);
-      this.lag = jumped ? lagTo : this.lag + (lagTo - this.lag) * (1 - Math.pow(0.9, dt * 60));
-      const boom = 5.3 - 0.4 * fast + this.lag;
+      const lagTo = THREE.MathUtils.clamp((along / 9.81) * 0.3, -0.25, 0.25);
+      this.lag = snap ? lagTo : this.lag + (lagTo - this.lag) * (1 - Math.pow(0.9, dt * 60));
+      // (closer on a wide screen, where the car was a small thing in the middle)
+      const boom = (this.camera.aspect > 1 ? 4.5 : 5) - 0.5 * fast + this.lag;
       const back = this.boomDir.clone().multiplyScalar(-boom * Math.cos(this.boomPitch)).setY(-boom * Math.sin(this.boomPitch));
-      this.camera.position.copy(p).add(back).add(new THREE.Vector3(0, this.line?.mesh.visible ? 1.95 : 1.25, 0)); // high enough to see the line over the car
-      this.camera.lookAt(p.clone().addScaledVector(this.boomDir, 9).add(new THREE.Vector3(0, 0.5 + 9 * Math.sin(this.boomPitch), 0)));
-      this.camera.fov = 64 + 12 * fast + 3.5 * this.att.aero;
+      this.camera.position.copy(p).add(back).add(new THREE.Vector3(0, (this.line?.mesh.visible ? 1.9 : 1.6) - 0.45 * fast, 0)); // over the rear wing: the engine cover and the sidepods show (higher still to see the line over the car)
+      this.camera.lookAt(p.clone().addScaledVector(this.boomDir, 9).add(new THREE.Vector3(0, (this.camera.aspect > 1 ? -0.15 : 0.15) + 9 * Math.sin(this.boomPitch), 0)));
+      this.camera.fov = 72 + 7 * fast;
       this.camera.near = 0.3;
     } else if (this.cameraMode === "tcam") {
       // the T-cam over the airbox, as on the broadcasts: the helmet just below and ahead, the track beyond
@@ -886,7 +1133,7 @@ export class LapScene {
       this.car.car.updateMatrixWorld();
       this.camera.position.set(0, eye[1] + 0.02, eye[2]).applyMatrix4(this.car.car.matrixWorld);
       this.camera.lookAt(new THREE.Vector3(0, eye[1] - 0.55, eye[2] - 10).applyMatrix4(this.car.car.matrixWorld));
-      this.camera.fov = 64 + 10 * THREE.MathUtils.clamp(v / 90, 0, 1) + 3.5 * this.att.aero;
+      this.camera.fov = 71 + 6 * fast;
       this.camera.near = 0.08;
     } else if (this.cameraMode === "cockpit") {
       const eye = this.car.cameras.cockpit ?? [0, 0.74, -0.2];
@@ -894,8 +1141,39 @@ export class LapScene {
       this.camera.position.set(eye[0], eye[1], eye[2]).applyMatrix4(this.car.car.matrixWorld);
       const look = new THREE.Vector3(eye[0], eye[1] - 0.15, eye[2] - 10).applyMatrix4(this.car.car.matrixWorld);
       this.camera.lookAt(look);
-      this.camera.fov = 70 + 8 * THREE.MathUtils.clamp(v / 90, 0, 1) + 3 * this.att.aero;
+      this.camera.fov = 75 + 5 * fast;
       this.camera.near = 0.05;
+    } else if (this.cameraMode === "nose" || this.cameraMode === "low" || this.cameraMode === "rear") {
+      this.car.car.updateMatrixWorld();
+      // the front axle (m ahead) and the front tyre's middle (m to the side): every car has its own
+      const [axle, track] = this.patchesOf(this.car)[0] ?? [1.7, 0.8];
+      const hoop = this.car.cameras.tcam ?? [0, 1.06, 0.16];
+      let eye: [number, number, number];
+      let at: [number, number, number];
+      if (this.cameraMode === "nose") {
+        // on the nose between the front wheels, the wing just below
+        eye = [0, (this.noseTop ??= this.bodyTop(-axle)) + 0.14, -axle];
+        at = [0, eye[1] - 0.9, -axle - 10];
+      } else if (this.cameraMode === "low") {
+        // off the sidepod, a hand above the road, the front tyre working in the corner of the picture
+        eye = [-Math.abs(track) - 0.42, 0.42, -axle + 1.55];
+        at = [-Math.abs(track) + 0.5, 0.3, -axle - 10];
+      } else {
+        // on the roll hoop, looking back over the engine cover and the rear wing
+        eye = [0, hoop[1] + 0.16, hoop[2] + 0.1];
+        at = [0, hoop[1] - 1.1, hoop[2] + 10];
+      }
+      this.camera.position.set(...eye).applyMatrix4(this.car.car.matrixWorld);
+      this.camera.lookAt(new THREE.Vector3(...at).applyMatrix4(this.car.car.matrixWorld));
+      this.camera.fov = 70 + 6 * fast;
+      this.camera.near = 0.05;
+    } else if (this.cameraMode === "aerial" && !((f.tunnel ?? 0) > 0)) {
+      // the helicopter, high behind the car, swinging round slowly after it (in the tunnel: the wall's camera, below)
+      this.boomDir.lerp(flat, snap ? 1 : 1 - Math.pow(0.96, dt * 60)).normalize();
+      this.camera.position.copy(p).addScaledVector(this.boomDir, -30).setY(p.y + 23);
+      this.camera.lookAt(p.clone().addScaledVector(this.boomDir, 10));
+      this.camera.fov = 40;
+      this.camera.near = 1;
     } else {
       // the nearest trackside camera ahead of the car, held until the car is past it
       let best = this.tvAt;
@@ -912,8 +1190,10 @@ export class LapScene {
         if (best !== this.tvAt) this.blur?.reset();
         this.tvAt = best;
       }
-      // no trackside camera sees the car here: a helicopter shot from behind and above instead of a blind one
-      const c = best >= 0 ? this.tvCams[best] : p.clone().addScaledVector(flat, -16).setY(p.y + 9);
+      // no trackside camera sees the car here: a helicopter shot from behind and above instead of a blind one; in a
+      // tunnel, the broadcast's camera on its wall, ahead and up by the ceiling
+      const side = new THREE.Vector3(-flat.z, 0, flat.x);
+      const c = (f.tunnel ?? 0) > 0 ? p.clone().addScaledVector(flat, 16).addScaledVector(side, 3.5).setY(p.y + 4.6) : best >= 0 ? this.tvCams[best] : p.clone().addScaledVector(flat, -16).setY(p.y + 9);
       this.camera.position.copy(c);
       this.camera.lookAt(p.clone().add(new THREE.Vector3(0, 0.6, 0)));
       // a long lens, framing the car about the same size whatever the distance
@@ -922,7 +1202,12 @@ export class LapScene {
     }
     // the camera alone (never the car) buzzes a little: above 250 km/h, as an onboard camera does on its mount, and in
     // the compressions; a few hundredths of a degree, never a shake
-    if (this.cameraMode !== "tv") {
+    if (!this.shot && this.cameraMode !== "tv" && this.cameraMode !== "aerial") {
+      // the camera leans into a bend with the g, and rolls slowly on a fast straight, about the middle of the picture:
+      // the horizon moves and the car doesn't
+      const lean = THREE.MathUtils.clamp(lateralG * 0.0075, -0.03, 0.03) + 0.0035 * rush(v) * (Math.sin(this.clock * 1.9) + 0.6 * Math.sin(this.clock * 3.1 + 1));
+      this.lean = snap ? lean : this.lean + (lean - this.lean) * (1 - Math.pow(0.93, dt * 60));
+      this.camera.rotateZ(this.lean);
       const buzz = THREE.MathUtils.clamp((v * 3.6 - 230) / 80, 0, 1) + THREE.MathUtils.clamp(Math.abs(vertical) - 0.3, 0, 1.5);
       const amp = (this.cameraMode === "chase" ? 0.0008 : 0.0012) * buzz;
       if (amp > 0) {
@@ -937,8 +1222,28 @@ export class LapScene {
       this.camera.position.y += f.shake * (Math.sin(c * 89 + 0.4) + 0.7 * Math.sin(c * 131 + 2.3));
     }
     // over a crest the camera behind could end up in the hillside
-    if (f.wide && this.cameraMode === "chase") this.camera.position.y = Math.max(this.camera.position.y, this.ground(this.camera.position.x, -this.camera.position.z) + 0.9);
-    if (f.wide) this.camera.fov = Math.max(this.camera.fov, Math.min(80, (Math.atan(Math.tan((74 * Math.PI) / 360) / this.camera.aspect) * 360) / Math.PI));
+    if (f.wide && !this.shot && this.cameraMode === "chase") this.camera.position.y = Math.max(this.camera.position.y, this.ground(this.camera.position.x, -this.camera.position.z) + 0.9);
+    // in a tunnel the sky's light is shut out: the inside reads dim under its lamps against the sunlit exit, as on the
+    // broadcast onboards
+    const darkTo = f.tunnel ?? 0;
+    this.dark = jumped ? darkTo : this.dark + (darkTo - this.dark) * (1 - Math.pow(0.9, dt * 60));
+    this.hemi.intensity = this.lightBase.hemi * (1 - 0.7 * this.dark);
+    if (this.lamps) {
+      // the pool of the lamps round the car (one light, carried along under the ceiling, instead of a hundred). Above
+      // and behind the car, not ahead of it: from there the carbon mirrored it into the camera behind like a headlight
+      // (on a wet road it would mirror too: there the tunnel's own light does more of the work)
+      this.lamps.intensity = (this.wet ? 9 : 140) * this.dark;
+      this.lamps.position.copy(p).addScaledVector(flat, -6).setY(p.y + 4.5);
+    }
+    const inside = !!this.tunnelEnv && this.dark > 0.5;
+    if (this.tunnelEnv) {
+      if (!inside && this.scene.environment === this.tunnelEnv) this.scene.environment = this.outsideEnv;
+      if (!inside) this.outsideEnv = this.scene.environment as THREE.Texture | null;
+      else this.scene.environment = this.tunnelEnv;
+    }
+    // the sky's light fades out to the mouth, then the tunnel's own takes over
+    this.scene.environmentIntensity = inside ? THREE.MathUtils.lerp(0.2 * this.lightBase.env, this.wet ? 1.5 : 0.9, (this.dark - 0.5) * 2) : this.lightBase.env * (1 - 0.8 * Math.min(1, this.dark * (this.tunnelEnv ? 2 : 1)));
+    if (f.wide && !this.shot) this.camera.fov = Math.max(this.camera.fov, Math.min(82 + 6 * fast, (Math.atan(Math.tan((74 * Math.PI) / 360) / this.camera.aspect) * 360) / Math.PI));
     this.camera.updateProjectionMatrix();
     if (jumped) this.blur?.reset();
 
@@ -951,19 +1256,19 @@ export class LapScene {
       vertical,
       decel,
       cameraDistance: this.camera.position.distanceTo(p),
-      onboard: this.cameraMode === "cockpit" || this.cameraMode === "tcam",
+      onboard: ONBOARD.includes(this.cameraMode),
       crowdNear: Math.max(0, 1 - nearest / 160),
       wallNear: f.wall,
       racing: f.racing,
     });
 
     this.sky.update(this.camera, this.clock);
-    this.rain?.update(this.camera, this.clock, this.size.w * this.renderer.getPixelRatio(), this.size.h * this.renderer.getPixelRatio());
-    this.worldUpdate?.(this.clock);
+    this.rain?.update(this.camera, this.clock, this.size.w * this.renderer.getPixelRatio(), this.size.h * this.renderer.getPixelRatio(), this.roofAt?.(this.camera.position) ?? 0);
+    this.worldUpdate?.(this.clock, this.camera);
     if (this.hills) this.hills.position.set(this.camera.position.x, this.hills.position.y, this.camera.position.z);
-    this.sun.target.position.copy(this.car.car.position);
-    this.sun.position.copy(this.car.car.position).addScaledVector(this.sunDir, 400);
     this.blur?.setCar(this.car.car);
+    // the shutter opens with the speed: sharp in a hairpin, streaking at the edges from 200 km/h on
+    if (this.blur) this.blur.shutter = this.shutter * (0.45 + 1.25 * rush(v));
     // sparks from the floor in compressions, a lock-up's smoke in some of the hardest stops, the exhaust's shimmer
     if (jumped) {
       this.fx.reset();
@@ -985,6 +1290,7 @@ export class LapScene {
       decel,
       velocity: flat.clone().multiplyScalar(v),
       turn: f.turn,
+      dust: this.wet ? 0 : this.dirt(p, f.spot),
       lockup: !this.wet && tMs > 0 && tMs < this.brakeZone.lockUntil,
       wet: this.wet,
     });
@@ -993,11 +1299,11 @@ export class LapScene {
     // The other steering-wheel readouts still refresh only a dozen times a second while in view.
     this.ers = THREE.MathUtils.clamp(this.ers + dt * (decel > 4 ? 0.09 : v > 60 && along > -1 ? -0.022 : 0), 0, 1);
     if (jumped) this.ers = 0.9;
-    const rpmIn = (g: number) => (v / GEAR_TOP[g]) * 12500;
+    const revs = (g: number) => v / this.gears[g];
     const previousGear = this.dashGear;
-    if (jumped) this.dashGear = Math.max(0, GEAR_TOP.findIndex((t) => v < t * 0.97));
-    if (rpmIn(this.dashGear) > 12100 && this.dashGear < 7) this.dashGear++;
-    else if (rpmIn(this.dashGear) < 8800 && this.dashGear > 0) this.dashGear--;
+    if (jumped) this.dashGear = Math.max(0, this.gears.findIndex((t) => v < t * 0.97));
+    if (revs(this.dashGear) > 0.968 && this.dashGear < this.gears.length - 1) this.dashGear++;
+    else if (revs(this.dashGear) < 0.704 && this.dashGear > 0) this.dashGear--;
     if ((this.cameraMode === "cockpit" || this.cameraMode === "tcam") && (jumped || this.dashGear !== previousGear || this.clock - this.dashAt > 0.08)) {
       this.dashAt = this.clock;
       this.car.setDash({
@@ -1009,8 +1315,57 @@ export class LapScene {
         ers: this.ers,
       });
     }
+    this.far?.draw(this.renderer, this.scene, this.allCars());
+    this.near?.update(this.renderer, this.scene, this.car.car);
+    if (this.around) {
+      this.around.update(this.renderer, this.scene, this.car.car, jumped);
+      this.car.setSurroundings(this.around.texture);
+    }
+    this.updateMirror();
     this.flare?.place(this.camera, this.sunDir, this.sunTint, THREE.MathUtils.clamp(1.25 - this.sunElevation / 40, 0.35, 1));
+    if (this.air && this.far) this.air.place(this.camera, this.far.light.shadow, this.sunDir, this.sunTint, (1 - this.dark) * THREE.MathUtils.clamp(1.35 - this.sunElevation / 50, 0.25, 1.1));
     this.composer?.render(dt);
+  }
+
+  /** how dirty the road is under the car: clean on the line, dusty from the last metre before the edge outwards */
+  private dirt(p: THREE.Vector3, spot: number) {
+    if (!this.road || !this.path) return 0;
+    const { cl, half } = this.road;
+    const at = Math.round((spot / this.path.length) * cl.length);
+    let away = Infinity;
+    for (let k = at - 25; k <= at + 25; k++) {
+      const [x, y] = cl[((k % cl.length) + cl.length) % cl.length];
+      away = Math.min(away, Math.hypot(x - p.x, y + p.z));
+    }
+    // (the outer wheels run 0.9 m from the car's middle)
+    return 0.05 + 0.95 * THREE.MathUtils.smoothstep(away + 0.9, half - 1.1, half + 0.5);
+  }
+
+  private allCars() {
+    return [this.car.car, ...(this.ghost ? [this.ghost.car] : []), ...this.rivals.map((r) => r.car.car)];
+  }
+
+  /** what's behind, for the mirrors: the road seen from the rear wing, every other frame, onboard and on computers only */
+  private updateMirror() {
+    const on = carDetail() === "full" && (this.cameraMode === "cockpit" || this.cameraMode === "tcam");
+    if (!on) return this.car.setMirror(null);
+    const first = !this.mirror;
+    const m = (this.mirror ??= { rt: new THREE.WebGLRenderTarget(1024, 176, { type: THREE.HalfFloatType }), cam: new THREE.PerspectiveCamera(15, 1024 / 176, 0.2, 1500), odd: false });
+    if (first) this.disposables.push(m.rt);
+    this.car.setMirror(m.rt.texture);
+    m.odd = !m.odd;
+    if (!m.odd) return;
+    const at = this.car.car.matrixWorld;
+    m.cam.position.set(0, 1, 2.9).applyMatrix4(at);
+    m.cam.lookAt(new THREE.Vector3(0, 0.6, 13).applyMatrix4(at));
+    // the shadows of the frame before do
+    const { shadowMap } = this.renderer;
+    shadowMap.autoUpdate = first;
+    this.renderer.setRenderTarget(m.rt);
+    this.renderer.clear(); // the composer turns autoClear off
+    this.renderer.render(this.scene, m.cam);
+    this.renderer.setRenderTarget(null);
+    shadowMap.autoUpdate = true;
   }
 
   /** where the car is along the line (m), for anything that follows it */
@@ -1051,6 +1406,21 @@ export class LapScene {
     this.renderer.renderLists.dispose();
     this.renderer.dispose();
   }
+}
+
+/**
+ * How far round (degrees) from its usual bearing the sun stands at a circuit, so that the trees and the stands beside it
+ * throw their shadows over the road and not along or away from it: measured for eight bearings over a whole lap. Monza's
+ * road is a quarter in shade instead of a tenth. The circuits left out are open (or, Monaco, in shade all round anyway).
+ */
+const SUN_TURN: Record<string, number> = { spa: 315, monza: 270, barcelona: 270, austin: 135, imola: 45, hungaroring: 135, "red-bull-ring": 225, interlagos: 135 };
+
+/**
+ * The hour of the day's session, the same for everyone: early morning, two in the late afternoon or the golden evening,
+ * never the middle of the day, whose short shadows miss the road. A night race is always at night (past NIGHT_FROM).
+ */
+export function sessionHour(trackId: string) {
+  return NIGHT_CIRCUITS.has(trackId) ? 20 : [8, 17.6, 18, 18.6][Math.floor(Date.now() / 86400000) % 4];
 }
 
 /**

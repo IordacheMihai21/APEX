@@ -13,6 +13,8 @@ uniform mat4 uPrevViewProj;
 uniform float uShutter;
 uniform float uReversed;
 uniform float uMaxLen;
+// each pixel starts its samples a little apart from its neighbour's: evenly spaced, they cut a long streak into rungs
+uniform float uScatter;
 uniform mat4 uCarInv;
 // where the car is on screen (uv min x, min y, max x, max y): only there is a point tested against its box
 uniform vec4 uCarRect;
@@ -40,7 +42,11 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   // sharper in the middle, where the eye is on the road ahead, streaking more towards the edges (the trees and the
   // barriers going by), as the racing games keep the sense of speed without smearing the braking point
   float edge = smoothstep(0.12, 0.6, length((uv - 0.5) * vec2(1.4, 1.0)));
-  vec2 vel = (uv - prevUv) * uShutter * mix(0.45, 1.6, edge);
+  vec2 vel = (uv - prevUv) * uShutter * mix(0.4, 2.3, edge);
+  // the road ahead of the car keeps its grain, its joints and its shadows (smeared, it is a plain grey sheet); at the
+  // edges of the picture it streams past, which is where the speed is felt
+  vec3 c = (uCarInv * world).xyz;
+  vel *= mix(1.0, mix(0.3, 0.8, edge), (1.0 - smoothstep(0.15, 0.5, abs(c.y))) * (1.0 - smoothstep(14.0, 24.0, abs(c.x))));
   float len = length(vel);
   if (len < 0.0008) {
     outputColor = inputColor;
@@ -49,9 +55,9 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   if (len > uMaxLen) vel *= uMaxLen / len;
   vec4 acc = vec4(0.0);
   float n = 0.0;
-  const int TAPS = 10;
+  float scatter = uScatter * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5);
   for (int i = 0; i < TAPS; i++) {
-    float t = float(i) / float(TAPS - 1) - 0.5;
+    float t = (float(i) + scatter) / float(TAPS - 1) - 0.5;
     vec2 q = uv - vel * t;
     if (inRect(q) && onCar(worldAt(q, readDepth(q)))) continue;
     acc += texture2D(inputBuffer, q);
@@ -68,17 +74,19 @@ export class MotionBlurEffect extends Effect {
 
   constructor(
     private readonly camera: THREE.Camera,
-    opts: { shutter?: number; reversedDepth?: boolean } = {},
+    opts: { shutter?: number; reversedDepth?: boolean; scatter?: boolean; taps?: number } = {},
   ) {
     super("MotionBlurEffect", FRAG, {
       blendFunction: BlendFunction.NORMAL,
       attributes: EffectAttribute.DEPTH,
+      defines: new Map([["TAPS", String(opts.taps ?? 13)]]),
       uniforms: new Map<string, THREE.Uniform>([
         ["uInvViewProj", new THREE.Uniform(new THREE.Matrix4())],
         ["uPrevViewProj", new THREE.Uniform(new THREE.Matrix4())],
         ["uShutter", new THREE.Uniform(opts.shutter ?? 0.5)],
         ["uReversed", new THREE.Uniform(opts.reversedDepth ? 1 : 0)],
-        ["uMaxLen", new THREE.Uniform(0.08)],
+        ["uScatter", new THREE.Uniform(opts.scatter ? 1 : 0)],
+        ["uMaxLen", new THREE.Uniform(0.12)],
         ["uCarInv", new THREE.Uniform(new THREE.Matrix4().makeTranslation(0, 1e5, 0))],
         ["uCarRect", new THREE.Uniform(new THREE.Vector4(2, 2, -1, -1))],
       ]),

@@ -22,6 +22,7 @@ import { resolve } from "node:path";
 import type { GameTrack } from "@apex/engine";
 import { elevation } from "./elevation";
 import { circuitFrame, loadFeatures } from "./import-geojson";
+import { lidar } from "./lidar";
 import { REAL_CIRCUITS } from "./real-circuits";
 
 const STEP = 5;
@@ -159,6 +160,61 @@ for (const id of ids) {
   const cl = track.centerline;
   const N = cl.length;
   const step = track.lengthMeters / N;
+
+  // Measured by laser: the road's own height and its lean (rise per metre to the left: banked corners, camber), and the
+  // ground beside it as it is; the game joins the two within a few metres of the asphalt
+  const [gx0, gy0, gx1, gy1] = [scenery.box[0] - MARGIN, scenery.box[1] - MARGIN, scenery.box[2] + MARGIN + COARSE, scenery.box[3] + MARGIN + COARSE];
+  const rim = [ll(gx0, gy0), ll(gx1, gy0), ll(gx0, gy1), ll(gx1, gy1)];
+  const measured = await lidar(id, [Math.min(...rim.map((p) => p[0])), Math.min(...rim.map((p) => p[1])), Math.max(...rim.map((p) => p[0])), Math.max(...rim.map((p) => p[1]))]);
+  if (measured) {
+    const z = async (x: number, y: number) => await measured.at(...ll(x, y));
+    const ACROSS = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
+    const own = await Promise.all(cl.map(async ([x, y], i) => {
+      const [a, b] = [cl[(i - 2 + N) % N], cl[(i + 2) % N]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const [lx, ly] = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+      const hs = await Promise.all(ACROSS.map((d) => z(x + lx * d, y + ly * d)));
+      return { h: hs.reduce((p, q) => p + q, 0) / hs.length, bank: measured.fine ? hs.reduce((p, q, k) => p + q * ACROSS[k], 0) / ACROSS.reduce((p, q) => p + q * q, 0) : 0, bow: measured.fine ? hs.reduce((p, q, k) => p + q * (ACROSS[k] ** 2 - 10), 0) / ACROSS.reduce((p, q) => p + (q * q - 10) ** 2, 0) : 0 };
+    }));
+    const even = (v: number[], metres: number) => {
+      const s = metres / step;
+      const g = Array.from({ length: 2 * Math.ceil(3 * s) + 1 }, (_, k) => Math.exp(-((k - Math.ceil(3 * s)) ** 2) / (2 * s * s)));
+      const sum = g.reduce((p, q) => p + q, 0);
+      return v.map((_, i) => g.reduce((p, q, k) => p + q * v[(i + k - Math.ceil(3 * s) + N) % N], 0) / sum);
+    };
+    const road = even(own.map((o) => o.h), measured.fine ? 8 : 25);
+    const bank = even(own.map((o) => o.bank), 8);
+    // a corner built as a bowl (Hugenholtz); elsewhere the road is as good as flat across, and what is measured is noise
+    const curve = even(own.map((o) => o.bow), 8).map((b) => Math.round(b * 1e4));
+    const deep = curve.indexOf(Math.max(...curve));
+    let [from, to] = [deep, deep];
+    while (curve[from - 1] > 0) from--;
+    while (curve[to + 1] > 0) to++;
+    const bow = curve[deep] > 60 ? { bow: { from, q: curve.slice(from, to + 1) } } : {};
+    capGradient(road, step, MAX_GRADE[id] ?? 0.14);
+    const x0 = Math.floor((scenery.box[0] - MARGIN) / COARSE) * COARSE;
+    const y0 = Math.floor((scenery.box[1] - MARGIN) / COARSE) * COARSE;
+    const nx = (Math.ceil((scenery.box[2] + MARGIN - x0) / COARSE) * COARSE) / STEP + 1;
+    const ny = (Math.ceil((scenery.box[3] + MARGIN - y0) / COARSE) * COARSE) / STEP + 1;
+    // each grid point the mean of its own 5 m square
+    const SUB = [-1.7, 0, 1.7];
+    const grid: number[] = [];
+    for (let j = 0; j < ny; j++)
+      grid.push(...(await Promise.all(Array.from({ length: nx }, async (_, i) => {
+        const hs = await Promise.all(SUB.flatMap((a) => SUB.map((b) => z(x0 + i * STEP + a, y0 + j * STEP + b))));
+        return hs.reduce((p, q) => p + q, 0) / 9 - road[0];
+      }))));
+    const [lo, hi] = grid.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [Infinity, -Infinity]);
+    const cm = Math.max(1, Math.ceil((Math.max(-lo, hi) * 100) / 32767));
+    writeFileSync(resolve(outDir, `${id}.bin`), Buffer.from(Int16Array.from(grid, (v) => Math.round((v * 100) / cm)).buffer));
+    writeFileSync(
+      resolve(outDir, `${id}.json`),
+      JSON.stringify({ x0, y0, step: STEP, nx, ny, unit: cm / 100, road: road.map((h) => Math.round(((h - road[0]) * 100) / cm)), bank: bank.map((b) => Math.round(b * 1000)), ...bow }),
+    );
+    const steep = track.corners.map((c) => [c.name, Math.round((Math.atan(Math.abs(bank[Math.round(c.apexDistance / step) % N])) * 180) / Math.PI)] as const);
+    console.log(`${id}: ${nx} x ${ny} at ${STEP} m, by laser: ground ${lo.toFixed(0)} to +${hi.toFixed(0)} m, road ${(Math.min(...road) - road[0]).toFixed(1)} to +${(Math.max(...road) - road[0]).toFixed(1)} m; lean at the corners ${steep.map(([n, d]) => `${n} ${d}°`).join(", ")}`);
+    continue;
+  }
 
   // the lap's height profile
   const around = [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15], [10, 10], [-10, 10], [10, -10], [-10, -10]];

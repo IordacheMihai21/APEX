@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bridged } from "./flyover";
 
 /**
  * The dynamic racing line of the F1 games: arrows on the road ahead of the car, coloured by how fast the car is going
@@ -91,6 +92,7 @@ export function buildRaceLine(p: LinePoints, ground: (x: number, y: number) => n
   const { lift, brake } = lineLimits(p);
   const n = p.s.length;
   const pos: number[] = [];
+  const high: number[] = [];
   const dist: number[] = [];
   const side: number[] = [];
   const limit: number[] = [];
@@ -105,12 +107,14 @@ export function buildRaceLine(p: LinePoints, ground: (x: number, y: number) => n
     for (const k of [1, -1]) {
       const x = p.x[i] - (dy / len) * 0.7 * k;
       const y = p.y[i] + (dx / len) * 0.7 * k;
-      pos.push(x, ground(x, y) + 0.05, -y);
+      pos.push(x, 0, -y);
+      high.push(ground(x, y) + 0.05);
       dist.push(p.s[i]);
       side.push(k);
       limit.push(lift[i], brake[i]);
     }
   }
+  bridged(high, dist, 2).forEach((h, k) => (pos[k * 3 + 1] = h));
   for (let k = 0; k + 3 < dist.length; k += 2) idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));

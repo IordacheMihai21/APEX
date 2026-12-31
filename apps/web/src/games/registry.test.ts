@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import redirects from "../../public/_redirects?raw";
 import sitemap from "../../public/sitemap.xml?raw";
-import { CONTENT_ROUTES, DAILY_SET, GAMES, GAME_PAGES, NOINDEX_ROUTES, PUBLIC_ROUTES, game, todayProgress } from "./registry";
+import { CONTENT_ROUTES, GAMES, GAME_PAGES, NOINDEX_ROUTES, PUBLIC_ROUTES, dailySet, game, todayProgress } from "./registry";
 
 const store: Record<string, string> = {};
 beforeEach(() => {
@@ -64,8 +64,14 @@ describe("game registry", () => {
   it("reports today's status, and the daily set's progress, from a fresh device", () => {
     for (const g of GAMES) expect(g.today().state, g.id).toBe("new");
     const p = todayProgress();
-    expect(p.total).toBe(DAILY_SET.length);
+    expect(p.total).toBe(dailySet().length);
     expect(p.done).toBe(0);
-    expect(p.items.map((i) => i.game.id)).toEqual(DAILY_SET.map((g) => g.id));
+    expect(p.items.map((i) => i.game.id)).toEqual(dailySet().map((g) => g.id));
+  });
+
+  it("swaps Pit stop for The Speed Detective on 1 January 2027, always five games", () => {
+    const ids = (day: string) => dailySet(day).map((g) => g.id);
+    expect(ids("2026-12-31")).toEqual(["quali", "mystery", "pit-stop", "higher-lower", "make-the-corner"]);
+    expect(ids("2027-01-01")).toEqual(["quali", "mystery", "higher-lower", "make-the-corner", "speed-detective"]);
   });
 });

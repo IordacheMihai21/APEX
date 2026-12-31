@@ -31,6 +31,7 @@ const S = scene as unknown as {
 // shadows for the whole grid, not only round the player's car
 Object.assign(S.sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110 });
 S.sun.shadow.camera.updateProjectionMatrix();
+S.sun.shadow.autoUpdate = true; // every car here moves
 
 const LAUNCH = 3; // lights out (s of the scene's clock)
 /** part 2: you take the gap on the right through the wreck, the cars behind file through after you; ?restart: the grid

@@ -16,10 +16,11 @@
  * their hubs (+x is the car's right). Root extras: cockpit cameras and the helmet's place.
  *
  * Input (not in git): marketing/models/era/dl/brawn/brawn.glb. Outputs: apps/web/src/game3d/car-2009.glb, -lite.glb.
- * Usage: npm run build:car-2009
+ * Usage: npm run build:car-2009 (NOAO=1 OUT_DIR=/some/folder: a quick look at the shape, without the shading)
  */
 import { resolve } from "node:path";
 import { statSync } from "node:fs";
+import { ShapeUtils, Vector2 } from "three";
 import { bakeOcclusion } from "./bake-occlusion";
 import { Document, type Material, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -29,7 +30,7 @@ import sharp from "sharp";
 
 const root = resolve(import.meta.dirname, "../../..");
 const SRC = resolve(root, "marketing/models/era/dl/brawn/brawn.glb");
-const OUT = resolve(root, "apps/web/src/game3d");
+const OUT = process.env.OUT_DIR ?? resolve(root, "apps/web/src/game3d");
 const LENGTH = 4.7;
 const WIDTH_MAX = 1.8;
 const BAKED = ["paint", "paint2", "carbon", "metal"];
@@ -111,7 +112,7 @@ const xMid = (xF + xR) / 2;
 const cz = hubRaw.reduce((s, h) => s + h.c[2], 0) / 4;
 const yGround = Math.min(...hubRaw.map((h) => h.c[1] - h.r));
 const game = (x: number, y: number, z: number): [number, number, number] => [-(z - cz) * S * WIDTH, (y - yGround) * S, (x - xMid) * S];
-const G = new Float32Array(P.length);
+let G = new Float32Array(P.length);
 for (let i = 0; i < P.length; i += 3) G.set(game(P[i], P[i + 1], P[i + 2]), i);
 const hubs = hubRaw.map((h) => ({ id: h.id, c: game(h.c[0], h.c[1], h.c[2]), r: h.r * S, half: (h.w * S * WIDTH) / 2 }));
 const tyreR = Math.max(...hubs.map((h) => h.r));
@@ -120,7 +121,7 @@ console.log(hubs.map((h) => `${h.id} ${h.c.map((x) => x.toFixed(3)).join(" ")}`)
 
 // ---- welded connected pieces (one colour each)
 const keyOf = new Map<string, number>();
-const wid = new Int32Array(G.length / 3);
+let wid = new Int32Array(G.length / 3);
 for (let i = 0; i < wid.length; i++) {
   const k = `${G[3 * i].toFixed(4)},${G[3 * i + 1].toFixed(4)},${G[3 * i + 2].toFixed(4)}|`;
   let j = keyOf.get(k);
@@ -179,15 +180,18 @@ T.forEach((_, t) => {
   if (!l) grid.set(k, (l = []));
   l.push(t);
 });
-const planeDist = (t: number, p: number[]) => {
-  const [a, b, c] = T[t].v.map((v) => [G[3 * v], G[3 * v + 1], G[3 * v + 2]]);
+// each host's plane and middle, worked out once (the searches below ask for them millions of times)
+const planes = new Float64Array(T.length * 7);
+T.forEach((tri, t) => {
+  const [a, b, c] = tri.v.map((v) => [G[3 * v], G[3 * v + 1], G[3 * v + 2]]);
   const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
   const l = Math.hypot(n[0], n[1], n[2]);
-  if (l < 1e-12) return Infinity;
-  return Math.abs((p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] + (p[2] - a[2]) * n[2]) / l;
-};
+  const m = centroid(t);
+  planes.set(l < 1e-12 ? [0, 0, 0, Infinity, ...m] : [n[0] / l, n[1] / l, n[2] / l, (a[0] * n[0] + a[1] * n[1] + a[2] * n[2]) / l, ...m], 7 * t);
+});
+const planeDist = (t: number, p: number[]) => Math.abs(p[0] * planes[7 * t] + p[1] * planes[7 * t + 1] + p[2] * planes[7 * t + 2] - planes[7 * t + 3]);
 /** the host under a point: among the triangles within ~8 cm, the one whose plane is nearest (and that plane's distance) */
 const hostOf = (p: number[]) => {
   let best = -1;
@@ -197,7 +201,7 @@ const hostOf = (p: number[]) => {
     for (let b = -2; b <= 2; b++)
       for (let c = -2; c <= 2; c++)
         for (const t of grid.get(`${i + a},${j + b},${k + c}`) ?? []) {
-          const d = planeDist(t, p) + 0.02 * Math.hypot(...centroid(t).map((x, q) => x - p[q])); // nearer hosts win ties
+          const d = planeDist(t, p) + 0.02 * Math.sqrt((planes[7 * t + 4] - p[0]) ** 2 + (planes[7 * t + 5] - p[1]) ** 2 + (planes[7 * t + 6] - p[2]) ** 2); // nearer hosts win ties
           if (d < bestD) [best, bestD] = [t, d];
         }
   return { t: best, d: best < 0 ? Infinity : planeDist(best, p) };
@@ -230,6 +234,8 @@ const onHost = (p: number[]) => {
   return false;
 };
 const newKey = new Map<number, string>();
+/** the pieces that sit in a hole of the panel round them, with the panel's colour */
+const insets: { tris: number[]; key: string; over: boolean }[] = [];
 let absorbed = 0;
 let dropped = 0;
 for (const tris of candidates) {
@@ -256,24 +262,230 @@ for (const tris of candidates) {
   let over = 0;
   let m = 0;
   for (let i = 0; i < tris.length; i += tstep, m++) if (onHost(centroid(tris[i]))) over++;
-  if (over >= m * 0.6) {
-    for (const t of tris) newKey.set(t, "drop");
-    dropped++;
-    continue;
-  }
-  for (const v of verts) {
-    const p = [G[3 * v], G[3 * v + 1], G[3 * v + 2]];
-    const h = hostOf(p);
-    if (h.t < 0 || h.d > 0.012) continue;
-    const n = normalOf(h.t);
-    const a = T[h.t].v[0];
-    const s = (p[0] - G[3 * a]) * n[0] + (p[1] - G[3 * a + 1]) * n[1] + (p[2] - G[3 * a + 2]) * n[2];
-    for (let k = 0; k < 3; k++) G[3 * v + k] = p[k] - s * n[k];
-  }
+  // (what lies over one layer may still fill a hole in another: it goes only after the holes are closed)
+  insets.push({ tris, key, over: over >= m * 0.6 });
+  if (over >= m * 0.6) dropped++;
   for (const t of tris) newKey.set(t, key);
   absorbed++;
 }
 console.log(`lettering: of ${candidates.length} small pieces, ${absorbed} fill holes in the surface under them, ${dropped} laid over it dropped`);
+
+// ---- the holes the lettering was cut into: closed with one flat patch each, so that no letter's outline is left for the
+// simplifier to open into cracks. A letter whose hole can't be traced stays, pressed onto the panel's plane
+{
+  /** vertices within 2 mm count as one here: the letters and their holes were cut apart */
+  const near = new Map<string, number[]>();
+  const at = (v: number) => [G[3 * v], G[3 * v + 1], G[3 * v + 2]];
+  const NEAR = 0.002;
+  const bin = (p: number[], d = [0, 0, 0]) => p.map((x, k) => Math.floor(x / NEAR) + d[k]).join();
+  insets.forEach(({ tris }, i) => {
+    for (const v of new Set(tris.flatMap((t) => T[t].v))) {
+      const k = bin(at(v));
+      const l = near.get(k) ?? [];
+      l.push(i);
+      near.set(k, l);
+    }
+  });
+  const insetAt = (v: number) => {
+    const found = new Set<number>();
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const i of near.get(bin(at(v), [a, b, c])) ?? []) found.add(i);
+    return found;
+  };
+  const inset = new Set(insets.flatMap((l) => l.tris));
+  const closed = new Set<number>();
+  const area = (t: number) => {
+    const [a, b, c] = T[t].v.map(at);
+    const [u, w] = [b, c].map((q) => q.map((x, k) => x - a[k]));
+    return Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2;
+  };
+  for (const m of ["paint", "paint2", "carbon", "metal"]) {
+    const edges = new Map<string, { a: number; b: number; n: number }>();
+    const mine: number[] = [];
+    T.forEach((t, i) => {
+      if (inset.has(i) || newKey.get(i) === "drop" || matOf(newKey.get(i) ?? t.key) !== m) return;
+      mine.push(i);
+      for (let e = 0; e < 3; e++) {
+        const [a, b] = [t.v[e], t.v[(e + 1) % 3]];
+        const [x, y] = [wid[a], wid[b]];
+        if (x === y) continue;
+        const k = x < y ? `${x}|${y}` : `${y}|${x}`;
+        const old = edges.get(k);
+        if (old) old.n++;
+        else edges.set(k, { a, b, n: 1 });
+      }
+    });
+    // the open edges that a letter lies along, walked into loops
+    const next = new Map<number, number[]>();
+    for (const e of edges.values()) {
+      if (e.n !== 1 || !insetAt(e.a).size || !insetAt(e.b).size) continue;
+      for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) {
+        const l = next.get(wid[a]) ?? [];
+        l.push(b);
+        next.set(wid[a], l);
+      }
+    }
+    const done = new Set<number>();
+    const loops: number[][] = [];
+    for (const [start, l] of next) {
+      if (done.has(start) || l.length !== 2) continue;
+      const loop: number[] = [];
+      let v = l[0];
+      while (!done.has(wid[v])) {
+        done.add(wid[v]);
+        loop.push(v);
+        const on = (next.get(wid[v]) ?? []).filter((q) => !done.has(wid[q]));
+        if (!on.length) break;
+        v = on[0];
+      }
+      if (loop.length > 2 && (next.get(wid[loop[loop.length - 1]]) ?? []).some((q) => wid[q] === wid[loop[0]])) loops.push(loop);
+    }
+    // only a letter's own hole: a simple loop, flat to 1 mm, no bigger than a letter (a longer one runs round a panel)
+    const plans = loops.map((loop) => {
+      const p = loop.map(at);
+      const n = [0, 0, 0]; // (its plane, by Newell: as long as twice the area)
+      p.forEach((a, i) => {
+        const b = p[(i + 1) % p.length];
+        for (let k = 0; k < 3; k++) n[k] += (a[(k + 1) % 3] - b[(k + 1) % 3]) * (a[(k + 2) % 3] + b[(k + 2) % 3]);
+      });
+      const nl = Math.hypot(n[0], n[1], n[2]);
+      const mid = [0, 1, 2].map((k) => p.reduce((q, a) => q + a[k], 0) / p.length);
+      const off = Math.max(...p.map((a) => Math.abs(a.reduce((q, x, k) => q + (x - mid[k]) * n[k], 0)) / nl));
+      const wide = Math.max(...p.map((a) => Math.hypot(a[0] - mid[0], a[1] - mid[1], a[2] - mid[2])));
+      const ok = nl > 0 && off < 0.001 && wide < 0.15 && loop.every((v) => next.get(wid[v])!.length === 2);
+      return { loop, p, n, area: nl / 2, ok, letters: new Set(loop.flatMap((v) => [...insetAt(v)])) };
+    });
+    // each letter with one such hole round it, whose size is the letter's own once the panel pieces standing inside it (the
+    // middle of an O) are taken off: the patch takes the place of them all. Anything less certain is left as it is
+    const small = [...pieces.values()].filter((tris) => !inset.has(tris[0]) && matOf(newKey.get(tris[0]) ?? T[tris[0]].key) === m && boxOf(tris).diag < 0.3);
+    const smallAt = new Map<number, number[]>();
+    for (const tris of small) for (const t of tris) for (const v of T[t].v) smallAt.set(wid[v], tris);
+    const areaOf = (tris: number[]) => tris.reduce((q, t) => q + area(t), 0);
+    insets.forEach((letter, i) => {
+      const round = plans.filter((l) => l.letters.has(i)).sort((a, b) => b.area - a.area);
+      if (!round.length || !round[0].ok || round[0].letters.size !== 1) return;
+      const inside = new Set(round.slice(1).map((l) => smallAt.get(wid[l.loop[0]])));
+      if (inside.has(undefined)) return;
+      const middles = [...inside] as number[][];
+      const left = round[0].area - middles.reduce((q, tris) => q + areaOf(tris), 0);
+      const own = areaOf(letter.tris);
+      if (Math.abs(left - own) > 0.1 * own) return;
+      const { loop, p, n } = round[0];
+      const flatten = [0, 1, 2].reduce((x, k) => (Math.abs(n[k]) > Math.abs(n[x]) ? k : x), 0);
+      const flat = p.map((q) => new Vector2(q[(flatten + 1) % 3], q[(flatten + 2) % 3]));
+      for (const [a, b, c] of ShapeUtils.triangulateShape(flat, [])) T.push({ v: [loop[a], loop[b], loop[c]], key: T[mine[0]].key });
+      for (const tris of middles) for (const t of tris) newKey.set(t, "drop");
+      closed.add(i);
+    });
+  }
+  insets.forEach(({ tris, over }, i) => {
+    if (closed.has(i) || over) {
+      for (const t of tris) newKey.set(t, "drop");
+      return;
+    }
+    for (const v of new Set(tris.flatMap((t) => T[t].v))) {
+      const p = at(v);
+      const h = hostOf(p);
+      if (h.t < 0 || h.d > 0.012) continue;
+      const n = normalOf(h.t);
+      const a = T[h.t].v[0];
+      const s = (p[0] - G[3 * a]) * n[0] + (p[1] - G[3 * a + 1]) * n[1] + (p[2] - G[3 * a + 2]) * n[2];
+      for (let k = 0; k < 3; k++) G[3 * v + k] = p[k] - s * n[k];
+    }
+  });
+  console.log(`holes: closed for ${closed.size} of ${insets.length} letters`);
+}
+
+// ---- the front endplates' outer faces: flat, and cut through by a sponsor's small print whose holes can't be traced. Each
+// one is drawn anew as a single flat face
+for (const x0 of [-0.75043, 0.80371]) {
+  const at = (v: number) => [G[3 * v], G[3 * v + 1], G[3 * v + 2]];
+  const face = T.flatMap(({ v }, t) => (newKey.get(t) !== "drop" && v.map(at).every(([x, y, z]) => Math.abs(x - x0 + 0.0122 * (z + 2.18)) < 0.0004 && y > 0.12 && y < 0.3 && z > -2.35 && z < -2.02) ? [t] : []));
+  const pts = [...new Set(face.flatMap((t) => T[t].v))].sort((a, b) => at(a)[2] - at(b)[2] || at(a)[1] - at(b)[1]);
+  if (pts.length < 3) throw new Error("the front endplate's face isn't where it was");
+  // (its outline: the convex hull, by Andrew's monotone chain)
+  const half = (l: number[]) => {
+    const h: number[] = [];
+    for (const v of l) {
+      const turn = () => {
+        const [a, b, c] = [h[h.length - 2], h[h.length - 1], v].map(at);
+        return (b[2] - a[2]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[2] - a[2]);
+      };
+      while (h.length > 1 && turn() <= 1e-9) h.pop();
+      h.push(v);
+    }
+    return h.slice(0, -1);
+  };
+  const hull = [...half(pts), ...half([...pts].reverse())];
+  const key = T.find((t) => matOf(t.key) === "paint")!.key;
+  for (const t of face) newKey.set(t, "drop");
+  // (counter-clockwise in z, y is seen from the inside: turned round for the right-hand one)
+  for (let i = 2; i < hull.length; i++) T.push({ v: x0 > 0 ? [hull[0], hull[i], hull[i - 1]] : [hull[0], hull[i - 1], hull[i]], key });
+  console.log(`front endplate: ${face.length} triangles redrawn as ${hull.length - 2}`);
+}
+
+// ---- the rear endplates' outer faces, the same: a page of small print, its holes closed one by one, still showed as faint
+// scratches. Each is drawn anew as one flat face inside its own outline, the line where the plate's edge meets it
+for (const [from, to] of [[-0.4235, -0.4155], [0.3635, 0.3725]]) {
+  const at = (v: number) => [G[3 * v], G[3 * v + 1], G[3 * v + 2]];
+  const behind = T.flatMap((_, t) => (newKey.get(t) !== "drop" && matOf(newKey.get(t) ?? T[t].key) === "paint" && T[t].v.map(at).every(([x, y, z]) => x > from && x < to && y > 0.15 && z > 1.8) ? [t] : []));
+  const face = behind.filter((t) => Math.abs(normalOf(t)[0]) > 0.98);
+  const on = new Set(face.flatMap((t) => T[t].v.map((v) => wid[v])));
+  const next = new Map<number, Set<number>>();
+  const place = new Map<number, number>();
+  T.forEach(({ v, key }, t) => {
+    if (newKey.get(t) === "drop" || matOf(newKey.get(t) ?? key) !== "paint" || Math.abs(normalOf(t)[0]) > 0.6) return;
+    for (let e = 0; e < 3; e++) {
+      const [a, b] = [v[e], v[(e + 1) % 3]];
+      if (!on.has(wid[a]) || !on.has(wid[b]) || wid[a] === wid[b]) continue;
+      for (const [p, q] of [[a, b], [b, a]]) {
+        place.set(wid[p], p);
+        next.set(wid[p], (next.get(wid[p]) ?? new Set()).add(wid[q]));
+      }
+    }
+  });
+  let outline: number[] = [];
+  const seen = new Set<number>();
+  for (const start of next.keys()) {
+    if (seen.has(start)) continue;
+    seen.add(start);
+    const loop = [start];
+    // (both ways from where it starts)
+    for (const way of ["push", "unshift"] as const)
+      for (let v = [...next.get(start)!].find((q) => !seen.has(q)); v !== undefined; v = [...next.get(v)!].find((q) => !seen.has(q))) {
+        seen.add(v);
+        loop[way](v);
+      }
+    if (loop.length > outline.length) outline = loop;
+  }
+  const flat = outline.map((w) => { const [, y, z] = at(place.get(w)!); return new Vector2(z, y); });
+  const [w, h] = [0, 1].map((k) => Math.max(...flat.map((p) => p.getComponent(k))) - Math.min(...flat.map((p) => p.getComponent(k))));
+  console.log(`rear endplate: ${face.length} triangles, outline of ${outline.length} points, ${w.toFixed(3)} x ${h.toFixed(3)} m`);
+  // (at the front the plate bends into the bodywork: there the outline runs straight across)
+  const own = face.reduce((q, t) => { const [a, b, c] = T[t].v.map(at); return normalOf(t)[0] * from > 0 ? q + Math.abs((b[2] - a[2]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[2] - a[2])) / 2 : q; }, 0);
+  const whole = Math.abs(ShapeUtils.area(flat));
+  console.log(`  area ${own.toFixed(4)}, inside the outline ${whole.toFixed(4)}`, at(place.get(outline[0])!), at(place.get(outline[outline.length - 1])!));
+  if (Math.abs(whole - own) > 0.08 * whole) throw new Error("the rear endplate's outline isn't where it was");
+  const key = T.find((t) => matOf(t.key) === "paint")!.key;
+  const front = Math.max(at(place.get(outline[0])!)[2], at(place.get(outline[outline.length - 1])!)[2]) + 0.005;
+  for (const t of behind) if (T[t].v.every((v) => at(v)[2] > front)) newKey.set(t, "drop");
+  // (a hair proud of what is left under its front edge)
+  const n0 = wid.length;
+  // on the one plane x = a + b y + c z that fits its flat part best (least squares): a millimetre's bend catches the light
+  const q = outline.map((w) => at(place.get(w)!));
+  const flatPart = q.filter((p) => p[2] > 1.9);
+  const m = [0, 1, 2].map((k) => flatPart.reduce((u, p) => u + p[k], 0) / flatPart.length);
+  const cov = (i: number, j: number) => flatPart.reduce((u, p) => u + (p[i] - m[i]) * (p[j] - m[j]), 0);
+  const det = cov(1, 1) * cov(2, 2) - cov(1, 2) ** 2;
+  const [by, bz] = [(cov(0, 1) * cov(2, 2) - cov(0, 2) * cov(1, 2)) / det, (cov(0, 2) * cov(1, 1) - cov(0, 1) * cov(1, 2)) / det];
+  G = Float32Array.from([...G, ...q.flatMap(([, y, z]) => [m[0] + by * (y - m[1]) + bz * (z - m[2]) + 0.0006 * Math.sign(from), y, z])]);
+  wid = Int32Array.from([...wid, ...outline.map((_, i) => 1e7 + n0 + i)]);
+  for (const [a, b, c] of ShapeUtils.triangulateShape(flat, [])) {
+    const v = [a, b, c].map((i) => n0 + i);
+    T.push({ v: v as [number, number, number], key });
+    // (facing out)
+    if (Math.sign(normalOf(T.length - 1)[0]) !== Math.sign(from)) T[T.length - 1].v.reverse();
+  }
+}
 
 // ---- triangles into output groups
 const groups = new Map<string, number[]>();
@@ -413,7 +625,7 @@ async function build(file: string, budget: (typeof BUDGET)["full"], aoSize: numb
     car.addChild(node);
   }
   await doc.transform(dedup(), prune());
-  const out = await bakeOcclusion(io, doc, file, aoSize, BAKED, true);
+  const out = process.env.NOAO ? doc : await bakeOcclusion(io, doc, file, aoSize, BAKED, true);
   await out.transform(textureCompress({ encoder: sharp, targetFormat: "webp", quality: 82 }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
   await io.write(file, out);
   let tris = 0;
@@ -423,5 +635,5 @@ async function build(file: string, budget: (typeof BUDGET)["full"], aoSize: numb
 
 if (!process.env.DRY) {
   await build(resolve(OUT, "car-2009.glb"), BUDGET.full, 2048);
-  await build(resolve(OUT, "car-2009-lite.glb"), BUDGET.lite, 512);
+  if (!process.env.NOAO) await build(resolve(OUT, "car-2009-lite.glb"), BUDGET.lite, 512);
 }

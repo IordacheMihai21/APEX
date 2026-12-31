@@ -423,6 +423,10 @@ canvas {
     opacity: 0;
   }
 }
+/* the 3D lap comes up over the map */
+.lap3d-in {
+  animation: fade 0.25s 0.3s ease-out backwards;
+}
 .hero-map .draw {
   stroke-dasharray: 1 1;
   stroke-dashoffset: 0;
@@ -573,16 +577,15 @@ canvas {
   0% {
     opacity: 0;
     transform: scale(1.5) skewX(-8deg);
-    filter: blur(8px);
   }
   60% {
     opacity: 1;
-    filter: blur(0);
   }
   100% {
     transform: scale(1) skewX(0);
   }
 }
+/* (no blur: animated over the 3D lap it froze the picture for up to half a second as the lights went out) */
 .slam {
   animation: slam 380ms var(--ease-out) both;
 }
@@ -695,26 +698,35 @@ canvas {
 /*
  * Pit stop. The car rolls in decelerating and leaves accelerating; worn tyres
  * slide out sideways as fresh ones (with a yellow sidewall band) slide in; the
- * active wheel and its crew member pulse in ink; a wrong key shakes the box.
+ * active wheel pulses in ink; a wrong key shakes the box.
  * In the components layer so the utilities that place things still win.
  */
 @layer components {
+  .pit-lane {
+    container-type: size;
+    background: #2e3136 url(/materials/asphalt-road-dry.webp) center / 420px;
+  }
+  /* the box, 8 by 11 metres: as large as the lane's height allows, a little of its sides off a phone's screen */
   .pit-stage {
-    background-color: #2e3136;
-    background-size: 120px 120px;
+    width: min(112cqw, 72.7cqh);
+    aspect-ratio: 8 / 11;
+  }
+  /* night, and the box under its lamps */
+  .pit-night {
+    background: radial-gradient(ellipse 62cqh 70cqh at 50% 52%, transparent 35%, rgb(6 7 9 / 0.72));
   }
   .pit-car {
     transition: transform 950ms var(--ease-out);
   }
   .pit-car-below {
-    transform: translateY(135%);
+    transform: translateY(170%);
     transition: none;
   }
   .pit-car-in {
     transform: none;
   }
   .pit-car-gone {
-    transform: translateY(-150%);
+    transform: translateY(-180%);
     transition: transform 650ms cubic-bezier(0.55, 0, 0.85, 0.35);
   }
   .pit-body canvas {
@@ -797,33 +809,6 @@ canvas {
   .pit-dropped-r {
     rotate: 12deg;
   }
-  /* a crew member from above: shoulders and a helmet in the team's orange */
-  .pit-crew {
-    position: relative;
-    width: clamp(18px, 6.5cqw, 30px);
-    height: clamp(11px, 3.8cqw, 18px);
-    border-radius: 999px;
-    background: #23262c;
-    box-shadow: 0 3px 5px rgb(0 0 0 / 0.45);
-    transition: transform 160ms var(--ease-out);
-  }
-  .pit-crew::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 58%;
-    aspect-ratio: 1;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #ffb27f, var(--color-ink) 55%, #a83c06);
-  }
-  .pit-crew-on {
-    transform: scale(1.18);
-  }
-  .pit-crew-done::after {
-    background: radial-gradient(circle at 35% 35%, #c9ccd2, #6d727a 60%, #3d4148);
-  }
   .pit-key {
     display: grid;
     place-items: center;
@@ -852,27 +837,6 @@ canvas {
   .pit-lamp-green {
     background: #2bd46f;
     box-shadow: 0 0 12px rgb(43 212 111 / 0.75);
-  }
-  .pit-prompt {
-    max-width: 34ch;
-    padding: 0.45em 0.8em;
-    text-align: center;
-    font-size: 14px;
-    color: var(--color-paint);
-    background: rgb(10 11 13 / 0.82);
-  }
-  .pit-go {
-    color: var(--color-paint);
-    background: rgb(10 11 13 / 0.85);
-    border: 1px solid var(--color-line);
-    transition:
-      background-color 60ms linear,
-      color 60ms linear;
-  }
-  .pit-go-green {
-    color: var(--color-night);
-    background: #2bd46f;
-    border-color: #2bd46f;
   }
   .pit-shake {
     animation: pit-shake 240ms linear;
@@ -926,6 +890,38 @@ canvas {
 }
 .flip {
   animation: flip 380ms var(--ease-out) both;
+}
+.mystery-stage {
+  background: radial-gradient(ellipse at 50% 45%, #1d2026, var(--color-night) 78%);
+}
+@media (max-width: 1023px) {
+  /* what's left over the clue rows and the twelve answers */
+  .mystery-stage {
+    height: max(190px, calc(100% - 266px - min(var(--rows), 1) * 32px - var(--rows) * 40px));
+  }
+}
+@media (max-width: 1023px) {
+  .mystery-over {
+    height: max(260px, 52%);
+  }
+}
+/* a phone held sideways: the picture and its panel side by side, as on a wide screen */
+@media (max-height: 460px) and (min-width: 600px) and (max-width: 1023px) {
+  .game-split {
+    display: grid;
+    height: 100%;
+    grid-template: 100% / minmax(0, 1fr) minmax(300px, 42%);
+  }
+  .game-split > :first-child {
+    height: auto;
+    min-height: 0;
+    position: relative;
+  }
+  .game-split > :last-child {
+    overflow-y: auto;
+    border-top: 0;
+    border-left: 1px solid var(--color-line);
+  }
 }
 .mystery-line {
   transition:
@@ -1071,25 +1067,6 @@ canvas {
     0 0 0 6px rgb(255 106 19 / 0.18),
     0 0 34px rgb(255 106 19 / 0.45);
 }
-/* Braking point's pedal sits inside the onboard view: smaller, same cap */
-.brake-pedal {
-  width: 104px;
-  height: 104px;
-}
-.brake-pedal .launch-cap {
-  width: 78px;
-  height: 78px;
-}
-@media (min-width: 640px) {
-  .brake-pedal {
-    width: 128px;
-    height: 128px;
-  }
-  .brake-pedal .launch-cap {
-    width: 96px;
-    height: 96px;
-  }
-}
 .launch-btn:focus-visible {
   outline: 2px solid var(--color-paint);
   outline-offset: 4px;
@@ -1130,6 +1107,32 @@ canvas {
 .trap-range:focus-visible {
   outline: 2px solid var(--color-paint);
   outline-offset: 4px;
+}
+/* the 3D lap's scrub bar: a hairline over the picture, the part already driven lit up to --at */
+.scrub-range {
+  touch-action: none;
+}
+.scrub-range::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(90deg, #f2f2ee var(--at, 0%), rgb(242 242 238 / 0.4) var(--at, 0%));
+}
+.scrub-range::-moz-range-track {
+  height: 2px;
+  background: linear-gradient(90deg, #f2f2ee var(--at, 0%), rgb(242 242 238 / 0.4) var(--at, 0%));
+}
+.scrub-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
+  border: 0;
+  background: #f2f2ee;
+  box-shadow: none;
+}
+.scrub-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  background: #f2f2ee;
 }
 .trap-pulse {
   transform-origin: center;
@@ -1308,6 +1311,14 @@ canvas {
   opacity: 0.3;
   animation-duration: 40s;
 }
+/* a 3D lap or the garage is up (ui/Lap3D.tsx, ui/Garage3D.tsx): a phone has better things to do */
+:root.full-3d body::before,
+:root.full-3d body::after {
+  display: none !important;
+}
+:root.full-3d .hd-lights-row i {
+  animation: none !important;
+}
 @keyframes hd-snow {
   to {
     transform: translate3d(-60px, 100vh, 0);
@@ -1367,6 +1378,7 @@ canvas {
  * Christmas lights (ui/HolidayLights.tsx): bulbs hanging from a wire in swags, each with its own glow. The colour is a
  * registered property so it fades from one colour to the next; the row's data-mode picks how they blink.
  */
+/* (never with a transition: it styled all 300 parts of the string again on every frame, and dropped the 3D lap to 30 fps) */
 @property --c {
   syntax: "<color>";
   inherits: true;
@@ -1459,7 +1471,6 @@ canvas {
   flex: none;
   width: 56px;
   height: 100%;
-  transition: --c 0.9s;
 }
 /* the bulb: a socket on the wire, a glass drop under it, tipped left and right */
 .hd-lights-row i {
@@ -2506,5 +2517,584 @@ canvas {
   .dc-trail,
   .dc-bar {
     transition: none;
+  }
+}
+
+/*
+ * The garage (ui/Garage3D.tsx): the car fills the screen, the choices stand along the bottom as strips with square
+ * edges. What's on the car has a bar under it; the bar and the open tab's line wear the car's own paint, over a pale
+ * edge so a black car's still shows.
+ */
+.gar-year {
+  font-size: clamp(44px, 7.2vw, 104px);
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+  animation: gar-in 620ms var(--ease-out) both;
+}
+.gar-top {
+  background: linear-gradient(180deg, rgba(8, 9, 11, 0.82), rgba(8, 9, 11, 0.5) 55%, transparent);
+}
+:root .gar.gar,
+:root .gar.gar .wide,
+:root .gar.gar .text-paint,
+:root .gar.gar .text-steel {
+  text-shadow: none;
+}
+.gar-title {
+  transform-origin: 0 0;
+  transition: transform 700ms var(--ease-out);
+}
+/* a part is being worked on: the year makes room for it */
+.gar-title[data-small="true"] {
+  transform: scale(0.52);
+}
+.gar-title[data-small="true"] p {
+  opacity: 0;
+}
+.gar-title p {
+  transition: opacity 200ms;
+}
+.gar-dock {
+  padding-top: 40px;
+  background: linear-gradient(180deg, transparent, rgba(8, 9, 11, 0.84) 52px, rgba(8, 9, 11, 0.94));
+  padding-bottom: env(safe-area-inset-bottom);
+  pointer-events: none;
+}
+.gar-dock > * {
+  pointer-events: auto;
+  scrollbar-width: none;
+}
+.gar-tab {
+  position: relative;
+  min-height: 48px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  font-size: 17px;
+  color: var(--color-steel);
+  transition: color 160ms;
+}
+.gar-tab[aria-selected="true"],
+.gar-tab[aria-pressed="true"],
+.gar-tab:hover {
+  color: var(--color-paint);
+}
+.gar-tab::after,
+.gar-pick::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--car);
+  box-shadow: 0 -1px 0 var(--color-paint);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 320ms var(--ease-out);
+}
+.gar-tab::after {
+  inset: auto 14px 4px;
+}
+.gar-tab[aria-selected="true"]::after,
+.gar-tab[aria-pressed="true"]::after,
+.gar-pick[aria-pressed="true"]::after {
+  transform: none;
+}
+.gar-tray {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+  min-height: 152px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 12px 28px 24px;
+  animation: gar-tray 420ms var(--ease-out) both;
+}
+.gar-tray:has(> .gar-tile) {
+  gap: 2px;
+}
+/* several groups: as many to a line as fit, and a group too wide for one slides sideways */
+.gar-tray:has(> fieldset) {
+  flex-wrap: wrap;
+  gap: 14px 32px;
+  max-height: 42vh;
+  overflow: hidden auto;
+}
+.gar-tray > fieldset {
+  min-width: 0;
+  max-width: 100%;
+}
+.gar-tray > fieldset > div {
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-top: -8px;
+  padding: 8px 0 10px;
+}
+.gar-legend {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-steel);
+}
+.gar-tile {
+  background: rgba(242, 242, 238, 0.055);
+  margin-right: 2px;
+  transition: background-color 160ms, transform 140ms var(--ease-out);
+}
+.gar-tile img {
+  opacity: 0.72;
+  transition: opacity 200ms, transform 420ms var(--ease-out);
+}
+.gar-tile[aria-pressed="true"] img {
+  opacity: 1;
+}
+.gar-pick[aria-pressed="true"] {
+  background: rgba(242, 242, 238, 0.13);
+}
+@media (hover: hover) {
+  .gar-pick:hover {
+    background: rgba(242, 242, 238, 0.13);
+  }
+  .gar-tile:hover img {
+    opacity: 1;
+    transform: translateX(-5px);
+  }
+}
+.gar-pick:active {
+  transform: translateY(1px);
+}
+/*
+ * The rack: these buttons are unseen but for their names; what they pick stands behind them in 3D, on a ledge 38px
+ * from their foot (garageRack.ts), which also darkens the picture under the names.
+ */
+.gar-dock[data-rack="true"] {
+  background: none;
+}
+.gar-groups {
+  display: flex;
+  gap: 4px 22px;
+  overflow-x: auto;
+  padding: 0 28px;
+  scrollbar-width: none;
+}
+.gar-group {
+  min-height: 44px;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-steel);
+  transition: color 160ms;
+}
+.gar-group:hover,
+.gar-group[aria-pressed="true"] {
+  color: var(--color-paint);
+}
+.gar-group[aria-pressed="true"] {
+  text-decoration: underline 2px;
+  text-underline-offset: 7px;
+}
+.gar-rack {
+  --each: 112px;
+  --high: clamp(96px, 17vh, 158px);
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 0 28px;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.gar-rack[data-kind="paint"],
+.gar-rack[data-kind="car"] {
+  --high: clamp(84px, 13vh, 116px);
+}
+.gar-rack[data-kind="wheel"] {
+  --each: 156px;
+}
+.gar-rack[data-kind="wing"] {
+  --each: 216px;
+}
+.gar-rack[data-kind="car"] {
+  --each: 316px;
+}
+.gar-item {
+  position: relative;
+  display: flex;
+  width: var(--each);
+  height: calc(var(--high) + 38px);
+  flex-shrink: 0;
+  cursor: grab;
+  align-items: flex-end;
+  justify-content: center;
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.gar-item:active {
+  cursor: grabbing;
+}
+.gar-item span {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-steel);
+  transition: color 160ms;
+}
+.gar-item:hover span,
+.gar-item[aria-pressed="true"] span,
+.gar-item[data-on="true"] span {
+  color: var(--color-paint);
+}
+/* the one on the car: the ledge is lit under it */
+.gar-item::after {
+  content: "";
+  position: absolute;
+  inset: auto 12% 26px;
+  height: 4px;
+  background: var(--color-paint);
+  transform: scaleX(0);
+  transition: transform 320ms var(--ease-out);
+}
+.gar-item[aria-pressed="true"]::after,
+.gar-item[data-on="true"]::after {
+  transform: none;
+}
+.gar-item:focus-visible,
+.gar-item:focus-within {
+  outline: 2px solid var(--color-paint);
+  outline-offset: -4px;
+}
+.gar-item .gar-mark {
+  position: absolute;
+  top: 6px;
+  right: 14px;
+  width: 20px;
+  height: 20px;
+  color: var(--color-paint);
+}
+.gar-note {
+  padding: 2px 28px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-steel);
+}
+/* which part of the car the palette paints */
+.gar-area {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-steel);
+  transition: color 160ms;
+}
+.gar-area:hover,
+.gar-area[aria-pressed="true"] {
+  color: var(--color-paint);
+}
+.gar-area i {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(242, 242, 238, 0.3);
+}
+.gar-area[aria-pressed="true"] i {
+  box-shadow: 0 0 0 2px var(--color-night), 0 0 0 4px var(--color-paint);
+}
+.gar-name {
+  width: 260px;
+  height: 48px;
+  padding: 0 14px;
+  background: rgba(242, 242, 238, 0.13);
+  font-size: 18px;
+  font-weight: 700;
+}
+.gar-tool {
+  display: inline-flex;
+  min-width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: rgba(20, 23, 27, 0.8);
+  transition: transform 140ms var(--ease-out), filter 140ms;
+}
+.gar-tool:active {
+  transform: scale(0.95);
+}
+.gar-tool:disabled {
+  opacity: 0.4;
+}
+/* a part to press: a ring on the car, its name beside it */
+.gar-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms;
+}
+.gar-pin[data-seen="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.gar-pin::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgba(8, 9, 11, 0.55);
+  box-shadow: 0 0 0 1px rgba(8, 9, 11, 0.5);
+  transition: transform 260ms var(--ease-out), background-color 160ms;
+}
+.gar-pin span {
+  position: absolute;
+  top: 50%;
+  left: 38px;
+  padding: 4px 9px;
+  background: rgba(8, 9, 11, 0.86);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-6px, -50%);
+  transition: opacity 160ms, transform 260ms var(--ease-out);
+}
+.gar-pin:hover,
+.gar-pin:focus-visible {
+  z-index: 1;
+}
+.gar-pin:hover::before,
+.gar-pin:focus-visible::before {
+  transform: scale(1.45);
+  background: #fff;
+}
+.gar-pin:hover span,
+.gar-pin:focus-visible span {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+/* from the door: the names of the things in the room are always out */
+.gar-pin-room span {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+.gar-pin-room[data-flip="true"] span {
+  right: 38px;
+  left: auto;
+}
+/* the whole room in view: another car to bring in, or up to this one */
+.gar-door {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 0 28px 26px 14px;
+}
+.gar-years {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gar-go {
+  min-height: 56px;
+  flex-shrink: 0;
+  padding: 0 34px;
+  background: var(--color-paint);
+  color: var(--color-night);
+  font-size: 18px;
+  font-weight: 750;
+  transition: transform 160ms var(--ease-out), opacity 160ms;
+}
+.gar-go:active {
+  transform: translateY(1px);
+}
+.gar-go:disabled {
+  opacity: 0.4;
+}
+/* the throttle: held down, the rev lights climb */
+.gar-pedal {
+  display: block;
+  width: min(330px, calc(100vw - 40px));
+  padding: 14px 16px 16px;
+  background: rgba(242, 242, 238, 0.1);
+  text-align: left;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 160ms var(--ease-out), background-color 160ms;
+}
+.gar-pedal:hover {
+  background: rgba(242, 242, 238, 0.15);
+}
+.gar-pedal:active {
+  transform: translateY(3px) scale(0.985);
+  background: rgba(242, 242, 238, 0.2);
+}
+.gar-leds {
+  --lit: 0;
+  display: flex;
+  gap: 4px;
+}
+.gar-leds i {
+  height: 14px;
+  flex: 1;
+  background: var(--led);
+  opacity: clamp(0.16, calc((var(--lit) - var(--i)) * 10), 1);
+}
+.gar-leds i[data-zone="green"] {
+  --led: #2fd673;
+}
+.gar-leds i[data-zone="red"] {
+  --led: #ff3b30;
+}
+.gar-leds i[data-zone="blue"] {
+  --led: #4a7dff;
+}
+.gar-step {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 76px;
+  background: rgba(242, 242, 238, 0.08);
+  transition: background-color 160ms, transform 120ms var(--ease-out);
+}
+.gar-step:hover {
+  background: rgba(242, 242, 238, 0.16);
+}
+.gar-step:active {
+  transform: scale(0.95);
+}
+.gar-number::placeholder {
+  color: rgba(242, 242, 238, 0.28);
+}
+.gar-number {
+  width: 148px;
+  height: 76px;
+  background: rgba(242, 242, 238, 0.13);
+  text-align: center;
+  font-size: 60px;
+  font-style: italic;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+@keyframes gar-in {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes gar-tray {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+/* on a phone the strips stack, one group over the other, and each slides sideways */
+@media (max-width: 719px) {
+  .gar-door {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 16px 18px;
+  }
+  .gar-tray {
+    padding: 10px 16px 18px;
+    gap: 24px;
+  }
+  .gar-dock {
+    background: linear-gradient(180deg, transparent, rgba(8, 9, 11, 0.94) 44px);
+  }
+  .gar-tab {
+    padding: 0 8px;
+    font-size: 15px;
+  }
+  .gar-tab::after {
+    inset: auto 8px 4px;
+  }
+  .gar-tray:has(> fieldset) {
+    flex-wrap: wrap;
+    gap: 12px 24px;
+  }
+  .gar-groups {
+    gap: 4px 18px;
+    padding: 0 16px;
+  }
+  .gar-rack {
+    --each: 88px;
+    --high: 104px;
+    padding: 0 16px;
+  }
+  .gar-rack[data-kind="wheel"] {
+    --each: 112px;
+  }
+  .gar-rack[data-kind="wing"] {
+    --each: 150px;
+  }
+  .gar-rack[data-kind="car"] {
+    --each: 212px;
+  }
+  .gar-tray > * {
+    min-width: 0;
+    flex: 0 0 100%;
+  }
+  .gar-tray > .gar-tile {
+    flex: none;
+  }
+  .gar-tray > .gar-half {
+    flex: none;
+  }
+  .gar-tray > fieldset > div {
+    margin: -8px -16px 0;
+    padding: 8px 16px 10px;
+  }
+  .gar-tray:has(> fieldset) > p {
+    max-width: none;
+    align-self: auto;
+    padding: 0;
+  }
+}
+@media (max-height: 520px) {
+  .gar-year {
+    font-size: 36px;
+  }
+  .gar-rack {
+    --high: 84px;
+  }
+  .gar-group,
+  .gar-area {
+    min-height: 36px;
+  }
+  .gar-note {
+    display: none;
+  }
+  .gar-dock {
+    padding-top: 16px;
+  }
+  .gar-tray {
+    min-height: 0;
+    max-height: 52vh;
+    padding-bottom: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gar *,
+  .gar *::before,
+  .gar *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

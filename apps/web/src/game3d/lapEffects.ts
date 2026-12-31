@@ -8,6 +8,7 @@ import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
  *   tarmac and die orange.
  * - Lock-up smoke: on the hardest stops the inside front tyre locks for a moment and leaves a puff of blue-white
  *   smoke hanging over the braking zone.
+ * - Dust: off the line and over a kerb the wheels lift the dirt and the rubber crumbs that lie there.
  * - Heat haze: the air behind the exhaust shimmers (a post effect over a patch of the screen behind the car).
  * Sparks and smoke are pooled quads drawn in one call each.
  */
@@ -66,7 +67,7 @@ void main() {
   vAge = k;
   vUv = position.xy;
   // a billboard that grows as it spreads
-  float s = abs(iSize) * (0.45 + 1.6 * sqrt(k));
+  float s = (iSize > 10.0 ? iSize - 10.0 : abs(iSize)) * (0.45 + 1.6 * sqrt(k));
   vec4 v = viewMatrix * vec4(iPos + vec3(0.0, 0.35 * k, 0.0), 1.0);
   v.xy += position.xy * s;
   gl_Position = projectionMatrix * v;
@@ -85,12 +86,16 @@ float noise(vec2 p) {
 void main() {
   float r = length(vUv);
   // a soft, lumpy ball of smoke
-  float n = noise(vUv * 3.0 + vAge * 2.0) * 0.5 + noise(vUv * 7.0 - vAge) * 0.25;
-  float a = smoothstep(1.0, 0.15, r + (n - 0.35) * 0.6);
+  // (each puff its own shape, by its size)
+  vec2 q = vUv + iSizeV * 57.0;
+  float n = noise(q * 2.2 + vAge * 2.0) * 0.5 + noise(q * 5.0 - vAge) * 0.3 + noise(q * 11.0) * 0.15;
+  float a = smoothstep(1.0, 0.1, r + (n - 0.3) * 1.3) * smoothstep(1.0, 0.8, r);
   // spray (a negative size) is thinner and fades sooner than smoke
   float spray = step(iSizeV, 0.0);
-  a *= (1.0 - smoothstep(mix(0.25, 0.1, spray), 1.0, vAge)) * smoothstep(0.0, 0.06, vAge) * mix(0.55, 0.11, spray);
+  a *= (1.0 - smoothstep(mix(0.25, 0.1, spray), 1.0, vAge)) * smoothstep(0.0, 0.06, vAge) * mix(0.13, 0.11, spray);
   vec3 col = mix(vec3(0.86, 0.88, 0.92), vec3(0.7, 0.72, 0.76), n);
+  // dust (a size over 10) is thin and the colour of the ground
+  if (iSizeV > 10.0) { col = mix(vec3(0.62, 0.55, 0.45), vec3(0.44, 0.38, 0.31), n); a *= 0.5; }
   gl_FragColor = vec4(col, a);
 }`;
 
@@ -115,6 +120,8 @@ export interface EffectInput {
   turn: number;
   /** a lock-up wanted here (decided per braking zone by the scene) */
   lockup: boolean;
+  /** how much dirt lies under the wheels (0 on the clean line, 1 on the kerb or beyond) */
+  dust: number;
   /** a wet track: the tyres throw up spray */
   wet?: boolean;
 }
@@ -130,6 +137,7 @@ export class LapEffects {
   private sparkDebt = 0;
   private puffDebt = 0;
   private sprayDebt = 0;
+  private dustDebt = 0;
   private rnd = 1;
   private readonly tmp = new THREE.Vector3();
 
@@ -274,6 +282,24 @@ export class LapEffects {
         pf.life[i * 2] = 0;
         pf.life[i * 2 + 1] = 0.6 + this.random() * 0.6;
         pf.size[i] = -(rear ? 0.55 + 0.6 * k : 0.35) * (0.8 + this.random() * 0.4);
+      }
+    }
+    if (e.dust > 0 && e.v > 15) {
+      this.dustDebt += 60 * e.dust * Math.min(1, e.v / 60) * dt;
+      while (this.dustDebt >= 1) {
+        this.dustDebt -= 1;
+        const w = wheels[Math.floor(this.random() * wheels.length)];
+        if (!w) break;
+        const i = pf.next;
+        pf.next = (pf.next + 1) % PUFFS;
+        this.tmp.set(w.position.x * 1.1, 0.1, w.position.z + 0.35).applyMatrix4(car.matrixWorld);
+        pf.pos.set([this.tmp.x, groundY + 0.12, this.tmp.z], i * 3);
+        // dragged along by the car's wake, then left hanging
+        const keep = 0.15 + this.random() * 0.3;
+        pf.vel.set([e.velocity.x * keep + (this.random() - 0.5) * 2.5, 0.4 + this.random() * 1.2, e.velocity.z * keep + (this.random() - 0.5) * 2.5], i * 3);
+        pf.life[i * 2] = 0;
+        pf.life[i * 2 + 1] = 0.7 + this.random() * 0.9;
+        pf.size[i] = 10.3 + this.random() * 0.45 + 0.3 * e.dust;
       }
     }
     const air = Math.pow(0.25, dt);
@@ -435,7 +461,10 @@ export class RainField {
     this.mesh.renderOrder = 7;
   }
 
-  update(camera: THREE.PerspectiveCamera, time: number, w: number, h: number) {
+  /** `roof`: how far the camera is under one (0 out in the open to 1), where no rain falls */
+  update(camera: THREE.PerspectiveCamera, time: number, w: number, h: number, roof = 0) {
+    this.mesh.visible = roof < 1;
+    this.mat.uniforms.uOpacity.value = 0.32 * (1 - roof);
     this.mat.uniforms.uTime.value = time;
     (this.mat.uniforms.uRes.value as THREE.Vector2).set(w, h);
     // a long lens looks far down the track: its rain starts further out, and the box grows with it

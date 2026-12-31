@@ -139,7 +139,7 @@ function Hub() {
       <Section title={t("Today's games")}>
         <GameList />
       </Section>
-      <GameAbout id="quali" className="space-y-8" />
+      <GameAbout id="quali" open />
       <MoreLinks />
     </Page>
   );
@@ -159,7 +159,7 @@ function GamePage({ id }: { id: GameId }) {
         <p className="mt-4 text-[17px] leading-relaxed text-paint/90">{g.blurb}</p>
         <p className="mt-2 text-[15px] text-steel">{g.cadence === "daily" ? t("A new round every day at midnight, the same for everyone.") : t("Play as often as you like.")}</p>
       </header>
-      <GameAbout id={id} className="space-y-8" />
+      <GameAbout id={id} open />
       <Section title={t("More to play")}>
         <GameList except={id} />
       </Section>

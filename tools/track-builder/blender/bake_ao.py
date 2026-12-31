@@ -10,12 +10,16 @@ tyres, which the game redraws, and the rims) are left as they are.
 
 With BAKE_RECALC=1 each baked mesh first gets its faces turned outward (for sources wound both ways, like an STL whose
 halves are mirrored) and its normals smoothed again under 40 degrees, so the bake looks out of the car, not into it.
+
+Open sheets can't be turned outward for certain, so every mesh is baked from both sides and each spot keeps the more open
+one: the side that is seen.
 """
 import math
 import os
 import sys
 
 import bpy
+import numpy as np
 
 argv = sys.argv[sys.argv.index("--") + 1 :]
 src, out, ao_dir, size, names = argv[0], argv[1], argv[2], int(argv[3]), set(argv[4:])
@@ -75,7 +79,15 @@ for ob in [o for o in scene.objects if o.type == "MESH"]:
     node = mat.node_tree.nodes.new("ShaderNodeTexImage")
     node.image = img
     mat.node_tree.nodes.active = node
-    bpy.ops.object.bake(type="AO", margin=8, use_clear=True)
+    sides = []
+    for _ in range(2):
+        bpy.ops.object.bake(type="AO", margin=8, use_clear=True)
+        px = np.empty(size * size * 4, np.float32)
+        img.pixels.foreach_get(px)
+        sides.append(px)
+        ob.data.flip_normals()
+    img.pixels.foreach_set(np.maximum(*sides))
+    img.update()
     img.filepath_raw = os.path.join(ao_dir, f"{key}.png")
     img.file_format = "PNG"
     img.save()

@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { tomorrowQuali } from "../games/tomorrow";
 import { t, tn } from "../i18n";
 import { playStreak } from "../games/profile";
-import { GAMES, type GameId, todayProgress } from "../games/registry";
+import { GAMES, type GameId, inSet, todayProgress } from "../games/registry";
 import { msToNextDay } from "../modes/daily";
 import { shared } from "../games/events";
 import { track } from "../analytics";
@@ -135,7 +135,7 @@ export function FinishCard({
   const doneToday = new Set(progress.items.filter((i) => i.status.state === "done").map((i) => i.game.id));
   // today's unplayed games first, then the rest; the game just played is not offered again
   const next = GAMES.filter((g) => g.id !== game)
-    .map((g) => ({ g, left: g.inDailySet && !doneToday.has(g.id), done: g.inDailySet && doneToday.has(g.id) }))
+    .map((g) => ({ g, left: inSet(g) && !doneToday.has(g.id), done: inSet(g) && doneToday.has(g.id) }))
     .sort((a, b) => Number(b.left) - Number(a.left));
   // the next of today's games, offered right under Share: one tap from one game to the next
   const upNext = next.find((n) => n.left)?.g ?? null;

@@ -1,6 +1,6 @@
 import { ACCOUNTS_ON } from "../online";
 import { OPERATOR, SOCIAL } from "../legal";
-import { GAMES, type GameDef, type GameId, game } from "../games/registry";
+import { GAMES, type GameDef, type GameId, game, inSet } from "../games/registry";
 import { t, withLang } from "../i18n";
 
 /**
@@ -67,7 +67,7 @@ export function HowToPlayIndex() {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span className="wide text-[20px] leading-tight text-paint">{g.name}</span>
-                  {g.inDailySet && <span className="bg-ink px-1.5 py-px text-[11px] font-bold tracking-[0.04em] text-night uppercase">{t("Daily")}</span>}
+                  {inSet(g) && <span className="bg-ink px-1.5 py-px text-[11px] font-bold tracking-[0.04em] text-night uppercase">{t("Daily")}</span>}
                 </span>
                 <span className="mt-1 block text-[15px] leading-snug text-steel">{g.guide.intro}</span>
               </span>

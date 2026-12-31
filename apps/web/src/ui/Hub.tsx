@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { tomorrowQuali } from "../games/tomorrow";
 import { t, tn, withLang } from "../i18n";
 import { ShareDayButton } from "./ShareDay";
-import { GAMES, type GamePage, type InfoPage, game, todayProgress } from "../games/registry";
+import { GAMES, type GamePage, type InfoPage, game, inSet, todayProgress } from "../games/registry";
 import { playStreak } from "../games/profile";
 import { InstallBand } from "./Install";
 import { RoadBand } from "./RoadBand";
@@ -25,7 +25,7 @@ import { MYSTERY_TRIES, REVEAL, isOver, isSolved, loadMystery, mysteryAnswer, re
 import { loadPitStop, secs } from "../modes/pitstop";
 import { loadReaction } from "../modes/reaction";
 import { ADS_ON, AdSlot } from "./Ads";
-import { Chequered, Down, GameMarks, LowDownforce, Rain, Up } from "./icons";
+import { Chequered, ChevronRight, Down, GameMarks, LowDownforce, Rain, Up } from "./icons";
 import { Footer } from "./Footer";
 import { GameAbout } from "../content/GameAbout";
 import { Gantry } from "./Gantry";
@@ -39,6 +39,9 @@ import { setVegas, vegasOn, vegasWeek } from "../game/vegasNight";
 import { HolidayBand, HolidayStrip } from "./HolidayBand";
 import { SeasonBand } from "./SeasonBand";
 import { Garland } from "./HolidayLights";
+import { loadGarage } from "../game3d/garage";
+
+const Garage3D = lazy(() => import("./Garage3D").then((m) => ({ default: m.Garage3D })));
 
 export type HubAction =
   | { kind: "daily" }
@@ -116,7 +119,7 @@ function TodayBar({ daily, onAction }: { daily: ReturnType<typeof loadDaily>; on
   const items = today.map(({ game: g, status }) => ({
     key: g.id,
     name: g.name,
-    short: g.short as string | null,
+    short: g.short,
     done: status.state === "done",
     state: status.label,
     medal: status.medal ?? null,
@@ -126,7 +129,7 @@ function TodayBar({ daily, onAction }: { daily: ReturnType<typeof loadDaily>; on
       ),
   }));
   return (
-    <nav aria-label={t("Today's dailies")} className="@container border-b border-line bg-board/60">
+    <nav aria-label={t("Today's dailies")} className="border-b border-line bg-board/60">
       <div className="mx-auto flex max-w-[1240px] items-stretch gap-x-3 px-4 sm:gap-x-6 md:px-8">
         <p className="flex shrink-0 items-center gap-3 py-2.5">
           <span className="hidden text-[13px] text-steel sm:inline">{t("Today")}</span>
@@ -134,7 +137,7 @@ function TodayBar({ daily, onAction }: { daily: ReturnType<typeof loadDaily>; on
             {played}/{items.length}
             <span className="sr-only"> {t("daily games played today")}</span>
           </span>
-          <span className="hidden gap-1 @min-[1180px]:flex" aria-hidden="true">
+          <span className="hidden gap-1 sm:max-lg:flex" aria-hidden="true">
             {items.map((i) => (
               <span key={i.key} className={`today-pip h-1.5 w-5 ${i.done ? "bg-ink" : "bg-asphalt"}`} />
             ))}
@@ -142,23 +145,16 @@ function TodayBar({ daily, onAction }: { daily: ReturnType<typeof loadDaily>; on
         </p>
         <ul className="flex min-w-0 flex-1 items-stretch">
           {items.map((i) => (
-            <li key={i.key} className="min-w-0 flex-auto border-line sm:border-l @min-[1180px]:flex-none">
-              <button onClick={i.act} aria-label={`${i.name}: ${i.state}`} className="today-item flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-2 text-center @min-[880px]:flex-row @min-[880px]:justify-start @min-[880px]:gap-2.5 @min-[880px]:px-2.5 @min-[880px]:py-2.5 @min-[880px]:text-left @min-[1180px]:px-4">
-                <span className={`grid h-5 w-4 shrink-0 place-items-center @min-[880px]:h-6 @min-[880px]:w-6 ${i.done ? "text-paint" : "text-steel/60"}`}>
+            <li key={i.key} className="min-w-0 flex-1 border-line sm:border-l">
+              <button onClick={i.act} aria-label={`${i.name}: ${i.state}`} className="today-item flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-2 text-center lg:flex-row lg:justify-start lg:gap-2.5 lg:px-4 lg:py-2.5 lg:text-left">
+                <span className={`grid h-5 w-4 shrink-0 place-items-center lg:h-6 lg:w-6 ${i.done ? "text-paint" : "text-steel/60"}`}>
                   {i.medal ? <MedalDisc medal={i.medal} size={16} /> : i.done ? <Chequered className="h-4 w-4" /> : <TodayMark id={i.key} />}
                 </span>
-                <span className="max-w-full min-w-0 leading-tight">
-                  <span className="block truncate text-[11px] font-semibold text-paint @min-[880px]:text-[13px]">
-                    {i.short ? (
-                      <>
-                        <span className="@min-[1180px]:hidden">{i.short}</span>
-                        <span className="hidden @min-[1180px]:inline">{i.name}</span>
-                      </>
-                    ) : (
-                      i.name
-                    )}
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate text-[11px] font-semibold text-paint sm:text-[13px]">
+                    {i.short}
                   </span>
-                  <span className={`hidden truncate text-[12px] @min-[880px]:block ${i.done ? "text-paint/75" : "text-steel"}`}>{i.state}</span>
+                  <span className={`hidden truncate text-[12px] lg:block ${i.done ? "text-paint/75" : "text-steel"}`}>{i.state}</span>
                 </span>
               </button>
             </li>
@@ -324,6 +320,7 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
   const orderToday = game("corner-order").today();
   const mcToday = game("make-the-corner").today();
   const trapToday = game("speed-trap").today();
+  const caseToday = game("speed-detective").today();
   const lineupToday = game("line-up").today();
   const aerialToday = game("aerial").today();
   const deepToday = game("backmarker").today();
@@ -393,6 +390,22 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
           <path d="M14 76 L14 40 Q14 12 44 12 L112 12" fill="none" stroke="var(--color-ink)" strokeWidth={3} strokeDasharray="7 6" />
           <path d="M23 40 Q23 21 44 21" fill="none" stroke="#c8241c" strokeWidth={4} strokeDasharray="5 5" />
           <circle cx={21} cy={58} r={5} fill="var(--color-paint)" />
+        </svg>
+      ),
+    },
+    {
+      game: "speed-detective" as const,
+      title: game("speed-detective").name,
+      blurb: game("speed-detective").blurb,
+      status: caseToday.state === "done" ? t("Today {result}. Back tomorrow.", { result: caseToday.label }) : caseToday.state === "playing" ? caseToday.label : t("New today"),
+      cta: caseToday.state === "done" ? t("Practice cases") : t("Open the case"),
+      art: (
+        <svg viewBox="0 0 120 80" className="h-[72px] w-auto" aria-hidden="true">
+          <path d="M34 80 L34 44 Q34 18 60 18 L120 18" fill="none" stroke="#3a3f48" strokeWidth={20} />
+          <path d="M24 70 H44" stroke="var(--color-ink)" strokeWidth={3} />
+          <path d="M31 68 V12 M37 68 V12" fill="none" stroke="var(--color-paint)" strokeOpacity={0.6} strokeWidth={1.8} strokeDasharray="5 3" />
+          <path d="M29 4 H39 V12 H29 Z" fill="var(--color-paint)" />
+          <path d="M42 24 H52 V32 H42 Z" fill="var(--color-ink)" />
         </svg>
       ),
     },
@@ -523,7 +536,7 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
   ];
   // in the registry's order, the same as the Today bar
   const order = (id: string) => GAMES.findIndex((x) => x.id === id);
-  const shown = games.filter((g) => game(g.game).inDailySet === (group === "daily")).sort((a, b) => order(a.game) - order(b.game));
+  const shown = games.filter((g) => inSet(game(g.game)) === (group === "daily")).sort((a, b) => order(a.game) - order(b.game));
   const progress = todayProgress();
   return (
     <section aria-labelledby={`games-${group}-h`} className="border-t border-line">
@@ -555,24 +568,28 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
         )}
         <ul className={`mt-6 grid gap-3 md:grid-cols-2 ${shown.length === 3 ? "lg:grid-cols-3" : shown.length >= 4 ? "xl:grid-cols-4" : ""}`}>
           {shown.map((g, i) => {
-            const done = game(g.game).inDailySet && game(g.game).today().state === "done";
+            const done = inSet(game(g.game)) && game(g.game).today().state === "done";
             return (
               <li key={g.game} className="in-view" style={d(i * 60)}>
-                <button onClick={() => onAction({ kind: "mini", game: g.game })} className="track-tile flex h-full w-full flex-col border border-line bg-board/70 p-5 text-left">
-                  <span className="flex h-[88px] items-center justify-between gap-3">
+                <button onClick={() => onAction({ kind: "mini", game: g.game })} className="track-tile flex h-full w-full border border-line bg-board/70 text-left max-md:items-center max-md:gap-4 max-md:p-3 md:flex-col md:p-5">
+                  {/* phones: one row a game, its drawing small on the left */}
+                  <span className="flex items-center gap-3 max-md:h-12 max-md:w-20 max-md:shrink-0 max-md:justify-center max-md:overflow-hidden md:h-[88px] md:justify-between max-md:[&>:first-child]:[zoom:0.42]">
                     {g.art}
                     {done && (
-                      <span className="flex shrink-0 items-center gap-1.5 self-start text-[12px] font-semibold text-paint/80">
+                      <span className="flex shrink-0 items-center gap-1.5 self-start text-[12px] font-semibold text-paint/80 max-md:hidden">
                         <Chequered className="h-4 w-4" /> {t("Done")}
                       </span>
                     )}
                   </span>
-                  <span className="wide mt-5 text-[22px] leading-none text-paint">{g.title}</span>
-                  <span className="mt-2 text-[14px] text-steel">{g.blurb}</span>
-                  <span className="mt-auto flex items-baseline justify-between gap-3 pt-5">
-                    <span className="caption">{g.status}</span>
-                    <span className="text-[14px] font-semibold whitespace-nowrap text-ink">{g.cta}</span>
+                  <span className="flex min-w-0 flex-1 flex-col md:w-full">
+                    <span className="wide text-[17px] leading-tight text-paint md:mt-5 md:text-[22px] md:leading-none">{g.title}</span>
+                    <span className="mt-2 text-[14px] text-steel max-md:hidden">{g.blurb}</span>
+                    <span className="flex items-baseline justify-between gap-3 max-md:mt-1 md:mt-auto md:pt-5">
+                      <span className="caption">{g.status}</span>
+                      <span className="text-[14px] font-semibold whitespace-nowrap text-ink max-md:hidden">{g.cta}</span>
+                    </span>
                   </span>
+                  {done ? <Chequered className="h-5 w-5 shrink-0 text-paint/80 md:hidden" /> : <ChevronRight className="h-5 w-5 shrink-0 text-ink md:hidden" />}
                 </button>
               </li>
             );
@@ -580,6 +597,30 @@ function GameCards({ onAction, group }: { onAction: (a: HubAction) => void; grou
         </ul>
       </div>
     </section>
+  );
+}
+
+/** The way into the garage before the lap: your car's picture, in and out without leaving the hub. */
+function GarageDoor() {
+  const [open, setOpen] = useState(false);
+  const car = loadGarage();
+  return (
+    <>
+      <button className="track-tile mt-3 flex w-full items-center gap-3 border border-line bg-board px-3 py-2 text-left sm:max-w-[440px]" onClick={() => setOpen(true)}>
+        <img src={`/cars/garage-${car.model}.webp`} alt="" width={80} height={45} loading="lazy" className="h-[45px] w-20 shrink-0 object-contain" />
+        <span className="min-w-0 flex-1">
+          <span className="wide block text-[17px] leading-tight text-paint">{t("Your garage")}</span>
+          <span className="caption mt-1 block">{t("Paint, tyres, parts and engine")}</span>
+        </span>
+        <span className="h-5 w-5 shrink-0 border border-paint/30" style={{ background: `linear-gradient(135deg, ${car.paint} 55%, ${car.paint2} 55%)` }} aria-hidden="true" />
+        <ChevronRight className="h-5 w-5 shrink-0 text-ink" />
+      </button>
+      {open && (
+        <Suspense fallback={null}>
+          <Garage3D onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
+    </>
   );
 }
 
@@ -886,6 +927,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
                 </button>
               )}
             </div>
+            <GarageDoor />
           </div>
         </div>
 

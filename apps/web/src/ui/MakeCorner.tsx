@@ -32,10 +32,10 @@ import {
   recordRun,
 } from "../modes/makeCornerDay";
 import { type CornerView, createCornerView, keepLightCorner } from "../game3d/cornerView";
-import { CAR_F1_CREDIT } from "../game3d/carF1";
+import { CornerCredit } from "./CornerCredit";
 import type { LapCamera } from "../game3d/lapScene";
 import { LapSound, soundMuted } from "../game3d/lapSound";
-import { SoundOff, SoundOn } from "./icons";
+import { Broadcast, LowDownforce, Rain, SoundOff, SoundOn } from "./icons";
 import { primaryBtn, secondaryBtn } from "./styles";
 import { shareLink } from "../shareLink";
 import { FAMILY_RUNS, type Family, addFamilyRun, familyTurn, newFamily, takeFamilyLink } from "../modes/familyGp";
@@ -76,8 +76,8 @@ const PROMPT: Record<Phase, string> = {
   rolling: t("Press for the throttle"),
   throttle: t("Flat out"),
 };
-/** Short enough for the pedal's cap (78 px on a phone): "Throttle" was wider than the cap at any readable size. */
-const PEDAL: Record<Phase, string> = { approach: t("Brake"), braking: t("Let go"), rolling: t("Power"), throttle: t("Flat out") };
+/** The pedal's colour: what to do now, red for the brake and green for the throttle. */
+const PEDAL_BG: Record<Phase, string> = { approach: "bg-lamp", braking: "bg-yellow", rolling: "bg-green", throttle: "bg-green" };
 
 /** "3.2 m early", "Spot on" */
 function early(m: number | null, unit: "m" | "km/h", spot: number): string {
@@ -335,7 +335,7 @@ export function MakeCorner() {
   // Space for the pedal on a keyboard; Enter for the next run
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (finish || modalOpen()) return;
+      if (finish || modalOpen() || e.target instanceof HTMLInputElement) return; // a name in Family GP is typed, not driven
       if (e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) press(e.type === "keydown");
@@ -356,6 +356,12 @@ export function MakeCorner() {
     [],
   );
 
+  useEffect(() => {
+    if (screen !== "run") return;
+    document.documentElement.classList.add("full-3d");
+    return () => document.documentElement.classList.remove("full-3d");
+  }, [screen]);
+
   /** Back to the start of the corner for another run. */
   const again = () => {
     const st = sim.current;
@@ -367,12 +373,14 @@ export function MakeCorner() {
     setScreen("ready");
     const s = scene.current;
     s?.reset();
+    view.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
   const practiceNew = () => {
     setFinish(false);
     setMode("practice");
     setPractice(randomCorner(practice.corner.id));
+    view.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
   const startFamily = (names: string[]) => {
@@ -390,119 +398,18 @@ export function MakeCorner() {
   const runNo = Math.min(runs.length + (screen === "result" ? 0 : 1), runsAllowed());
   const grades = result ? callGrades(result.score) : null;
 
+  const viewBtn = "grid h-11 w-10 shrink-0 place-items-center text-paint/90 hover:text-paint";
+
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-[880px] px-4 pt-6 pb-12 md:px-8 lg:pt-10">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div>
-            <div className="flex items-start gap-3">
-              <h1 className="wide text-[clamp(28px,6vw,52px)] leading-none text-paint">Make the corner</h1>
-              <HowToPlay game="make-the-corner" />
-            </div>
-            <p className="mt-2 max-w-[48ch] text-[15px] text-steel">
-              {mode === "daily"
-                ? raceWeekCorner()
-                  ? t("Race week: {circuit}'s corners all week, before its Grand Prix. The same for everyone. Brake, carry the speed, get on the power.", { circuit: label.circuit })
-                  : t("One famous corner a day, the same for everyone. Brake, carry the speed, get on the power.")
-                : t("Practice: any corner, any conditions, as often as you like.")}
-            </p>
-          </div>
-          {mode === "daily" ? (
-            <dl className="flex gap-6 text-center">
-              <div>
-                <dd className="wide num text-[26px] leading-none text-paint">
-                  {score}
-                  <span className="text-steel">/{MAX_POINTS}</span>
-                </dd>
-                <dt className="caption mt-1">{t("Best")}</dt>
-              </div>
-              <div>
-                <dd className="wide num text-[26px] leading-none text-steel">
-                  {runNo}/{runsAllowed()}
-                </dd>
-                <dt className="caption mt-1">{t("Run")}</dt>
-              </div>
-            </dl>
-          ) : (
-            done && (
-              <button className={secondaryBtn} onClick={() => setFinish(true)}>
-                {t("Today's result")}
-              </button>
-            )
-          )}
-        </div>
-
-        {/* the corner: where, and in what conditions */}
-        <div className="mt-4 flex items-center gap-3 border border-line bg-board/70 p-2.5 pr-4">
-          <div className="min-w-0 flex-1">
-            <p className="wide truncate text-[16px] leading-tight text-paint">{label.corner}</p>
-            <p className="truncate text-[13px] text-steel">
-              {t(data?.direction === "left" ? "{circuit}, a left turn" : data?.direction === "right" ? "{circuit}, a right turn" : "{circuit}, a turn", { circuit: label.circuit })}
-            </p>
-          </div>
-          <p className="shrink-0 text-right text-[13px] leading-tight text-paint">
-            {t(CONDITION_NAME[condition])}
-            {ideal && <span className="block text-[12px] text-steel">{t("perfect: {v} km/h", { v: kmh(ideal.minSpeed) })}</span>}
-          </p>
-        </div>
-
-        {familySetup && !family && <FamilySetup onStart={startFamily} onCancel={() => setFamilySetup(false)} />}
-        {!family && !familySetup && (
-          <button type="button" className="mt-3 text-[13px] text-steel underline decoration-line underline-offset-4 hover:text-paint" onClick={() => setFamilySetup(true)}>
-            {t("Family GP: play against the family on one phone")}
-          </button>
-        )}
-        {family && driver !== null && screen !== "result" && (
-          <p className="mt-3 border-l-2 border-ink pl-3 text-[15px] text-paint" role="status">
-            <strong className="wide">{family.names[driver]}</strong>{" "}
-            {t("to drive: run {n} of {total}", { n: family.runs[driver].length + 1, total: FAMILY_RUNS })}
-          </p>
-        )}
-
-        {mode === "daily" && (
-          <ol className="mt-3 flex gap-1" aria-label={t("{n} of {total} runs made, best {score} points", { n: runs.length, total: runsAllowed(), score })}>
-            {Array.from({ length: runsAllowed() }, (_, i) => (
-              <li key={i} className={`h-2.5 flex-1 ${i < runs.length ? (runs[i].points > 0 ? "bg-green" : "bg-kerb") : i === runs.length ? "bg-paint/40" : "bg-asphalt"}`} />
-            ))}
-          </ol>
-        )}
-
-        {/* Easy paints the racing line on the road, Hard doesn't (the light scene has no line to choose) */}
-        {cams && (
-          <div className="mt-3 flex items-center gap-3">
-            <div className="flex shrink-0 border border-line" role="group" aria-label={t("Difficulty")}>
-              {[true, false].map((on) => (
-                <button
-                  key={String(on)}
-                  type="button"
-                  disabled={screen === "run"}
-                  aria-pressed={easy === on}
-                  onClick={(e) => {
-                    e.currentTarget.blur(); // Space is the pedal
-                    setEasy(on);
-                    try {
-                      localStorage.setItem(EASY_KEY, on ? "1" : "0");
-                    } catch {
-                      // private mode: the choice lasts the visit
-                    }
-                  }}
-                  className={`wide h-10 px-4 text-[13px] uppercase tracking-wide ${easy === on ? "bg-paint text-night" : "text-steel"} disabled:cursor-not-allowed`}
-                >
-                  {on ? t("Easy") : t("Hard")}
-                </button>
-              ))}
-            </div>
-            <p className="text-[13px] leading-snug text-steel">{easy ? t("The line on the road shows when to brake.") : t("No line: find your own braking point.")}</p>
-          </div>
-        )}
-
+      <div className="max-lg:contents lg:grid lg:h-full lg:max-h-[820px] lg:min-h-[420px] lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
         {/* the 3D view: the whole view is the pedal */}
         <div
           ref={view}
-          className="relative mt-3 aspect-[4/5] touch-none overflow-hidden border border-line bg-night select-none sm:aspect-[16/9]"
+          className={`relative h-[calc(100%-124px)] min-h-[360px] overflow-hidden bg-night select-none lg:h-auto lg:min-h-0 [@media(max-height:460px)]:h-[calc(100%-36px)] [@media(max-height:460px)]:min-h-[210px] ${screen === "result" ? "touch-pan-y" : "touch-none"}`}
           onPointerDown={(e) => {
-            if ((e.target as HTMLElement).closest("[data-ui]")) return; // the sound switch is not the pedal
-            e.preventDefault();
+            if ((e.target as HTMLElement).closest("[data-ui]")) return; // the switches are not the pedal
+            if (screen !== "result") e.preventDefault();
             press(true);
           }}
           onPointerUp={() => press(false)}
@@ -510,91 +417,128 @@ export function MakeCorner() {
           onContextMenu={(e) => e.preventDefault()}
         >
           <canvas ref={canvas} className="block h-full w-full" aria-label={t("3D view of {corner} at {circuit}", { corner: label.corner, circuit: label.circuit })} />
+          {screen === "loading" && !noGl && <p className="absolute inset-0 grid place-items-center bg-night text-[14px] text-steel">{t("Loading the corner…")}</p>}
           {noGl && <p className="absolute inset-0 grid place-items-center p-6 text-center text-[15px] text-paint">{t("This game needs WebGL, which this browser has turned off.")}</p>}
-          {/* the dash, top right: the pedal is bottom right and the car bottom centre */}
-          <CornerCluster
-            key={`${corner.id}-${condition}`}
-            ref={cluster}
-            kmh={data ? kmh(data.conditions[condition].speed[0]) : 0}
-            className="absolute top-3 right-3 w-[184px] sm:w-[230px]"
-          />
-          {screen === "run" && phase !== "approach" && (
-            <span className={`caption absolute top-3 left-3 px-2 py-1 text-night ${phase === "braking" ? "bg-lamp" : phase === "rolling" ? "bg-yellow" : "bg-green"}`}>
-              {phase === "braking" ? t("Braking") : phase === "rolling" ? t("Carrying speed") : t("Throttle")}
-            </span>
-          )}
-          {screen === "ready" && (
-            <p className="absolute top-3 left-3 max-w-[calc(100%-212px)] sm:max-w-[calc(100%-260px)] bg-night/80 px-2.5 py-1.5 text-[12px] leading-snug text-paint/90 sm:text-[13px]">
-              {t("Boards at 300, 200, 100 and 50 m before the turn-in")}
-            </p>
-          )}
-          {screen === "loading" && <p className="absolute inset-0 grid place-items-center bg-night text-[14px] text-steel">{t("Loading the corner…")}</p>}
-          <button
-            type="button"
-            data-ui
-            onClick={() => {
-              const next = !muted;
-              setMuted(next);
-              (engine.current ??= new LapSound()).setMuted(next);
-            }}
-            aria-label={muted ? t("Turn the engine sound on") : t("Turn the engine sound off")}
-            aria-pressed={!muted}
-            className="absolute bottom-3 left-3 grid h-10 w-10 place-items-center bg-night/75 text-paint"
-          >
-            {muted ? <SoundOff className="h-5 w-5" /> : <SoundOn className="h-5 w-5" />}
-          </button>
-          {cams && screen !== "loading" && (
-            <button
-              type="button"
-              data-ui
-              onClick={() => {
-                const next = CAMERAS[(CAMERAS.indexOf(cam) + 1) % CAMERAS.length];
-                setCam(next);
-                try {
-                  localStorage.setItem(CAM_KEY, next);
-                } catch {
-                  // private mode: the choice lasts the visit
-                }
-              }}
-              aria-label={`${t("Change camera")}: ${t(CAMERA_NAME[cam]!)}`}
-              className="wide absolute bottom-3 left-[60px] h-10 bg-night/75 px-3 text-[12px] uppercase tracking-wide text-paint"
-            >
-              {t(CAMERA_NAME[cam]!)}
-            </button>
+          <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 bg-gradient-to-b from-night/90 via-night/50 to-transparent pt-2 pr-3 pb-8 pl-4">
+            <div className="min-w-0 pt-2">
+              <h1 className="wide text-[clamp(18px,2.6vw,34px)] leading-none text-paint">Make the corner</h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[14px] leading-snug text-paint">
+                {label.corner}, {label.circuit}
+                <span className="flex items-center gap-1.5 text-paint/80">
+                  {condition === "wet" && <Rain className="h-4 w-4" />}
+                  {condition === "lowdf" && <LowDownforce className="h-4 w-4" />}
+                  {t(CONDITION_NAME[condition])}
+                </span>
+              </p>
+            </div>
+            <div data-ui className="pointer-events-auto flex shrink-0 items-center [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.8))]">
+              {cams && screen !== "loading" && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur(); // Space is the pedal
+                    const next = CAMERAS[(CAMERAS.indexOf(cam) + 1) % CAMERAS.length];
+                    setCam(next);
+                    try {
+                      localStorage.setItem(CAM_KEY, next);
+                    } catch {
+                      // private mode: the choice lasts the visit
+                    }
+                  }}
+                  title={t(CAMERA_NAME[cam]!)}
+                  aria-label={`${t("Change camera")}: ${t(CAMERA_NAME[cam]!)}`}
+                  className={viewBtn}
+                >
+                  <Broadcast className="h-5 w-5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  const next = !muted;
+                  setMuted(next);
+                  (engine.current ??= new LapSound()).setMuted(next);
+                }}
+                aria-label={muted ? t("Turn the engine sound on") : t("Turn the engine sound off")}
+                aria-pressed={!muted}
+                className={viewBtn}
+              >
+                {muted ? <SoundOff className="h-5 w-5" /> : <SoundOn className="h-5 w-5" />}
+              </button>
+              <HowToPlay game="make-the-corner" />
+            </div>
+          </header>
+          {/* the Daily Quali's dial over the pedal; on a wide view it stands in the corner, the pedal in the other */}
+          {screen !== "loading" && (
+            <div className={`pointer-events-none absolute inset-x-0 px-2 min-[720px]:bottom-3 ${screen === "result" ? "bottom-2" : "bottom-[72px]"}`}>
+              <CornerCluster key={`${corner.id}-${condition}`} ref={cluster} kmh={data ? kmh(data.conditions[condition].speed[0]) : 0} />
+            </div>
           )}
           {(screen === "ready" || screen === "run") && (
-            <span
-              className={`launch-btn brake-pedal pointer-events-none absolute right-2 bottom-2 sm:right-4 sm:bottom-4 ${screen === "run" ? "launch-armed" : ""}`}
-              style={down ? { transform: "translateY(2px) scale(0.97)" } : undefined}
-              aria-hidden="true"
+            <p
+              role="status"
+              className={`wide pointer-events-none absolute inset-x-3 bottom-3 grid h-14 place-items-center px-4 text-center text-[17px] leading-tight text-night [text-shadow:none]! transition-transform duration-75 min-[720px]:right-4 min-[720px]:left-auto min-[720px]:w-[300px] ${screen === "ready" ? "bg-ink" : PEDAL_BG[phase]} ${down ? "translate-y-0.5 scale-[0.985]" : ""}`}
             >
-              <span className="launch-cap">
-                {/* two-word labels ("Flat out") wrap onto two centred lines inside the cap */}
-                <span className="wide block max-w-[72px] text-center text-[14px] leading-[1.05] tracking-[0.06em] sm:max-w-[88px] sm:text-[16px]">
-                  {screen === "ready" ? t("Go") : PEDAL[phase]}
-                </span>
-              </span>
-            </span>
+              {screen === "ready" ? t("Go") : PROMPT[phase]}
+            </p>
           )}
         </div>
 
-        {screen !== "result" ? (
-          <p className="mt-3 text-center text-[14px] text-steel" role="status">
-            {screen === "ready" ? (
-              <>
-                {t("Tap the view to start")}<span className="hidden [@media(hover:hover)]:inline"> {t("(or press Space)")}</span>. {t("Hold to brake, let go, then press for the throttle.")}
-              </>
-            ) : screen === "run" ? (
-              PROMPT[phase]
-            ) : null}
-          </p>
-        ) : (
-          result &&
-          grades &&
-          ideal && (
-            <div ref={resultBox} className="rise mt-5 scroll-mb-4">
+        <div className="border-line bg-board px-4 pt-3 pb-5 max-lg:border-t lg:overflow-y-auto lg:border-l lg:px-5 lg:pt-4">
+          {mode === "daily" && (
+            <ol className="flex gap-1" aria-label={t("{n} of {total} runs made, best {score} points", { n: runs.length, total: runsAllowed(), score })}>
+              {Array.from({ length: runsAllowed() }, (_, i) => (
+                <li key={i} className={`h-2 flex-1 ${i < runs.length ? (runs[i].points > 0 ? "bg-green" : "bg-kerb") : i === runs.length ? "bg-paint/40" : "bg-asphalt"}`} />
+              ))}
+            </ol>
+          )}
+          {/* Easy paints the racing line on the road, Hard doesn't (the light scene has no line to choose) */}
+          <div className={`flex items-center justify-between gap-4 ${mode === "daily" ? "mt-3" : ""}`}>
+            {cams && (
+              <div className="flex shrink-0 border border-line" role="group" aria-label={t("Difficulty")}>
+                {[true, false].map((on) => (
+                  <button
+                    key={String(on)}
+                    type="button"
+                    disabled={screen === "run"}
+                    aria-pressed={easy === on}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      setEasy(on);
+                      try {
+                        localStorage.setItem(EASY_KEY, on ? "1" : "0");
+                      } catch {
+                        // private mode: the choice lasts the visit
+                      }
+                    }}
+                    className={`h-11 px-4 text-[14px] font-semibold ${easy === on ? "bg-paint text-night" : "text-steel"} disabled:cursor-not-allowed`}
+                  >
+                    {on ? t("Easy") : t("Hard")}
+                  </button>
+                ))}
+              </div>
+            )}
+            <dl className="ml-auto flex gap-4 text-right">
+              {[...(mode === "daily" ? [[t("Best"), String(score)], [t("Run"), `${runNo}/${runsAllowed()}`]] : []), [t("Perfect"), ideal ? `${kmh(ideal.minSpeed)} km/h` : "-"]].map(([name, value]) => (
+                <div key={name}>
+                  <dt className="text-[12px] text-steel">{name}</dt>
+                  <dd className="wide num text-[17px] leading-tight whitespace-nowrap text-paint">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          {family && driver !== null && screen !== "result" && (
+            <p className="mt-3 border-l-2 border-ink pl-3 text-[15px] text-paint" role="status">
+              <strong className="wide">{family.names[driver]}</strong>{" "}
+              {t("to drive: run {n} of {total}", { n: family.runs[driver].length + 1, total: FAMILY_RUNS })}
+            </p>
+          )}
+
+          {screen === "result" && result && grades && ideal && (
+            <div ref={resultBox} className="rise mt-4 scroll-mb-4 border-t border-line pt-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <p className={`wide text-[clamp(26px,6vw,40px)] leading-none ${result.score.outcome === "done" ? "text-paint" : "text-kerb"}`}>
+                <p className={`wide text-[28px] leading-none ${result.score.outcome === "done" ? "text-paint" : "text-kerb"}`}>
                   {result.score.outcome === "done" ? (result.score.points >= MAX_POINTS - 5 ? t("Perfect corner") : `+${(result.score.lost ?? 0).toFixed(2)} s`) : offReason(result.score, result.phase).title}
                 </p>
                 <p className="wide num text-[22px] text-paint">
@@ -608,7 +552,7 @@ export function MakeCorner() {
                     : t("Through the corner, {s} s slower than the perfect lap.", { s: (result.score.lost ?? 0).toFixed(2) })
                   : offReason(result.score, result.phase).line}
               </p>
-              <ul className="mt-4 grid gap-2 sm:grid-cols-3">
+              <ul className="mt-4 grid gap-2 sm:max-lg:grid-cols-3">
                 {(
                   [
                     [t("Brake"), early(result.score.brakeM, "m", 0.5), t("Perfect: {m} m before the apex", { m: Math.round(apexS - ideal.brakeS) })],
@@ -666,31 +610,43 @@ export function MakeCorner() {
                 />
               )}
             </div>
-          )
-        )}
+          )}
 
-        {mode === "daily" && done && screen !== "result" && (
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <NextToday />
-          </div>
-        )}
+          {screen !== "result" && (
+            <div className="mt-4 space-y-3 border-t border-line pt-4 text-[14px] leading-snug text-steel">
+              <p className="text-paint">
+                {mode === "daily"
+                  ? raceWeekCorner()
+                    ? t("Race week: {circuit}'s corners all week, before its Grand Prix. The same for everyone. Brake, carry the speed, get on the power.", { circuit: label.circuit })
+                    : t("One famous corner a day, the same for everyone. Brake, carry the speed, get on the power.")
+                  : t("Practice: any corner, any conditions, as often as you like.")}
+              </p>
+              <p>
+                {t("Tap the view to start")}
+                <span className="hidden [@media(hover:hover)]:inline"> {t("(or press Space)")}</span>. {t("Hold to brake, let go, then press for the throttle.")}
+              </p>
+              {cams && <p>{easy ? t("The line on the road shows when to brake.") : t("No line: find your own braking point.")}</p>}
+              <p>{t("Boards at 300, 200, 100 and 50 m before the turn-in")}.</p>
+              {familySetup && !family && <FamilySetup onStart={startFamily} onCancel={() => setFamilySetup(false)} />}
+              {!family && !familySetup && (
+                <button type="button" className="text-left underline decoration-line underline-offset-4 hover:text-paint" onClick={() => setFamilySetup(true)}>
+                  {t("Family GP: play against the family on one phone")}
+                </button>
+              )}
+              {done && (
+                <div className="flex flex-wrap gap-2">
+                  <button className={secondaryBtn} onClick={() => setFinish(true)}>
+                    {t("Today's result")}
+                  </button>
+                  <NextToday />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      <p className="mt-6 px-4 text-center text-[12px] text-steel">
-        {t("Car:")}{" "}
-        <a className="underline decoration-line underline-offset-4 hover:text-paint" href={CAR_F1_CREDIT[0].url} target="_blank" rel="noreferrer">
-          {CAR_F1_CREDIT[0].title}
-        </a>{" "}
-        {t("by {author} ({license}), simplified and repainted. Surroundings:", { author: CAR_F1_CREDIT[0].author, license: CAR_F1_CREDIT[0].license })} ©{" "}
-        <a className="underline decoration-line underline-offset-4 hover:text-paint" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-          OpenStreetMap
-        </a>{" "}
-        {t("contributors (ODbL). Terrain:")}{" "}
-        <a className="underline decoration-line underline-offset-4 hover:text-paint" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noreferrer">
-          Terrain Tiles
-        </a>{" "}
-        {t("(SRTM, USGS 3DEP, Copernicus EU-DEM and others)")}
-      </p>
+      <CornerCredit />
 
       <GameAbout id="make-the-corner" />
       <AdBelow />

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import type { CornerData } from "../modes/makeCorner";
 import { idealCalls } from "../modes/makeCorner";
-import { type Station, smooth, strip, toWorld, wall } from "./geometry";
-import { type Surfaces, bandAlpha, boardTextures, distanceBoard, fenceAlpha, kerbTexture, surfaceTextures } from "./textures";
+import { type Station, boardWall, smooth, strip, toWorld, wall } from "./geometry";
+import { type Surfaces, bandAlpha, boardTextures, distanceBoard, fenceAlpha, kerbTexture, masonryTextures, patchyTarmac } from "./textures";
 
 /**
  * Everything between the grass and the road for one corner: the asphalt from
@@ -78,23 +78,23 @@ export function buildTrackside(c: CornerData, o: TracksideOptions) {
     return m;
   };
   const n = c.s.length;
-  const tex = surfaceTextures(o.wet);
+  const tex = masonryTextures();
   for (const t of Object.values(tex)) keep(t);
   const wetRough = (r: number) => (o.wet ? r * 0.45 : r);
 
   // ---- materials
-  // the photographed track asphalt is very dark (the photo, not the light): lifted to a mid grey in the dry, darker and glossy in the wet
   const asphaltMat = keep(
     new THREE.MeshStandardMaterial({
       map: o.photo.asphalt.map,
       normalMap: o.photo.asphalt.normal,
-      normalScale: new THREE.Vector2(o.wet ? 0.35 : 0.8, o.wet ? 0.35 : 0.8),
-      roughness: o.wet ? 0.32 : 0.86,
-      envMapIntensity: o.wet ? 0.9 : 0.4,
-      color: new THREE.Color().setScalar(o.wet ? 2.6 : 7),
+      normalScale: new THREE.Vector2(o.wet ? 0.35 : 0.55, o.wet ? 0.35 : 0.55),
+      roughness: o.wet ? 0.4 : 0.72,
+      envMapIntensity: o.wet ? 0.8 : 0.4,
+      color: new THREE.Color().setScalar(o.wet ? 1 : 1.575),
     }),
   );
-  const runoffMat = keep(new THREE.MeshStandardMaterial({ map: tex.runoff, roughness: wetRough(0.9), envMapIntensity: 0.3 }));
+  patchyTarmac(asphaltMat, o.wet);
+  const runoffMat = keep(new THREE.MeshStandardMaterial({ map: o.photo.asphalt.map, normalMap: o.photo.asphalt.normal, roughness: wetRough(0.9), envMapIntensity: 0.3, color: new THREE.Color(o.wet ? "#ffffff" : "#b0aba4").multiplyScalar(o.wet ? 0.8 : 4) }));
   const gravelMat = keep(new THREE.MeshStandardMaterial({ map: o.photo.gravel.map, normalMap: o.photo.gravel.normal, roughness: 1, color: o.wet ? "#a99a7c" : "#d6c4a0" }));
   const paintMat = keep(new THREE.MeshStandardMaterial({ color: "#efefea", roughness: wetRough(0.6), polygonOffset: true, polygonOffsetFactor: -2 }));
   const kerbTex = keep(kerbTexture());
@@ -113,7 +113,7 @@ export function buildTrackside(c: CornerData, o: TracksideOptions) {
   const postMat = keep(new THREE.MeshStandardMaterial({ color: "#7d8288", metalness: 0.5, roughness: 0.5 }));
   const wallMat = keep(new THREE.MeshStandardMaterial({ map: tex.concrete, roughness: 0.85, side: THREE.DoubleSide }));
   const fenceTex = keep(fenceAlpha());
-  const fenceMat = keep(new THREE.MeshStandardMaterial({ color: "#8d949b", metalness: 0.5, roughness: 0.5, alphaMap: fenceTex, alphaTest: 0.35, side: THREE.DoubleSide }));
+  const fenceMat = keep(new THREE.MeshStandardMaterial({ color: "#8d949b", metalness: 0.5, roughness: 0.5, alphaMap: fenceTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   const tecMat = keep(new THREE.MeshStandardMaterial({ roughness: 0.6 }));
 
   // ---- the road, its rubbered line and braking marks, and the edge lines
@@ -312,7 +312,8 @@ export function buildTrackside(c: CornerData, o: TracksideOptions) {
         if (run.length) len += Math.hypot(p[0] - run[run.length - 1][0], p[1] - run[run.length - 1][1]);
         run.push(p);
         if (len >= 6) {
-          boardSlots.push(run);
+          // printed to be read from the track: on the right-hand side the wall runs right to left
+          boardSlots.push(sd.sign > 0 ? run : run.reverse());
           run = [];
           len = -3; // a gap before the next board
         }
@@ -353,7 +354,7 @@ export function buildTrackside(c: CornerData, o: TracksideOptions) {
     const mat = keep(new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, side: THREE.DoubleSide }));
     const mine = boardSlots.filter((_, i) => i % boardTex.length === k);
     if (!mine.length) return;
-    add(wall(mine.flatMap((run) => [...run, null]), 0.12, 1.02), mat, { cast: true });
+    add(boardWall(mine), mat, { cast: true });
   });
 
   group.add(distanceBoards(c, o.street, keep));

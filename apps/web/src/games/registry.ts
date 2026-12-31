@@ -9,6 +9,7 @@
  */
 import { DAILY_LAPS, allDailies, bestMedal, dateKey, loadDaily } from "../modes/daily";
 import { t, tn } from "../i18n";
+import { MAX_POINTS as CASE_MAX, TRIES as CASE_TRIES, caseOver, casePoints, dayCase, detectiveDoneDays } from "../modes/detective";
 import { type Medal, MEDAL_NAME } from "../modes/medals";
 import { MYSTERY_TRIES, isOver, isSolved, loadMystery, mysteryDoneDays } from "../modes/mystery";
 import { loadPitStop, secs, todaysStop } from "../modes/pitstop";
@@ -26,7 +27,7 @@ import { ROUNDS as DEEP_ROUNDS, deepDone, deepDoneDays, deepRounds, deepScore } 
 import { contextoDay, contextoDoneDays, contextoOver } from "../modes/contexto";
 import { CELLS as GRID_CELLS, dailyGrid, gridDoneDays, gridGuesses, gridState } from "../modes/paddockGrid";
 
-export type GameId = "quali" | "mystery" | "pit-stop" | "higher-lower" | "make-the-corner" | "corner-order" | "speed-trap" | "line-up" | "aerial" | "backmarker" | "grid-contexto" | "paddock-grid" | "reaction";
+export type GameId = "quali" | "mystery" | "pit-stop" | "higher-lower" | "make-the-corner" | "speed-detective" | "corner-order" | "speed-trap" | "line-up" | "aerial" | "backmarker" | "grid-contexto" | "paddock-grid" | "reaction";
 
 /** Where a game stands today, for the "Today" bar and the hub. */
 export interface TodayStatus {
@@ -45,8 +46,11 @@ export interface GameDef {
   route: string | null;
   /** daily: a new round every day; endless: play as often as you like */
   cadence: "daily" | "endless";
-  /** counts towards "x of y played today" */
+  /** counts towards "x of y played today" (ask inSet: a game can join or leave the set on a date) */
   inDailySet: boolean;
+  /** the set's first day with this game in it, and its first day without it */
+  setFrom?: string;
+  setUntil?: string;
   /** one line, for "Play next" lists */
   tagline: string;
   /** two lines, for the hub card */
@@ -60,6 +64,9 @@ export interface GameDef {
   /** for daily games: every day the round was finished, read in one go (streaks scan the whole history) */
   doneDays?(): string[];
 }
+
+/** The Speed Detective takes Pit stop's place in the daily set on this day (the server's full_set() uses the same date). */
+export const DETECTIVE_IN_SET = "2027-01-01";
 
 export const GAMES: GameDef[] = [
   {
@@ -142,6 +149,7 @@ export const GAMES: GameDef[] = [
     route: "/pit-stop",
     cadence: "daily",
     inDailySet: true,
+    setUntil: DETECTIVE_IN_SET,
     tagline: "Four wheels, then go on green",
     blurb: "Four wheels light up one at a time. Change them, then go on green. The record is 1.80 s.",
     title: "Pit stop: change four tyres, go on green | Lapdle",
@@ -240,6 +248,43 @@ export const GAMES: GameDef[] = [
       return runs.length ? { state: "playing", label: tn(runsAllowed(day) - runs.length, "{n} run left", "{n} runs left") } : { state: "new", label: t("Not started") };
     },
     doneDays: cornerDoneDays,
+  },
+  {
+    id: "speed-detective",
+    name: "The Speed Detective",
+    short: "Detective",
+    route: "/speed-detective",
+    cadence: "daily",
+    inDailySet: true,
+    setFrom: DETECTIVE_IN_SET,
+    tagline: "How fast was it going?",
+    blurb: "A car went straight on at a real corner, in 3D. Work out how fast it arrived: set a speed, send your own car after it and see where that one stops.",
+    title: "The Speed Detective: how fast was the car going? | Lapdle",
+    howTo: {
+      steps: [
+        "A real corner in 3D. A car locked its brakes at the orange line and went straight on. Its marks show how far it went. How fast did it arrive?",
+        "Set a speed and send your own car. It brakes at the same place, on the same road. If it stops short of the other car, that one was faster; if it goes past, slower.",
+        "You have five tries, and a hint after each miss. Within 5 km/h solves the case, and the sooner you do, the more points.",
+      ],
+      tip: "Start from what you know: how fast do cars arrive at this corner? In the rain they need more road to stop.",
+    },
+    guide: {
+      intro: "The Speed Detective is a daily deduction game: a car has run off at a real corner, and you work out how fast it was going by driving the same road yourself.",
+      scoring:
+        "Solving the case on the first try is worth 1,000 points, then 800, 600, 400 and 200 on the fifth. An unsolved case scores nothing. Both cars follow Lapdle's own physics: the same car, grip and downforce as in the other games.",
+      tips: [
+        "The hardest braking is at the top: from 340 to 300 km/h takes only about 13 m in the dry, because downforce presses the car onto the road.",
+        "Off the road the car slows much less, so a few km/h more carry it several metres further. Look at where the marks leave the road.",
+        "Two tries tell you how many metres 10 km/h are worth. Use that for the third.",
+        "Drag across the picture to look at the scene from another side.",
+      ],
+    },
+    today(day = dateKey()) {
+      const r = dayCase(day);
+      if (caseOver(r)) return { state: "done", label: `${casePoints(r)}/${CASE_MAX}` };
+      return r.tries.length ? { state: "playing", label: t("Try {n} of {total}", { n: r.tries.length + 1, total: CASE_TRIES }) } : { state: "new", label: t("New today") };
+    },
+    doneDays: detectiveDoneDays,
   },
   {
     id: "corner-order",
@@ -537,10 +582,11 @@ export const GAME_PAGES = GAMES.filter((g) => g.route).map((g) => g.route!.slice
 export type GamePage = (typeof GAME_PAGES)[number];
 
 /** The daily set and how much of it is done: "2 of 3 played today". */
-export const DAILY_SET = GAMES.filter((g) => g.inDailySet);
+export const inSet = (g: GameDef, day = dateKey()) => g.inDailySet && day >= (g.setFrom ?? "") && !(g.setUntil && day >= g.setUntil);
+export const dailySet = (day = dateKey()) => GAMES.filter((g) => inSet(g, day));
 export function todayProgress(day = dateKey()) {
-  const status = DAILY_SET.map((g) => ({ game: g, status: g.today(day) }));
-  return { items: status, done: status.filter((s) => s.status.state === "done").length, total: DAILY_SET.length };
+  const status = dailySet(day).map((g) => ({ game: g, status: g.today(day) }));
+  return { items: status, done: status.filter((s) => s.status.state === "done").length, total: status.length };
 }
 
 /** Pages that aren't games, with their titles. */

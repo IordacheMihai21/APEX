@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SOFT_RED, buildCarF1 } from "./carF1";
-import { type Garage, isChampion, numberToday } from "./garage";
+import { type Garage, isChampion, lookOf, numberToday } from "./garage";
 
 /**
  * The garage's car as cut-out pictures for Lapdle Wrapped (ui/Wrapped.tsx), drawn once on the player's device: from the
@@ -50,12 +50,15 @@ function cut(from: HTMLCanvasElement, width: number): Promise<StoryPicture> {
   return new Promise((ok, no) => out.toBlob((b) => (b ? ok({ src: URL.createObjectURL(b), width, height }) : no(new Error("no picture"))), "image/png"));
 }
 
-export async function drawStoryCar(g: Garage): Promise<Record<StoryView, StoryPicture>> {
+const NOTHING = new THREE.MeshBasicMaterial({ visible: false });
+
+/** the car in a photographer's light, for as long as `draw` takes */
+async function inStudio<T>(g: Garage, detail: "lite" | undefined, w: number, h: number, draw: (o: { canvas: HTMLCanvasElement; renderer: THREE.WebGLRenderer; built: ReturnType<typeof buildCarF1>; ground: THREE.Mesh; render: (c: THREE.Camera) => void }) => Promise<T>): Promise<T> {
   const canvas = document.createElement("canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
-  const built = buildCarF1(undefined, { paint: g.paint, paint2: g.paint2, paint3: g.paint3, pattern: g.pattern, ink: g.ink, accent: "#f2f2ee", tyreBand: SOFT_RED, parts: g.parts, model: g.model });
+  const built = buildCarF1(detail, { ...lookOf(g), tyreBand: SOFT_RED });
   try {
-    renderer.setSize(W, H, false);
+    renderer.setSize(w, h, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true;
@@ -78,8 +81,17 @@ export async function drawStoryCar(g: Garage): Promise<Record<StoryView, StoryPi
     const [champion] = await Promise.all([isChampion().catch(() => false), built.ready]);
     built.setNumber(numberToday(g, champion));
     await built.ready;
-    const middle = new THREE.Box3().setFromObject(built.car).getCenter(new THREE.Vector3());
+    return await draw({ canvas, renderer, built, ground, render: (c) => renderer.render(scene, c) });
+  } finally {
+    built.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+}
 
+export const drawStoryCar = (g: Garage) =>
+  inStudio(g, undefined, W, H, async ({ canvas, built, ground, render }) => {
+    const middle = new THREE.Box3().setFromObject(built.car).getCenter(new THREE.Vector3());
     const out = {} as Record<StoryView, StoryPicture>;
     for (const view of ["front", "rear", "top"] as const) {
       const { at, fov, width } = VIEWS[view];
@@ -88,13 +100,85 @@ export async function drawStoryCar(g: Garage): Promise<Record<StoryView, StoryPi
       if (view === "top") camera.up.set(0, 0, -1);
       camera.lookAt(0, view === "top" ? 0 : 0.4, middle.z);
       ground.visible = view !== "top";
-      renderer.render(scene, camera);
+      render(camera);
       out[view] = await cut(canvas, width);
     }
     return out;
-  } finally {
-    built.dispose();
-    renderer.dispose();
-    renderer.forceContextLoss();
+  });
+
+/** the ground the pit box's pictures hold, metres, the middle of the wheelbase at its centre */
+export const PIT_W = 3;
+export const PIT_H = 6.6;
+export interface PitCar {
+  /** the car without its wheels, and the four wheels alone, from straight above, nose up, on the same frame */
+  body: string;
+  tyres: string;
+  /** where each wheel is from the centre (y down the picture) and its size, metres */
+  wheels: Record<"fl" | "fr" | "rl" | "rr", { x: number; y: number; w: number; l: number }>;
+}
+
+const drawPitCar = (g: Garage): Promise<PitCar> =>
+  inStudio(g, "lite", PIT_W * 180, PIT_H * 180, async ({ canvas, renderer, built, ground, render }) => {
+    renderer.toneMappingExposure = 0.6; // in the pit lane at night, not on a white page
+    const camera = new THREE.OrthographicCamera(-PIT_W / 2, PIT_W / 2, PIT_H / 2, -PIT_H / 2, 0.1, 30);
+    camera.up.set(0, 0, -1);
+    camera.position.set(0, 10, 0);
+    camera.lookAt(0, 0, 0);
+    const picture = () => {
+      render(camera);
+      return new Promise<string>((ok, no) =>
+        canvas.toBlob(
+          (b) => {
+            if (!b) return no(new Error("no picture"));
+            const r = new FileReader();
+            r.onload = () => ok(r.result as string);
+            r.onerror = () => no(r.error);
+            r.readAsDataURL(b);
+          },
+          "image/webp",
+          0.92,
+        ),
+      );
+    };
+    const wheels = {} as PitCar["wheels"];
+    built.car.updateMatrixWorld(true);
+    for (const o of built.wheels) {
+      const box = new THREE.Box3().setFromObject(o);
+      const c = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      wheels[o.name.slice(-2).toLowerCase() as keyof typeof wheels] = { x: c.x, y: c.z, w: size.x, l: size.z };
+      o.visible = false;
+    }
+    const body = await picture();
+    // the wheels alone (what a wheel already hides, its old rim, stays hidden)
+    ground.visible = false;
+    const hide = (o: THREE.Object3D) => {
+      if (built.wheels.includes(o)) return void (o.visible = true);
+      if (o instanceof THREE.Mesh) o.material = NOTHING;
+      o.children.forEach(hide);
+    };
+    hide(built.car);
+    return { body, tyres: await picture(), wheels };
+  });
+
+const PIT_KEY = "lapdle.pitcar.v1";
+/**
+ * The garage's car for Pit stop, from straight above. Drawing it holds the page up for a second or two, so the picture is
+ * kept on the device until the car or its number changes.
+ */
+export async function pitCar(g: Garage): Promise<PitCar> {
+  const key = JSON.stringify([g, numberToday(g, await isChampion().catch(() => false))]);
+  try {
+    const kept = JSON.parse(localStorage.getItem(PIT_KEY) ?? "null") as { key: string; car: PitCar } | null;
+    if (kept?.key === key) return kept.car;
+  } catch {
+    /* drawn again */
   }
+  const car = await drawPitCar(g);
+  try {
+    localStorage.setItem(PIT_KEY, JSON.stringify({ key, car }));
+  } catch {
+    /* no room: it's drawn again next time */
+  }
+  return car;
 }

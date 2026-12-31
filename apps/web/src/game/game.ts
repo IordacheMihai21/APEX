@@ -1,5 +1,6 @@
 import {
   CONDITION_CARS,
+  carConstants,
   type CarModel,
   type Condition,
   type Complex,
@@ -28,7 +29,7 @@ import type { SceneryData } from "./surroundings";
 import { C, lossColor } from "./palette";
 import { type PersonalBest, loadPB, loadSectorBests, logEvent, savePB, saveSectorBests } from "./storage";
 import { type Grade, type GroupGrade, gradeFor } from "../modes/grading";
-import { type DriveState, driveState, wheelDriveState } from "./drive";
+import { type DriveState, driveState, pedals, wheelDriveState } from "./drive";
 import { stretchOf } from "./stretch";
 import type { CornerData } from "../modes/makeCorner";
 
@@ -117,6 +118,9 @@ export interface Snapshot {
   canUndo: boolean;
   raceTimeMs: number;
   raceSpeedKmh: number;
+  /** how far down each pedal is, 0..1 */
+  throttle: number;
+  brake: number;
   result: RunResult | null;
   pbMs: number | null;
   attempts: number;
@@ -141,6 +145,10 @@ export interface Snapshot {
   mapViews: MapView[];
   /** Running the perfect lap as a demo (after the daily is over): nothing counts. */
   demo: boolean;
+  /** Watching the lap just driven again (watchAgain): nothing counts. */
+  replay: boolean;
+  /** how many times real time the lap plays */
+  playback: number;
   /** the demo is your lap against the day's leader (watchVsLeader), not the perfect lap */
   vsLeader: boolean;
   /** The perfect line has been revealed and is drawn under yours. */
@@ -363,6 +371,11 @@ export class Game {
       const against = this.demo && this.leaderGhost ? this.leaderGhost.sim.samples.elapsedMs : null;
       liveDelta = against && i < against.length ? this.sim.samples.elapsedMs[i] - against[i] : this.sim.samples.elapsedMs[i] - this.reference.samples.elapsedMs[i] * this.pace.scale;
     }
+    let pedal = { throttle: 0, brake: 0 };
+    if (this.sim && speed > 0) {
+      const at = Math.max(60, Math.min(this.sim.rawLapTimeMs - 60, runUp < 0 ? this.sim.rawLapTimeMs + runUp : this.raceT));
+      pedal = pedals(carConstants(this.car), speed / 3.6, (this.sampleAt(this.sim, at + 60).speed - this.sampleAt(this.sim, at - 60).speed) / 0.12);
+    }
     return {
       phase: this.phase,
       complex: this.sel.complex,
@@ -373,6 +386,7 @@ export class Game {
       canUndo: this.history.length > 0,
       raceTimeMs: this.raceT,
       raceSpeedKmh: speed,
+      ...pedal,
       result: this.result,
       pbMs: this.pb?.lapTimeMs ?? null,
       attempts: this.attempts,
@@ -389,6 +403,8 @@ export class Game {
       paceLabel: this.pace.label,
       challengeMs: this.challengeMs,
       demo: this.demo,
+      replay: this.replay,
+      playback: this.speed,
       vsLeader: this.demo && !!this.leaderGhost,
       mapView: this.mapView,
       mapViews: this.mapViews(),
@@ -718,12 +734,7 @@ export class Game {
     // lights hold 0.2–1.0 s after the fifth, like the real start; shorter from the second lap on
     this.lightsHold = this.attempts === 0 ? 200 + Math.random() * 800 : 150 + Math.random() * 300;
     this.lightMs = this.attempts === 0 ? LIGHT_MS_FIRST : LIGHT_MS_REPEAT;
-    this.skids = [];
-    this.spray = [];
-    this.sprayFrom = null;
-    this.prevWheels = null;
-    this.sparks = [];
-    this.prevSpeed = 0;
+    this.clearEffects();
     this.lastRaced = this.z.join(",");
     const i0 = this.focus !== null ? this.indexAt(sim, this.raceT) : 0;
     this.camera.animateTo(sim.samples.x[i0], sim.samples.y[i0], RACE_TRACK_PX_SLOW / this.track.widthMeters, this.headingAt(i0) - Math.PI / 2, 450);
@@ -831,11 +842,11 @@ export class Game {
    * The lap now, for the 3D view: the simulated lap, the race clock (ms; 0 on the grid while the lights come on), and the
    * pace target's lap with how much slower it runs; null outside a lap.
    */
-  lapView(): { sim: SimulationResult; tMs: number; phase: Phase; ghost: SimulationResult; ghostScale: number; ghostName: string | null; rivals: { sim: SimulationResult; name: string | null }[] } | null {
+  lapView(): { sim: SimulationResult; tMs: number; phase: Phase; ghost: SimulationResult; ghostScale: number; ghostName: string | null; rivals: { sim: SimulationResult; name: string | null }[]; paused: boolean; span: [number, number] } | null {
     if (!this.sim || (this.phase !== "lights" && this.phase !== "race" && this.phase !== "result")) return null;
     const leader = this.demo ? this.leaderGhost : null;
     const tMs = this.phase === "lights" ? this.runUpMs() : this.raceT;
-    return { sim: this.sim, tMs, phase: this.phase, ghost: leader?.sim ?? this.reference, ghostScale: leader ? 1 : this.pace.scale, ghostName: leader ? (leader.name ?? "") : null, rivals: this.demo ? this.rivalGhosts : [] };
+    return { sim: this.sim, tMs, phase: this.phase, ghost: leader?.sim ?? this.reference, ghostScale: leader ? 1 : this.pace.scale, ghostName: leader ? (leader.name ?? "") : null, rivals: this.demo ? this.rivalGhosts : [], paused: this.paused, span: this.lapSpan(this.sim) };
   }
 
   /** the leader's lap while watching your own against it (watchVsLeader) */
@@ -878,19 +889,72 @@ export class Game {
     this.lightsLit = 0;
     this.lightsHold = 300;
     this.lightMs = LIGHT_MS_REPEAT;
-    this.skids = [];
-    this.spray = [];
-    this.sprayFrom = null;
-    this.prevWheels = null;
-    this.sparks = [];
-    this.prevSpeed = 0;
+    this.clearEffects();
     this.camera.animateTo(sim.samples.x[0], sim.samples.y[0], RACE_TRACK_PX_SLOW / this.track.widthMeters, this.headingAt(0) - Math.PI / 2, 450);
     logEvent("leader_watched", { track: this.track.id });
     this.emit();
   }
 
   skip() {
-    if ((this.phase === "race" || this.phase === "lights") && this.sim) this.demo ? this.finishDemo() : this.finishRace();
+    if ((this.phase === "race" || this.phase === "lights") && this.sim) this.endLap();
+  }
+
+  private endLap() {
+    this.paused = false;
+    if (this.replay) this.finishReplay();
+    else if (this.demo) this.finishDemo();
+    else this.finishRace();
+  }
+
+  private paused = false;
+  /** Hold the lap where it is. The lap was simulated before it started, so its time doesn't change. */
+  setPaused(on: boolean) {
+    this.paused = on;
+  }
+
+  /** the part of the lap that plays (ms): all of it, or the run through the one corner in play */
+  private lapSpan(sim: SimulationResult): [number, number] {
+    return this.window ? [Math.max(0, this.window.startMs - 2500), Math.min(sim.rawLapTimeMs, this.window.endMs + 700)] : [0, sim.rawLapTimeMs];
+  }
+
+  /** Move the lap being watched to tMs. Stops just short of the end: playing on from there finishes it. */
+  seek(tMs: number) {
+    if (this.phase !== "race" || !this.sim) return;
+    const [from, to] = this.lapSpan(this.sim);
+    this.raceT = Math.max(from, Math.min(to - 1, tMs));
+    this.clearEffects();
+    this.emit();
+  }
+
+  private replay = false;
+  /** Watch the lap just driven again, from its result. Nothing it does is recorded, and it ends on the same result. */
+  watchAgain() {
+    if (this.phase !== "result" || !this.sim || !this.result) return;
+    this.replay = true;
+    this.raceT = this.lapSpan(this.sim)[0];
+    this.phase = "race";
+    this.clearEffects();
+    const p = this.sampleAt(this.sim, this.raceT);
+    this.camera.animateTo(p.x, p.y, RACE_TRACK_PX_SLOW / this.track.widthMeters, p.heading - Math.PI / 2, 450);
+    logEvent("replay_watched", { track: this.track.id });
+    this.emit();
+  }
+
+  private finishReplay() {
+    this.replay = false;
+    this.raceT = this.sim!.rawLapTimeMs;
+    this.phase = "result";
+    this.frameResult();
+    this.emit();
+  }
+
+  private clearEffects() {
+    this.skids = [];
+    this.spray = [];
+    this.sprayFrom = null;
+    this.prevWheels = null;
+    this.sparks = [];
+    this.prevSpeed = 0;
   }
 
   private challengeSim: SimulationResult | null = null;
@@ -946,12 +1010,7 @@ export class Game {
     this.lightsLit = 0;
     this.lightsHold = 300;
     this.lightMs = LIGHT_MS_REPEAT;
-    this.skids = [];
-    this.spray = [];
-    this.sprayFrom = null;
-    this.prevWheels = null;
-    this.sparks = [];
-    this.prevSpeed = 0;
+    this.clearEffects();
     this.camera.animateTo(sim.samples.x[0], sim.samples.y[0], RACE_TRACK_PX_SLOW / this.track.widthMeters, this.headingAt(0) - Math.PI / 2, 450);
     logEvent("perfect_watched", { track: this.track.id });
     this.emit();
@@ -1509,7 +1568,7 @@ export class Game {
       }
       animating = true;
     } else if (this.phase === "race" && this.sim) {
-      this.raceT += dt * 1000 * this.speed;
+      if (!this.paused) this.raceT += dt * 1000 * this.speed;
       const p = this.sampleAt(this.sim, this.raceT);
       const kmh = p.speed * 3.6;
       const speed01 = Math.min(1, kmh / 340);
@@ -1547,7 +1606,7 @@ export class Game {
         this.lastEmit = now;
         this.emit();
       }
-      if (this.raceT >= this.sim.rawLapTimeMs || (this.window && this.raceT >= this.window.endMs + 700)) this.demo ? this.finishDemo() : this.finishRace();
+      if (this.raceT >= this.sim.rawLapTimeMs || (this.window && this.raceT >= this.window.endMs + 700)) this.endLap();
       animating = true;
     } else this.shake = [0, 0];
     if (this.sparks.length || this.spray.length) animating = true;

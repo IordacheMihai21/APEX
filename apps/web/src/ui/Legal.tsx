@@ -102,11 +102,11 @@ export function Legal() {
 
         <Section title="Map data">
           <p>
-            Circuit surroundings are drawn from{" "}
+            Circuit surroundings, and the Monaco and Las Vegas layouts, are drawn from{" "}
             <a className={link} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
               OpenStreetMap
             </a>{" "}
-            data, © OpenStreetMap contributors, available under the Open Database License (ODbL). The extracted surroundings data used by the game is itself available under the ODbL; ask us for a copy.
+            data, © OpenStreetMap contributors, available under the Open Database License (ODbL). The extracted surroundings data used by the game is itself available under the ODbL; ask us for a copy. The middle of the road at Monaco was checked on aerial photos from IGN (BD ORTHO), and the road's heights there are from IGN's ground model (RGE ALTI), both under the Licence Ouverte 2.0. The ground in the 3D lap also uses: Zandvoort, AHN (Actueel Hoogtebestand Nederland, CC0); Austin and Las Vegas, the USGS 3D Elevation Program (public domain); Barcelona, MDT05 CC BY 4.0 scne.es; Monza and Imola, TINITALY 1.1 (Tarquini and others, INGV, CC BY 4.0). The colours of the ground at Austin come from USGS aerial photos (The National Map, public domain) and at Interlagos from the city of São Paulo's orthophotos (MDC 2020, CC0). At Barcelona, Spa, Imola and the Red Bull Ring they are made from the aerial photos named below, at Zandvoort from Beeldmateriaal Nederland's (PDOK, CC BY 4.0), with colours from Sentinel-2; at Silverstone, Suzuka, the Hungaroring and Monza from Sentinel-2 and the OpenStreetMap data. They contain modified Copernicus Sentinel data 2024, 2025 and 2026. At Yas Marina and Las Vegas the ground is drawn from the OpenStreetMap data. The run-offs at Austin follow NAIP aerial photos (USDA, public domain); those at Yas Marina contain modified Copernicus Sentinel data 2026. The trees at Spa, Imola, Barcelona, Austin and Yas Marina stand where the High Resolution Canopy Height Maps by Meta and the World Resources Institute show them (Tolan and others, 2024, CC BY 4.0; source imagery © 2016 Maxar); we picked single trees out of the map. The painted run-offs were read from official aerial photos: PNOA CC BY 4.0 scne.es at Barcelona, orthophotos of the Service public de Wallonie (CC BY 4.0) at Spa, Regione Emilia-Romagna, Ortofoto RER 2022 (CC BY 4.0) at Imola, and at the Red Bull Ring <a href="https://basemap.at">Data source: basemap.at</a> (CC BY 4.0).
           </p>
           <p>
             Make the corner's ground is real elevation from{" "}
@@ -146,11 +146,7 @@ export function Legal() {
             <a className={link} href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noreferrer">
               "F1 2026 concept (polygon model)"
             </a>{" "}
-            by Qvist Designs, with the steering wheel of{" "}
-            <a className={link} href="https://skfb.ly/pKNCK" target="_blank" rel="noreferrer">
-              "AM26 - F1 25/F1 2026 DLC"
-            </a>{" "}
-            by DeX, both under the{" "}
+            by Qvist Designs, under the{" "}
             <a className={link} href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
               Creative Commons Attribution 4.0 licence (CC BY 4.0)
             </a>

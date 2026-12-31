@@ -29,6 +29,15 @@ describe("standPieces", () => {
     const flat = [-40, 80, 40, 80, 40, 95, -40, 95];
     expect(standPieces(flat, near)).toHaveLength(1);
   });
+  it("keeps a straight stand whole that stands askew to the nearest track, facing it", () => {
+    // 100 m long, 12 m deep, its line at 45 degrees to the way to the track
+    const [c, s] = [Math.SQRT1_2, Math.SQRT1_2];
+    const flat = [[-50, 0], [50, 0], [50, 12], [-50, 12]].flatMap(([t, f]) => [120 - c * t + s * f, s * t + c * f]);
+    const pieces = standPieces(flat, near);
+    expect(pieces).toHaveLength(1);
+    expect(pieces[0].away[0]).toBeCloseTo(s);
+    expect(pieces[0].away[1]).toBeCloseTo(c);
+  });
   it("splits a stand curved round a hairpin so no piece covers the track", () => {
     // a 12 m deep strip round the outside of the hairpin, 75 to 87 m from its centre
     const outer = Array.from({ length: 31 }, (_, i) => (i / 30) * Math.PI).flatMap((a) => [Math.cos(a) * 87, Math.sin(a) * 87]);

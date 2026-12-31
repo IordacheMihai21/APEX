@@ -1,3 +1,5 @@
+import { type CarConstants, gripAt } from "@apex/engine";
+
 /**
  * Presentation-only drivetrain: derives gear, RPM and rev-light count from
  * simulated speed so the HUD and engine note feel like a real car. The physics
@@ -26,6 +28,17 @@ export function driveState(kmh: number): DriveState {
   const rpm = RPM_MIN + (RPM_MAX - RPM_MIN) * (g === 1 ? Math.max(0.15, f) : f);
   const leds = Math.round(((rpm - RPM_MIN) / (RPM_MAX - RPM_MIN)) * REV_LEDS);
   return { gear: g, rpm, leds, shift: f > 0.97 && g < SHIFT_KMH.length - 1 };
+}
+
+/**
+ * The pedals the physics is on at this speed (m/s) and acceleration (m/s²), each 0..1: what the tyres push with once the
+ * drag is taken off, against the most the engine (throttle) or the grip (brake) could give.
+ */
+export function pedals(c: CarConstants, v: number, accel: number): { throttle: number; brake: number } {
+  const push = accel + c.kDrag * v * v;
+  const grip = gripAt(c, v);
+  const share = push / (push > 0 ? Math.min(grip, c.powerPerMass / Math.max(1, v)) : grip);
+  return { throttle: Math.max(0, Math.min(1, share)), brake: Math.max(0, Math.min(1, -share)) };
 }
 
 /** The 3D race HUD uses the steering wheel's gear and rev fraction, not speed-based shift bands. */

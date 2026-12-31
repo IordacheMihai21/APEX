@@ -17,6 +17,7 @@ const DONE_MARK: Partial<Record<GameId, string>> = {
   "pit-stop": "🔧",
   "higher-lower": "↕️",
   "make-the-corner": "🎯",
+  "speed-detective": "🔍",
   "corner-order": "🔢",
   "speed-trap": "📸",
   "line-up": "🧩",

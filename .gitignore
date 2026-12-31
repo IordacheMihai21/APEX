@@ -23,3 +23,4 @@ marketing/
 # F1DB download for build:lineup (~85 MB; the game ships apps/web/src/game/lineup.json)
 data/raw/f1db/
 data/raw/terrain/
+data/raw/ortho/

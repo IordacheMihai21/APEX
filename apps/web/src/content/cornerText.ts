@@ -197,7 +197,7 @@ export const CORNER_TEXT: Record<string, { slug: string; where: string[]; drive:
       "Getting impatient on the throttle and running wide on the exit.",
     ],
   },
-  "monaco-8": {
+  "monaco-9": {
     slug: "rascasse",
     where: [
       "Rascasse is the tight right-hander near the end of the lap at Monaco, round the harbourside restaurant of the same name, a rascasse being a fish of the Mediterranean. It comes after the swimming pool section and is followed by the final corner, which leads onto the start straight. The pit lane entry is here, on the inside.",

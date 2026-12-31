@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { t, withLang } from "../i18n";
 import { type GameId, game as gameDef } from "../games/registry";
 import { primaryBtn } from "./styles";
@@ -63,7 +64,8 @@ export function HowToPlay({ game, onOpenChange }: { game: Game; onOpenChange?: (
       >
         ?
       </button>
-      {open && (
+      {/* out of the game's own box, which may clip it or lie under the page */}
+      {open && createPortal(
         <div
           className="fixed inset-0 z-30 flex cursor-default items-end justify-center bg-night/80 backdrop-blur-[2px] sm:items-center sm:p-4"
           onPointerDown={(e) => e.stopPropagation()}
@@ -104,7 +106,8 @@ export function HowToPlay({ game, onOpenChange }: { game: Game; onOpenChange?: (
               {t("Play")}
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

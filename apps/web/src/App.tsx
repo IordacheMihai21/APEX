@@ -78,6 +78,7 @@ const FastestPage = lazy(() => fresh(() => import("./ui/Leaderboards")).then((m)
 const ClubPage = lazy(() => fresh(() => import("./ui/Leaderboards")).then((m) => ({ default: m.ClubPage })));
 const Team = lazy(() => fresh(() => import("./ui/Team")).then((m) => ({ default: m.Team })));
 const OrderCorners = lazy(() => fresh(() => import("./ui/OrderCorners")).then((m) => ({ default: m.OrderCorners })));
+const SpeedDetective = lazy(() => fresh(() => import("./ui/SpeedDetective")).then((m) => ({ default: m.SpeedDetective })));
 const SpeedTrap = lazy(() => fresh(() => import("./ui/SpeedTrap")).then((m) => ({ default: m.SpeedTrap })));
 const Lineup = lazy(() => fresh(() => import("./ui/Lineup")).then((m) => ({ default: m.Lineup })));
 const DeepCut = lazy(() => fresh(() => import("./ui/DeepCut")).then((m) => ({ default: m.DeepCut })));
@@ -88,7 +89,9 @@ const HigherLower = lazy(() => fresh(() => import("./ui/HigherLower")).then((m) 
 
 /** A screen with its own address: a game's page or an info page (both declared in games/registry). */
 type Mini = GamePage | InfoPage;
-type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "prize-rules" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { kind: "reaction" } | { kind: "mystery" } | { kind: "higher-lower" } | { kind: "make-the-corner" } | { kind: "corner-order" } | { kind: "speed-trap" } | { kind: "line-up" } | { kind: "aerial" } | { kind: "backmarker" } | { kind: "grid-contexto" } | { kind: "paddock-grid" } | { kind: "pit-stop" } | { kind: "archive" } | { kind: "records" } | { kind: "championship" } | { kind: "champions" } | { kind: "numbers" } | { kind: "fastest" } | { kind: "team" } | { kind: "wrapped" } | { kind: "login" } | { kind: "profile" } | { kind: "garage" } | { kind: "club"; id: string } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
+type Screen = { kind: "hub" } | { kind: "about" } | { kind: "contact" } | { kind: "press" } | { kind: "prize-rules" } | { kind: "howto"; game?: GameId } | { kind: "circuits"; id?: string } | { kind: "trivia"; id?: string } | { kind: "learn"; slug?: string } | { kind: "corners"; slug?: string } | { kind: "updates" } | { [K in Mini]: { kind: K } }[Mini] | { kind: "club"; id: string } | { kind: "privacy" } | { kind: "legal" } | { kind: "play"; mode: Mode; trackId: string; nonce?: number; challenge?: number[]; watch?: boolean; day?: string; condition?: Condition };
+/** TypeScript stops matching a union this long by itself (25 kinds). */
+const mini = (kind: Mini) => ({ kind }) as Screen;
 
 /** A practice link (?play=practice&track=…&cond=…), as the circuit guides use. */
 function practiceFromQuery(search: string): Screen | null {
@@ -112,7 +115,7 @@ function initialScreen(): Screen {
   if (fromAds() && fromPath?.kind === "hub") return { kind: "make-the-corner" };
   const path = stripLang(location.pathname).replace(/\/$/, "").slice(1) || q.get("play");
   if (path === "corner") return { kind: "play", mode: "corner", trackId: weeklyCorner().trackId };
-  if (path && isMini(path)) return { kind: path };
+  if (path && isMini(path)) return mini(path);
   // the installed app's "Daily Quali" shortcut
   if (path === "daily") return { kind: "play", mode: "daily", trackId: loadDaily().trackId };
   return { kind: "hub" };
@@ -124,7 +127,7 @@ function screenFromPath(pathname: string): Screen | null {
   const p = stripLang(pathname).replace(/^\/+|\/+$/g, "");
   if (p === "") return { kind: "hub" };
   if (p === "corner") return { kind: "play", mode: "corner", trackId: weeklyCorner().trackId };
-  if (isMini(p)) return { kind: p };
+  if (isMini(p)) return mini(p);
   const club = /^club\/([a-z0-9-]+)$/.exec(p)?.[1];
   if (club && club in CLUBS) return { kind: "club", id: club };
   const c = parseContent(p);
@@ -247,7 +250,7 @@ export function App() {
 
   // "Play next" on a minigame's finish card
   const goRef = useRef<(to: string) => void>(() => {});
-  goRef.current = (to: string) => (to === "quali" ? act({ kind: "daily" }) : isMini(to) ? setScreen({ kind: to }) : undefined);
+  goRef.current = (to: string) => (to === "quali" ? act({ kind: "daily" }) : isMini(to) ? setScreen(mini(to)) : undefined);
   useEffect(() => {
     const on = (e: Event) => goRef.current((e as CustomEvent<string>).detail);
     window.addEventListener("lapdle:go", on);
@@ -258,7 +261,7 @@ export function App() {
     if (a.kind === "daily") setScreen({ kind: "play", mode: "daily", trackId: loadDaily().trackId });
     else if (a.kind === "daily-summary") setSummary(true);
     else if (a.kind === "practice") setPicking(true);
-    else if (a.kind === "mini") setScreen({ kind: a.game });
+    else if (a.kind === "mini") setScreen(mini(a.game));
     else if (a.kind === "corner") setScreen({ kind: "play", mode: "corner", trackId: weeklyCorner().trackId });
     else if (a.kind === "stats") setStats(true);
     else if (a.kind === "practice-track") setScreen({ kind: "play", mode: "practice", trackId: a.trackId });
@@ -418,6 +421,8 @@ export function App() {
           <AerialView />
         ) : screen.kind === "line-up" ? (
           <Lineup />
+        ) : screen.kind === "speed-detective" ? (
+          <SpeedDetective />
         ) : screen.kind === "speed-trap" ? (
           <SpeedTrap />
         ) : screen.kind === "corner-order" ? (

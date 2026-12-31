@@ -15,6 +15,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { GameTrack, Vec2 } from "@apex/engine";
+import { dist2, joinChains, seaFromCoast } from "./coast";
 import { circuitFrame, loadFeatures } from "./import-geojson";
 import { REAL_CIRCUITS } from "./real-circuits";
 
@@ -37,15 +38,21 @@ interface OsmElement {
   members?: { type: string; role: string; geometry?: LatLon[] }[];
 }
 
+/** grandstands the map calls plain buildings: Silverstone's (Stowe A, Club B, Village A, Vale) and the Hungaroring's Silver 5 */
+const STAND_NAMES = /^((Stowe|Club|Village) [A-C]|Vale|Silver \d)$/;
+
 /** One request per circuit; everything the renderer can use, with geometry inline. */
+/** buildings of sheet metal with big doors, by their tag */
+const HALLS = /^(garages|warehouse|industrial|hangar|stadium|sports_hall|pavilion|service|farm|barn)$/;
+
 function query([s, w, n, e]: number[]): string {
   const b = `(${s},${w},${n},${e})`;
   const area = (k: string, v: string) => `way["${k}"~"${v}"]${b};relation["${k}"~"${v}"]${b};`;
   return `[out:json][timeout:180];(
     way["building"]${b};relation["building"]${b};
     ${area("landuse", "^(forest|grass|meadow|recreation_ground|village_green|residential|commercial|retail|industrial|farmland|orchard|vineyard|allotments)$")}
-    ${area("natural", "^(wood|water|scrub|heath|sand|beach|grassland|wetland|bare_rock)$")}
-    ${area("leisure", "^(park|marina|garden|pitch|swimming_pool|stadium)$")}
+    ${area("natural", "^(wood|water|scrub|heath|sand|shingle|beach|grassland|wetland|bare_rock)$")}
+    ${area("leisure", "^(park|marina|garden|pitch|swimming_pool|stadium|bleachers)$")}
     ${area("water", ".")}
     way["waterway"~"^(riverbank|river|stream|canal)$"]${b};
     way["natural"="tree_row"]${b};
@@ -83,7 +90,6 @@ async function overpass(q: string): Promise<OsmElement[]> {
 }
 
 // ------------------------------------------------------------------ geometry
-const dist2 = (a: Vec2, b: Vec2) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
 
 /** Douglas–Peucker. */
 function simplify(pts: Vec2[], tol: number): Vec2[] {
@@ -124,114 +130,13 @@ function simplifyRing(ring: Vec2[], tol: number): Vec2[] {
   return a.concat(b.slice(1, -1));
 }
 
-/** Join open way geometries end to end into rings/chains (multipolygon members, coastline). */
-function joinChains(ways: Vec2[][], eps = 0.5): Vec2[][] {
-  const pool = ways.map((w) => w.slice());
-  const out: Vec2[][] = [];
-  const e2 = eps * eps;
-  while (pool.length) {
-    let chain = pool.pop()!;
-    let grown = true;
-    while (grown && dist2(chain[0], chain[chain.length - 1]) > e2) {
-      grown = false;
-      for (let k = 0; k < pool.length; k++) {
-        const w = pool[k];
-        if (dist2(chain[chain.length - 1], w[0]) <= e2) chain = chain.concat(w.slice(1));
-        else if (dist2(chain[chain.length - 1], w[w.length - 1]) <= e2) chain = chain.concat(w.slice(0, -1).reverse());
-        else if (dist2(chain[0], w[w.length - 1]) <= e2) chain = w.slice(0, -1).concat(chain);
-        else if (dist2(chain[0], w[0]) <= e2) chain = w.slice(1).reverse().concat(chain);
-        else continue;
-        pool.splice(k, 1);
-        grown = true;
-        break;
-      }
-    }
-    out.push(chain);
-  }
-  return out;
-}
-
-/**
- * Sea polygons from coastline chains (land on the left, sea on the right),
- * closed along the clip box clockwise. Chains are first clipped to the box.
- */
-function seaFromCoast(chains: Vec2[][], box: [number, number, number, number]): Vec2[][] {
-  const [x0, y0, x1, y1] = box;
-  const inside = (p: Vec2) => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
-  // split chains into in-box runs, each starting and ending on the box edge
-  const runs: Vec2[][] = [];
-  const closed: Vec2[][] = [];
-  const clampTo = (p: Vec2): Vec2 => [Math.max(x0, Math.min(x1, p[0])), Math.max(y0, Math.min(y1, p[1]))];
-  for (const c of chains) {
-    const ring = dist2(c[0], c[c.length - 1]) < 1 && c.every(inside);
-    if (ring) {
-      closed.push(c); // an island or a fully enclosed lagoon edge
-      continue;
-    }
-    let run: Vec2[] = [];
-    for (let i = 0; i < c.length; i++) {
-      if (inside(c[i])) {
-        if (!run.length && i > 0) run.push(clampTo(c[i - 1]));
-        run.push(c[i]);
-      } else if (run.length) {
-        run.push(clampTo(c[i]));
-        runs.push(run);
-        run = [];
-      }
-    }
-    if (run.length > 1) runs.push(run);
-  }
-  if (!runs.length) return [];
-  // perimeter position measured clockwise from the top-left corner (y up)
-  const W = x1 - x0;
-  const H = y1 - y0;
-  const perim = ([x, y]: Vec2) => {
-    if (Math.abs(y - y1) < 0.5) return x - x0; // top, left → right
-    if (Math.abs(x - x1) < 0.5) return W + (y1 - y); // right, top → bottom
-    if (Math.abs(y - y0) < 0.5) return W + H + (x1 - x); // bottom, right → left
-    return 2 * W + H + (y - y0); // left, bottom → top
-  };
-  const corner = (t: number): Vec2 => (t < W ? [x1, y1] : t < W + H ? [x1, y0] : t < 2 * W + H ? [x0, y0] : [x0, y1]);
-  const cornerT = [W, W + H, 2 * W + H, 2 * W + 2 * H];
-  const L = 2 * W + 2 * H;
-  const polys: Vec2[][] = [];
-  const used = new Set<number>();
-  for (let s = 0; s < runs.length; s++) {
-    if (used.has(s)) continue;
-    const poly: Vec2[] = [];
-    let k = s;
-    for (let guard = 0; guard < runs.length + 1; guard++) {
-      used.add(k);
-      poly.push(...runs[k]);
-      // walk clockwise from this run's exit to the nearest run start
-      const tExit = perim(runs[k][runs[k].length - 1]);
-      let next = -1;
-      let best = Infinity;
-      runs.forEach((r, j) => {
-        const d = (perim(r[0]) - tExit + L) % L;
-        if (d < best) {
-          best = d;
-          next = j;
-        }
-      });
-      for (const ct of cornerT) {
-        const d = (ct - tExit + L) % L;
-        if (d > 0 && d < best) poly.push(corner(ct - 1e-6));
-      }
-      if (next === s || used.has(next)) break;
-      k = next;
-    }
-    polys.push(poly);
-  }
-  return polys.concat(closed);
-}
-
 // ------------------------------------------------------------------ classify
-type Kind = "water" | "wood" | "scrub" | "sand" | "grass" | "farm" | "urban" | "parking" | "pier";
+type Kind = "water" | "wood" | "scrub" | "sand" | "gravel" | "grass" | "farm" | "urban" | "parking" | "pier";
 const AREA_KIND = (t: Tags): Kind | null => {
   if (t.natural === "water" || t.water || t.waterway === "riverbank" || t.leisure === "marina" || t.leisure === "swimming_pool") return "water";
   if (t.natural === "wood" || t.landuse === "forest") return "wood";
   if (t.natural === "scrub" || t.natural === "heath" || t.natural === "wetland") return "scrub";
+  if (t.natural === "shingle") return "gravel";
   if (t.natural === "sand" || t.natural === "beach" || t.natural === "bare_rock") return "sand";
   if (["grass", "meadow", "recreation_ground", "village_green"].includes(t.landuse) || ["park", "garden", "pitch", "stadium"].includes(t.leisure) || t.natural === "grassland") return "grass";
   if (["farmland", "orchard", "vineyard", "allotments"].includes(t.landuse)) return "farm";
@@ -242,6 +147,13 @@ const AREA_KIND = (t: Tags): Kind | null => {
 };
 
 const ROAD_WIDTH: Record<string, number> = { motorway: 14, trunk: 12, primary: 10, secondary: 8.5, tertiary: 7.5, residential: 6, unclassified: 6, living_street: 5, pedestrian: 5 };
+
+/** Street circuits whose traced line brushes real facades: such a building is trimmed back to the pavement, not dropped
+ * (at Monaco: the Casino, the Hotel de Paris and the Cafe de Paris). */
+/** the roof of a tunnel the lap runs through (m over the road), between two centre-line points: see TUNNELS in circuitWorld.ts */
+const TUNNEL_ROOF: Record<string, { from: number; to: number; h: number }> = { monaco: { from: 592, to: 742, h: 7.8 } };
+const TRIM_TO_TRACK = new Set(["monaco"]);
+const PAVEMENT_M = 2.5;
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const flat = (p: Vec2[]) => p.flatMap(([x, y]) => [r1(x), r1(y)]);
@@ -282,6 +194,48 @@ async function importCircuit(id: string) {
   };
   const half = track.widthMeters / 2;
 
+  /** does any side of the ring run over the road? (its corners alone can all lie clear of it) */
+  const crossesTrack = (ring: Vec2[]) =>
+    ring.some((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      const n = Math.max(1, Math.ceil(Math.sqrt(dist2(a, b)) / 2));
+      return Array.from({ length: n }, (_, k) => nearTrack([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n], half - 0.5)).some(Boolean);
+    });
+  /** how high over the road such a building starts, or null when it can only stand on the ground */
+  const underside = (t: Tags, ring: Vec2[]) => {
+    const roof = TUNNEL_ROOF[id];
+    if (roof && ring.some((p) => cl.slice(roof.from, roof.to).some((q) => dist2(p, [q[0], q[1]]) < 15 * 15))) return roof.h;
+    if (Number.parseFloat(t.min_height) >= 4.5) return Number.parseFloat(t.min_height);
+    return t.building === "bridge" || t.location === "overpass" || Number(t.layer) >= 1 ? 6.4 : null;
+  };
+
+  /** The ring with every point inside the pavement line pushed out to it; null where the track runs through the building. */
+  const trimToTrack = (ring: Vec2[]): Vec2[] | null => {
+    const within = (q: Vec2) => {
+      let hit = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [a, b] = [ring[i], ring[j]];
+        if (a[1] > q[1] !== b[1] > q[1] && q[0] < ((b[0] - a[0]) * (q[1] - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
+      }
+      return hit;
+    };
+    if (cl.some((q) => within([q[0], q[1]]))) return null;
+    const out: Vec2[] = [];
+    for (let i = 0; i < ring.length - 1; i++) {
+      const [a, b] = [ring[i], ring[i + 1]];
+      const n = Math.max(1, Math.ceil(Math.sqrt(dist2(a, b)) / 3));
+      for (let k = 0; k < n; k++) {
+        const p: Vec2 = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+        let q = cl[0];
+        for (const c of cl) if (dist2(p, c) < dist2(p, q)) q = c;
+        const d = Math.sqrt(dist2(p, q));
+        const min = half + PAVEMENT_M;
+        out.push(d >= min || d < 0.01 ? p : [q[0] + ((p[0] - q[0]) * min) / d, q[1] + ((p[1] - q[1]) * min) / d]);
+      }
+    }
+    out.push(out[0]);
+    return out;
+  };
   const proj = (g: LatLon[]) => g.map((q) => frame.toTrack(q.lon, q.lat));
   const rings = (el: OsmElement): Vec2[][] => {
     if (el.type === "way" && el.geometry) return [proj(el.geometry)];
@@ -292,8 +246,8 @@ async function importCircuit(id: string) {
     return [];
   };
 
-  const areas: Record<Kind, number[][]> = { water: [], wood: [], scrub: [], sand: [], grass: [], farm: [], urban: [], parking: [], pier: [] };
-  const buildings: { p: number[]; h: number; k?: "stand" | "pits" }[] = [];
+  const areas: Record<Kind, number[][]> = { water: [], wood: [], scrub: [], sand: [], gravel: [], grass: [], farm: [], urban: [], parking: [], pier: [] };
+  const buildings: { p: number[]; h: number; y?: number; k?: "stand" | "pits"; u?: "hall" | "garages" }[] = [];
   const trees: number[] = [];
   const roads: { w: number; p: number[] }[] = [];
   const rail: number[][] = [];
@@ -319,15 +273,17 @@ async function importCircuit(id: string) {
     }
     const lines = el.geometry ? [proj(el.geometry)] : [];
     if (t.highway === "raceway") {
+      // (by its tag, or by what it's called: "Boxenstraße" and "Bokszutca" are "Pit Lane" in name:en)
+      const pit = /pit/i.test(`${t.name ?? ""} ${t["name:en"] ?? ""}`) || t.service === "pit_lane";
       for (const l of lines) {
         // keep only the parts that aren't our racing line: pit lanes, old and alternative layouts
         let run: Vec2[] = [];
         const flush = () => {
-          if (run.length > 1) raceway.push({ pit: /pit/i.test(t.name ?? "") || t.service === "pit_lane", p: flat(simplify(run, 0.4)) });
+          if (run.length > 1) raceway.push({ pit, p: flat(simplify(run, 0.4)) });
           run = [];
         };
         for (const p of l) {
-          if (!inBox(p) || nearTrack(p, half + 3)) flush();
+          if (!inBox(p) || nearTrack(p, half + (pit ? 2 : 3))) flush();
           else run.push(p);
         }
         flush();
@@ -377,18 +333,29 @@ async function importCircuit(id: string) {
       }
       if (!t.building) continue;
     }
-    if (t.building) {
-      for (const r of rings(el)) {
-        if (!r.some(inBox) || r.some((p) => nearTrack(p, half + 1.5))) continue;
+    // (building=no: Imola's spectator zones, say)
+    if ((t.building && t.building !== "no") || t.leisure === "bleachers") {
+      for (let r of rings(el)) {
+        if (!r.some(inBox)) continue;
+        // carried over the road (a bridge between two buildings, a terrace, the blocks over Monaco's tunnel): kept, from its underside up
+        const over = crossesTrack(r) ? underside(t, r) : null;
+        if (over === null && crossesTrack(r) && !TRIM_TO_TRACK.has(id)) continue;
+        if (over === null && r.some((p) => nearTrack(p, half + 1.5))) {
+          const trimmed = TRIM_TO_TRACK.has(id) ? trimToTrack(r) : null;
+          if (!trimmed) continue;
+          r = trimmed;
+        }
         // sheds add nothing from the air; far-off blocks need less detail
         const areaM2 = Math.abs(r.reduce((a, p, i) => a + p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1], 0)) / 2;
         if (areaM2 < 30) continue;
         const far = !r.some((p) => nearTrack(p, 250));
         const levels = Number(t["building:levels"]) || (t.height ? Number.parseFloat(t.height) / 3.2 : 0);
-        const stand = t.building === "grandstand" || /tribun|grandstand|stand/i.test(t.name ?? "");
+        const stand = t.building === "grandstand" || t.leisure === "bleachers" || /tribun|grandstand|stand/i.test(t.name ?? "") || STAND_NAMES.test(t.name ?? "");
         const pits = /pit|box/i.test(t.name ?? "");
-        const h = r1(levels ? levels * 3.2 : stand ? 12 : 7);
-        buildings.push({ p: flat(simplifyRing(r, far ? 1.2 : 0.35)), h, ...(stand ? { k: "stand" as const } : pits ? { k: "pits" as const } : {}) });
+        const tall = r1(levels ? levels * 3.2 : stand ? 12 : 7);
+        // (a height over a tunnel is counted from its roof, a bridge's from the road)
+        const h = over === null ? tall : t.min_height ? r1(Number.parseFloat(t.height ?? "") || over + 4) : r1(over + Math.max(4, Math.min(tall, 9.6)));
+        buildings.push({ p: flat(simplifyRing(r, far ? 1.2 : 0.35)), h, ...(over === null ? {} : { y: over }), ...(stand ? { k: "stand" as const } : pits ? { k: "pits" as const } : HALLS.test(t.building) ? { u: t.building === "garages" ? ("garages" as const) : ("hall" as const) } : {}) });
       }
       continue;
     }
