@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import { SOFT_RED, buildCarF1 } from "../game3d/carF1";
-import { type CarModel, CLASSIC_LOOKS, DEFAULT_GARAGE, DEFAULT_PARTS } from "../game3d/garage";
+import { type CarModel, OWN_LOOKS, DEFAULT_PARTS } from "../game3d/garage";
 
 const [W, H] = [1200, 330];
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -30,7 +30,7 @@ const env = new THREE.PMREMGenerator(renderer).fromScene(studio, 0.02).texture;
   const key = new THREE.DirectionalLight("#fff6ea", 2.6);
   key.position.set(-6, 7, -2);
   scene.add(key, new THREE.HemisphereLight("#f4f6fa", "#8a8f96", 1.4));
-  const built = buildCarF1("full", { paint: DEFAULT_GARAGE.paint, paint2: DEFAULT_GARAGE.paint2, ...CLASSIC_LOOKS[model], accent: "#f2f2ee", tyreBand: SOFT_RED, parts: DEFAULT_PARTS, model });
+  const built = buildCarF1("full", { ...OWN_LOOKS[model], accent: "#f2f2ee", tyreBand: SOFT_RED, parts: DEFAULT_PARTS, model });
   scene.add(built.car);
   await built.ready;
   built.setNumber(null);

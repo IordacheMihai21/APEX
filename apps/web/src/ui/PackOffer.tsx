@@ -30,7 +30,7 @@ export function PackOffer({ pack, onBack }: { pack: PackId; onBack: () => void }
           ? t("This was your car before the shop. Sign in and it stays yours, free.")
           : christmas
             ? t("Six liveries and three line colours from December 2026.")
-            : t("The car, its nose and front wing, its rear wing, its rims and its classic colours. The parts fit your other cars too.")}
+            : t("The car, its nose and front wing, its rear wing, its rims and its own colours. The parts fit your other cars too.")}
       </p>
       <div className="gar-buys">
         {kept ? buy(t("Sign in and keep it"), "gar-go") : buy(t("Unlock it · {price}", { price: euro(PACKS[pack].price) }), "gar-go")}

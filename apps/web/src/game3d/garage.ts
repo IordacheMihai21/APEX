@@ -150,18 +150,17 @@ export const PULSE_LIVERY = { paint: "#6945ff", paint2: "#b8ff3b" };
 export const NEON_LIVERY = { paint: "#ff2d95", paint2: "#19e3d6" };
 
 /**
- * The old cars' period colours (no names or logos: the colours alone), put on when the car is picked: the 1988 car
- * white with a red top, the 1992 car white with a dark blue front and a yellow cockpit top and airbox, the 2004 car white with dark blue wings, the 2009 car white with fluorescent yellow, the 2020 car black with silver wings, the 2023 car
- * near-black blue with a yellow nose and airbox, the 2026 car titanium, red and black from nose to tail.
+ * The colours each car comes in, put on when it is picked. Lapdle's own: the models are after real cars, so none of these
+ * may be the colours a team ran, of any year.
  */
-export const CLASSIC_LOOKS: Partial<Record<CarModel, Pick<Garage, "paint" | "paint2" | "paint3" | "finish">>> = {
-  "1988": { paint: "#f4f4f0", paint2: "#e5131b", paint3: undefined, finish: "gloss" },
-  "1992": { paint: "#f4f4f0", paint2: "#0d2a6c", paint3: "#f2c200", finish: "gloss" },
-  "2004": { paint: "#f4f4f0", paint2: "#0d2a6c", paint3: undefined, finish: "gloss" },
-  "2009": { paint: "#f4f4f0", paint2: "#d8f000", paint3: undefined, finish: "gloss" },
-  "2020": { paint: "#141518", paint2: "#c3c7cc", paint3: undefined, finish: "gloss" },
-  "2023": { paint: "#0e1322", paint2: "#141518", paint3: "#f2b200", finish: "satin" },
-  "2026": { paint: "#a5a09b", paint2: "#0e0f11", paint3: "#ee2414", finish: "metallic" },
+export const OWN_LOOKS: Record<CarModel, Pick<Garage, "paint" | "paint2" | "paint3" | "finish">> = {
+  "1988": { paint: "#f1e6cf", paint2: "#5b1f5e", paint3: undefined, finish: "gloss" },
+  "1992": { paint: "#efe4cf", paint2: "#a4532c", paint3: "#24272b", finish: "gloss" },
+  "2004": { paint: "#b9c7a0", paint2: "#3a1f3d", paint3: undefined, finish: "gloss" },
+  "2009": { paint: "#ff7a66", paint2: "#14213d", paint3: undefined, finish: "gloss" },
+  "2020": { paint: "#6b4fd8", paint2: "#f2f2ee", paint3: undefined, finish: "metallic" },
+  "2023": { paint: "#ece7da", paint2: "#2b2e33", paint3: "#3fc49a", finish: "satin" },
+  "2026": { paint: "#d9c7a3", paint2: "#141518", paint3: "#0f7c80", finish: "metallic" },
 };
 
 /**

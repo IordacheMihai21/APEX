@@ -264,7 +264,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
           if (uPods > 1.5 && ((vCarPos.z < -2.15 && abs(vCarPos.x) > 0.2) || (vCarPos.z > 2.0 && vCarPos.y > 0.5)))
             diffuseColor.rgb = abs(vCarPos.x) > (vCarPos.z < 0.0 ? 0.8 : 0.4) ? cPaint : cPaint2;
           // the 2023 car's nose, one clean edge where the model's paint stops in triangles; with a third colour, that on the
-          // nose and the airbox, and the red that ran behind both on the cars of that year
+          // nose and the airbox, and the second behind both
           bool beak = uPods > 2.5 && abs(vCarPos.x) < 0.125 + 0.05 * clamp(vCarPos.z + 2.3, 0.0, 0.3) && vCarPos.z < -1.7 && vCarPos.y > 0.27 + 0.2 * (vCarPos.z + 2.65) + 1.5 * max(abs(vCarPos.x) - 0.095, 0.0) * step(vCarPos.z, -2.45);
           bool nose = beak && vCarPos.z > -2.78;
           if (nose) diffuseColor.rgb = cPaint;
@@ -272,8 +272,8 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
             float at = nose ? -vCarPos.z - 0.5 * vCarPos.y : vCarPos.z + 0.9 * (vCarPos.y - 0.75);
             bool cover = vCarPos.y > 0.73 && vCarPos.y < 1.0 && abs(vCarPos.x) < 0.2 && vCarPos.z > (vCarPos.y > 0.85 ? -0.12 : 0.05) && vCarPos.z < 1.6;
             float w = fwidth(at);
-            if (nose) diffuseColor.rgb = mix(mix(cPaint, vec3(0.62, 0.012, 0.016), smoothstep(1.62 - w, 1.62 + w, at)), cPaint3, smoothstep(1.8 - w, 1.8 + w, at));
-            else if (cover) diffuseColor.rgb = mix(mix(cPaint3, vec3(0.62, 0.012, 0.016), smoothstep(0.42 - w, 0.42 + w, at)), cPaint, smoothstep(0.78 - w, 0.78 + w, at));
+            if (nose) diffuseColor.rgb = mix(mix(cPaint, cPaint2, smoothstep(1.62 - w, 1.62 + w, at)), cPaint3, smoothstep(1.8 - w, 1.8 + w, at));
+            else if (cover) diffuseColor.rgb = mix(mix(cPaint3, cPaint2, smoothstep(0.42 - w, 0.42 + w, at)), cPaint, smoothstep(0.78 - w, 0.78 + w, at));
           }
           // the face's own direction, whichever way the model's normals point (the floor is kept narrow: the 2023 car's
           // sidepod tops start just beside it)

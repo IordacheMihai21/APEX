@@ -5,7 +5,7 @@ import { LapSound } from "../game3d/lapSound";
 import { type Coloured, type GarageView, ROOM_SPOTS, type RoomSpot, SPOTS, type Spot, buildGarage } from "../game3d/garageScene";
 import type { RackItem } from "../game3d/garageRack";
 import { refreshInvites, useCommunity } from "../community";
-import { type CarParts, type Finish, type Garage, CAR_MODELS, CLASSIC_LOOKS, COMPOUNDS, COVERS, EXTRAS, FINISHES, FRONT_WINGS, LOOKS, NEON_LIVERY, NUMBER_STYLES, PATTERNS, PULSE_LIVERY, REAR_WINGS, RIM_COLOURS, RIMS, SIDEWALLS, TEAM_LOOKS, TYRES, PAINTS, engineOf, isChampion, loadGarage, lookOf, numberToday, saveGarage, validNumber } from "../game3d/garage";
+import { type CarParts, type Finish, type Garage, CAR_MODELS, OWN_LOOKS, COMPOUNDS, COVERS, EXTRAS, FINISHES, FRONT_WINGS, LOOKS, NEON_LIVERY, NUMBER_STYLES, PATTERNS, PULSE_LIVERY, REAR_WINGS, RIM_COLOURS, RIMS, SIDEWALLS, TEAM_LOOKS, TYRES, PAINTS, engineOf, isChampion, loadGarage, lookOf, numberToday, saveGarage, validNumber } from "../game3d/garage";
 import { myNickname, syncGarageLook } from "../online";
 import { t } from "../i18n";
 import { PACKS, type PackId, SHOP_ON, carLocked, wantPack, wantedPack } from "../shop";
@@ -48,8 +48,8 @@ interface Choice {
   /** in a pack they don't have (its price): it can be tried on */
   price?: string;
 }
-/** another year's car, in its classic colours */
-const bring = (x: Garage, m: Garage["model"]): Garage => (x.model === m ? x : { ...x, model: m, paint3: undefined, ...CLASSIC_LOOKS[m], pattern: undefined, ink: undefined });
+/** another year's car, in its own colours */
+const bring = (x: Garage, m: Garage["model"]): Garage => (x.model === m ? x : { ...x, model: m, paint3: undefined, ...OWN_LOOKS[m], pattern: undefined, ink: undefined });
 type Look = Pick<Garage, "paint" | "paint2"> & Partial<Pick<Garage, "pattern" | "ink" | "finish" | "colours">>;
 const dressed = (x: Garage, l: Look): Garage => ({ ...x, paint: l.paint, paint2: l.paint2, paint3: undefined, pattern: l.pattern || undefined, ink: l.ink, finish: l.finish ?? "gloss", colours: l.colours ?? {} });
 const wears = (g: Garage, l: Look) => g.paint === l.paint && g.paint2 === l.paint2 && g.pattern === (l.pattern || undefined) && g.finish === (l.finish ?? "gloss");
@@ -368,9 +368,9 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
       case "teams":
         return TEAM_LOOKS.map((l) => ({ id: l.id, name: t(l.name), item: inLook(l), on: wearing(l), pick: () => wear(l) }));
       case "looks": {
-        const classic = CLASSIC_LOOKS[g.model];
+        const own = OWN_LOOKS[g.model];
         return [
-          ...(classic ? [{ id: "classic", name: t("Classic colours"), item: model({ ...classic, pattern: undefined, ink: undefined, colours: {} }), on: wearing(classic), pick: () => { wear(classic); setG((x) => ({ ...x, ...classic })); } }] : []),
+          { id: "own", name: t("Its own colours"), item: model({ ...own, pattern: undefined, ink: undefined, colours: {} }), on: wearing(own), pick: () => { wear(own); setG((x) => ({ ...x, ...own })); } },
           ...LOOKS.map((l) => ({ id: l.id, name: t(l.name), item: inLook(l), on: wearing(l), pick: () => wear(l) })),
           ...liveries.map((l) => ({ id: l.id, name: l.name, item: inLook(l), on: wearing(l), pick: () => wear(l), ...(l.has ? {} : SHOP_ON && l.id !== "pulse" && l.id !== "neon" ? { price: euro(PACKS.christmas.price) } : { locked: { how: l.how, href: l.href } }) })),
         ];
