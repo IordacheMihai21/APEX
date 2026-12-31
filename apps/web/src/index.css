@@ -2508,3 +2508,72 @@ canvas {
     transition: none;
   }
 }
+
+/* New Year's midnight (ui/NewYear.tsx): today's circuit steps back while the lights count down */
+[data-ny] > :not(.ny-stage) {
+  transition: opacity 0.6s ease;
+}
+[data-ny="on"] > :not(.ny-stage) {
+  opacity: 0;
+}
+/* lights out: the dark lamps hold for a second, then make way for the greeting */
+.ny-out {
+  animation: ny-out 0.7s ease 0.9s forwards;
+}
+.ny-greet {
+  /* on the snow, under the fireworks; its left edge stays the hero's */
+  position: fixed;
+  top: 71dvh;
+  animation: ny-in 1.1s cubic-bezier(0.16, 1, 0.3, 1) 1.5s backwards, ny-out 0.7s ease var(--ny-end) forwards;
+}
+@keyframes ny-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ny-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+/* the landscape goes dark too, so the only light on the snow is the fireworks' */
+.ny-dark {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(2 7 9 / 0.45) 0%, rgb(2 7 9 / 0.5) 45%, rgb(3 10 13 / 0.8) 68%, rgb(3 10 13 / 0.86) 100%);
+  animation: ny-dark 1.6s ease backwards;
+}
+@keyframes ny-dark {
+  from {
+    opacity: 0;
+  }
+}
+/* the sky's own layer, with the firs of the page's background cut out: the fireworks open behind the trees */
+.ny-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask:
+    url("/holiday-firs-l.svg") left -4vh bottom -1vh / auto 80vh no-repeat,
+    url("/holiday-firs-r.svg") right -4vh bottom -1vh / auto 70vh no-repeat,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+@media (max-width: 1023px) {
+  /* on a phone the page's text sits right over the sky */
+  .ny-soft {
+    opacity: 0.4;
+  }
+}
+@media (max-width: 640px) {
+  .ny-sky {
+    mask-position: left -24vw bottom -1vh, right -28vw bottom -1vh, 0 0;
+    mask-size: auto 56vh, auto 48vh, auto;
+  }
+}

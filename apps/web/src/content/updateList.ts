@@ -6,6 +6,15 @@ export type Update = { date: string; title: string; body: string[]; links?: [str
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-31",
+    title: "New Year, lights out",
+    body: [
+      "Be on the home page for the last ten seconds of 2026, by your own clock: the five red lights count them down, then it's lights out and fireworks.",
+      "Missed it? The fireworks play once on your first visit on 1 January, and again on the 2nd. They stay off if you use the Classic look or your device asks for less motion.",
+    ],
+    links: [["Go to the home page", "/"]],
+  },
+  {
     date: "2026-12-25",
     title: "The trophy on the tree, and a Christmas Day vote",
     body: [

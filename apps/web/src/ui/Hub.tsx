@@ -3,7 +3,7 @@ import { tomorrowQuali } from "../games/tomorrow";
 import { t, tn, withLang } from "../i18n";
 import { ShareDayButton } from "./ShareDay";
 import { GAMES, type GamePage, type InfoPage, game, todayProgress } from "../games/registry";
-import { playStreak } from "../games/profile";
+import { playStreak, playedDays } from "../games/profile";
 import { InstallBand } from "./Install";
 import { RoadBand } from "./RoadBand";
 import { CommunityBand } from "./CommunityBand";
@@ -38,6 +38,8 @@ import { primaryBtn, secondaryBtn } from "./styles";
 import { setVegas, vegasOn, vegasWeek } from "../game/vegasNight";
 import { HolidayBand, HolidayStrip } from "./HolidayBand";
 import { SeasonBand } from "./SeasonBand";
+import { newYearGreeting } from "../game/newYear";
+import { Fireworks, NewYearStage, useNewYear } from "./NewYear";
 import { Garland } from "./HolidayLights";
 
 export type HubAction =
@@ -723,6 +725,7 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+  const newYear = useNewYear();
   const today = dateKey(new Date(now));
   const daily = useMemo(() => loadDaily(today), [today]);
   // a best line of today's the board never took (turned away, or the network failed): send it again on any visit
@@ -782,7 +785,8 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
   const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 
   return (
-    <div className="hub relative h-full overflow-x-hidden overflow-y-auto">
+    <div className="hub relative isolate h-full overflow-x-hidden overflow-y-auto">
+      <Fireworks state={newYear} />
       <TodayBar daily={daily} onAction={onAction} />
       <StreakRisk day={today} onAction={onAction} />
       <CommunityBand />
@@ -807,8 +811,10 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
       {/* today's circuit */}
       <section
         aria-labelledby="daily-h"
+        data-ny={newYear.kind === "count" || (newYear.kind === "show" && newYear.midnight) ? "on" : "off"}
         className="relative mx-auto grid max-w-[1240px] grid-cols-[minmax(0,1fr)] gap-x-10 px-4 pt-5 pb-10 md:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:pt-10 lg:pb-14"
       >
+        <NewYearStage state={newYear} />
         <div className="@container relative z-[1] flex flex-col">
           <div className="rise flex items-center gap-4" style={d(0)}>
             <Gantry lit={lit} size="sm" sequence label={t("Next Daily Quali in {time}", { time: hms(left) })} />
@@ -860,7 +866,9 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
                     ? next
                       ? t("{left}. {medal} is next.", { left: tn(lapsLeft, "{n} lap left", "{n} laps left"), medal: t(MEDAL_NAME[next.medal]) })
                       : `${tn(lapsLeft, "{n} lap left", "{n} laps left")}.`
-                    : t("Six laps to earn a medal.")}
+                    : newYearGreeting(today, playedDays().keys())
+                      ? t("Happy New Year! First race of 2027: six laps to earn a medal.")
+                      : t("Six laps to earn a medal.")}
             </p>
             <LapGrid rows={daily.laps.map((l) => l.grades)} total={DAILY_LAPS} cols={cols} size="sm" />
             <div className="mt-4">

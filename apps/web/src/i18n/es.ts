@@ -1619,4 +1619,7 @@ export const ES: Record<string, string> = {
   "The Trophy": "El trofeo",
   "Night Race": "Carrera nocturna",
   "Full Wets": "Lluvia extrema",
+  "Happy New Year": "Feliz Año Nuevo",
+  "First circuit of 2027: {circuit}": "Primer circuito de 2027: {circuit}",
+  "Happy New Year! First race of 2027: six laps to earn a medal.": "¡Feliz Año Nuevo! Primera carrera de 2027: seis vueltas para ganar una medalla.",
 };
