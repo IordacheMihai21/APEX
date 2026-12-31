@@ -49,8 +49,8 @@ Set up on 31 December 2026 from the migrations in this repo, plus the stand-ins 
    600 seconds (default 3600).
    Email goes out through Brevo (free: 300 a day): host `smtp-relay.brevo.com`, port
    587, login from Brevo's SMTP page, a separate key per project, typed only into
-   Supabase. Sender `login@lapdle.com` once the domain is authenticated (4 DNS records
-   in Cloudflare); `lapdle-test` uses the Gmail contact address until then. Raise
+   Supabase. Sender `login@lapdle.com` (the domain is authenticated: 4 DNS records in
+   Cloudflare). Raise
    Authentication, Rate Limits, emails per hour (30 after custom SMTP is on).
    Both templates, subject "Your Lapdle code":
 
@@ -59,6 +59,14 @@ Set up on 31 December 2026 from the migrations in this repo, plus the stand-ins 
    <p style="font-size:32px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
    <p>Type it on the Lapdle page you have open. It works once, for 10 minutes. Don't share this code with anyone. If you didn't ask for it, ignore this email.</p>
    <p lang="es">Escríbelo en la página de Lapdle que tienes abierta. Sirve una vez, durante 10 minutos. No compartas este código con nadie. Si no lo pediste, ignora este correo.</p>
+   ```
+
+   Changing the email in the account panel takes a code from both addresses: Email
+   provider, "Secure email change" on. The "Change email address" template has the same
+   subject and:
+
+   ```html
+   <h2>Your Lapdle code</h2><p style="font-size:32px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p><p>Someone asked to move a Lapdle account to {{ .NewEmail }}. If it was you, type this code on the Lapdle page you have open. Don't share it with anyone. If it wasn't you, ignore this email and nothing changes.</p><p lang="es">Alguien ha pedido pasar una cuenta de Lapdle a {{ .NewEmail }}. Si has sido tú, escribe este código en la página de Lapdle que tienes abierta. No lo compartas con nadie. Si no has sido tú, ignora este correo y no cambiará nada.</p>
    ```
 2. Site URL `https://lapdle.com`; redirect URLs `https://lapdle.com/login` and
    `https://lapdle.com/es/login`.

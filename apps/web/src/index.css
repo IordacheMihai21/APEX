@@ -2628,6 +2628,27 @@ canvas {
   margin-top: -8px;
   padding: 8px 0 10px;
 }
+/* the account's page: under its menu on a phone, beside the car on a wide screen */
+.gar-account {
+  height: min(46dvh, 350px);
+  overflow-y: auto;
+  padding: 14px 20px 24px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-steel);
+}
+@media (min-width: 1024px) {
+  .gar-account {
+    position: absolute;
+    right: 28px;
+    bottom: 100%;
+    width: 420px;
+    height: auto;
+    max-height: calc(100dvh - 210px);
+    padding: 24px;
+    background: rgba(8, 9, 11, 0.86);
+  }
+}
 .gar-legend {
   margin-bottom: 8px;
   font-size: 13px;

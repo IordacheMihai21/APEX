@@ -31,6 +31,7 @@ const sign = (s: string) => createHmac("sha256", SECRET).update(s).digest("base6
 const CODE = "123456";
 const google = new Set<string>(); // one-time codes on their way back from "Google"
 const refresh = new Map<string, string>(); // refresh token → user id
+const moves = new Map<string, { to: string; old: boolean; new: boolean }>(); // current email → the change waiting for its two codes
 
 async function session(email: string) {
   await db.query("insert into auth.users (email) values ($1) on conflict do nothing", [email]);
@@ -59,7 +60,7 @@ async function answer(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const auth = req.headers.get("authorization");
   if (url.pathname === "/functions/v1/submit-lap") return edge(req);
-  const body = (req.method === "POST" ? await req.json().catch(() => ({})) : {}) as Record<string, string>;
+  const body = (req.method === "POST" || req.method === "PUT" ? await req.json().catch(() => ({})) : {}) as Record<string, string>;
 
   const fn = /^\/rest\/v1\/rpc\/(\w+)$/.exec(url.pathname)?.[1];
   if (fn) {
@@ -80,9 +81,24 @@ async function answer(req: Request): Promise<Response> {
   switch (url.pathname) {
     case "/auth/v1/otp":
       return json(200, {});
+    case "/auth/v1/user": {
+      const user = (await db.query<{ email: string }>("select email from auth.users where id = $1", [userOf(auth) ?? null])).rows[0];
+      if (!user) return json(401, { code: "bad_jwt", message: "invalid JWT" });
+      if ((await db.query("select 1 from auth.users where email = $1", [body.email])).rows.length) return json(422, { code: 422, error_code: "email_exists", message: "A user with this email address has already been registered" });
+      moves.set(user.email, { to: body.email, old: false, new: false });
+      return json(200, { id: userOf(auth), email: user.email, new_email: body.email });
+    }
     case "/auth/v1/verify": {
       if (body.token !== CODE) return json(403, { code: "otp_expired", message: "Token has expired or is invalid" });
-      return json(200, await session(body.email));
+      if (body.type !== "email_change") return json(200, await session(body.email));
+      // "Secure email change": the address changes once both have answered
+      const [from, move] = [...moves].find(([k, m]) => k === body.email || m.to === body.email) ?? [];
+      if (!from || !move) return json(403, { code: "otp_expired", message: "Token has expired or is invalid" });
+      move[body.email === from ? "old" : "new"] = true;
+      if (!move.old || !move.new) return json(200, { msg: "Confirmation link accepted. Please proceed to confirm link sent to the other email", code: "200" });
+      moves.delete(from);
+      await db.query("update auth.users set email = $2 where email = $1", [from, move.to]);
+      return json(200, await session(move.to));
     }
     case "/auth/v1/authorize": {
       const code = randomUUID();

@@ -57,7 +57,16 @@ function Pick({ on, className = "", children, ...rest }: { on: boolean; classNam
   );
 }
 
-export function Garage3D({ onClose, account }: { onClose: () => void; account?: { href: string; label: string } }) {
+/** The way to the account (/garage only), and the account itself: its menu along the bottom, its pages beside the car. */
+export interface GarageAccount {
+  href: string;
+  label: string;
+  /** set while the account is open */
+  panel?: ReactNode;
+  back(): void;
+}
+
+export function Garage3D({ onClose, account }: { onClose: () => void; account?: GarageAccount }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
@@ -90,16 +99,19 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
     const at = next === "parts" ? partsOn.find((p) => p === racks.parts) ?? partsOn[0] : null;
     scene.current?.look(view ?? (at ? PART_VIEW[at] : VIEW_OF[next]));
   };
+  const atAccount = !!account?.panel;
   const leave = () => {
+    if (atAccount) return account!.back();
     setTab("car");
     setInside(false);
     scene.current?.look("room");
     root.current?.focus();
   };
   const onEnter = useRef(() => {});
-  onEnter.current = () => open("car");
+  onEnter.current = () => void (atAccount || open("car"));
   const onSpot = useRef<(s: Spot | RoomSpot) => void>(() => {});
   onSpot.current = (s) => {
+    if (atAccount) return;
     if (s === "tyres") return open("tyres");
     if (s === "wings") return open("parts");
     if (s === "wall") return open("number", "car");
@@ -127,7 +139,11 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
       pin.dataset.flip = String(x > innerWidth * 0.62);
       pin.tabIndex = seen ? 0 : -1;
     });
-    const ro = new ResizeObserver(() => s.cover(dock.current?.offsetHeight ?? 0));
+    // on a wide screen the account's page stands to the right of the car (.gar-account in index.css)
+    const ro = new ResizeObserver(() => {
+      const page = dock.current?.querySelector<HTMLElement>(".gar-account");
+      s.cover(dock.current?.offsetHeight ?? 0, page && getComputedStyle(page).position === "absolute" ? page.offsetWidth + 28 : 0);
+    });
     ro.observe(dock.current!);
     // the page behind doesn't scroll or take the focus while the garage is open
     const before = document.activeElement as HTMLElement | null;
@@ -139,6 +155,12 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
       before?.focus?.();
     };
   }, []);
+
+  useEffect(() => {
+    setTab("car");
+    setInside(false);
+    scene.current?.look(atAccount ? "car" : "room");
+  }, [atAccount]);
 
   useEffect(() => {
     scene.current?.set(lookOf(g), numberToday(g, champion), wallName);
@@ -483,7 +505,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
   const onKey = (e: ReactKey) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      if (inside) leave();
+      if (inside || atAccount) leave();
       else onClose();
     }
     if (e.key !== "Tab" || !root.current) return;
@@ -518,7 +540,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
         ))}
       </div>
 
-      <div className={!inside && ready ? "" : "hidden"}>
+      <div className={!inside && !atAccount && ready ? "" : "hidden"}>
         {ROOM_SPOTS.map((s) => (
           <button key={s} type="button" ref={(el) => { pins.current[s] = el; }} className="gar-pin gar-pin-room" onClick={() => onSpot.current(s)}>
             <span>{spotName[s]}</span>
@@ -527,20 +549,20 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
       </div>
 
       <header className="gar-top pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-4 sm:p-7">
-        <div className="gar-title" data-small={inside && tab !== "car"}>
+        <div className="gar-title" data-small={atAccount || (inside && tab !== "car")}>
           <h2 key={g.model} className="gar-year wide">{g.model}</h2>
           <p className="mt-1 text-[14px] font-semibold text-steel sm:text-[16px]" role="status">
             {ready ? engineName[engineOf(g)] : t("Bringing the car in")}
           </p>
         </div>
         <div className="pointer-events-auto flex gap-2">
-          {inside && (
+          {(inside || atAccount) && (
             <button type="button" className="gar-tool" onClick={leave} aria-label={t("Back to the whole garage")} title={t("Back to the whole garage")}>
               <ChevronLeft className="h-5 w-5" />
               <span className="hidden pr-1 text-[15px] font-semibold sm:inline">{t("Garage")}</span>
             </button>
           )}
-          {account && !inside && (
+          {account && !inside && !atAccount && (
             <a className="gar-tool" href={account.href} aria-label={account.label} title={account.label}>
               <Person className="h-5 w-5" />
               <span className="hidden pr-1 text-[15px] font-semibold sm:inline">{account.label}</span>
@@ -557,7 +579,9 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
       </header>
 
       <div ref={dock} data-rack={!!rackId} className="gar-dock absolute inset-x-0 bottom-0">
-        {inside ? (
+        {atAccount ? (
+          account!.panel
+        ) : inside ? (
         <>
         <div role="tablist" aria-label={t("Garage")} className="flex gap-1 overflow-x-auto px-3 sm:px-6" onKeyDown={tabKeys}>
           {TABS.map((x) => (

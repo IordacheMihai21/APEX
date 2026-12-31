@@ -73,7 +73,7 @@ export function Privacy() {
             </p>
             <p>
               The account is stored in the same Supabase database in the EU (Frankfurt), and Brevo, a French email delivery service, receives your address to send you the codes. Your browser keeps you signed in with a key in its local storage until you sign out. The legal
-              basis is providing the account you asked for (Art. 6(1)(b) GDPR). We keep it until you delete it: "Delete my account" on your profile erases the email address, racing name, days played, results and car at once. With an
+              basis is providing the account you asked for (Art. 6(1)(b) GDPR). We keep it until you delete it: "Delete my account" in your account settings erases the email address, racing name, days played, results and car at once. With an
               account your racing name isn't deleted after 30 days without a game.
             </p>
           </Section>

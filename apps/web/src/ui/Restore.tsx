@@ -14,7 +14,7 @@ export function inAppBrowser(ua = typeof navigator !== "undefined" ? navigator.u
   return null;
 }
 
-async function copy(text: string): Promise<boolean> {
+export async function copy(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;

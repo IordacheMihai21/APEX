@@ -44,6 +44,18 @@ export async function checkCode(email: string, token: string): Promise<boolean |
   const { error } = await auth.verifyOtp({ email, token, type: "email" });
   return !error ? true : error.status && error.status < 500 ? false : null;
 }
+/** Ask to move the account to another email: a code goes to the old address and another to the new one. */
+export async function changeEmail(email: string): Promise<SendResult | "used"> {
+  const { error } = await auth.updateUser({ email });
+  if (!error) return "sent";
+  if (error.code === "email_exists") return "used";
+  return error.status === 429 ? "wait" : error.code === "email_address_invalid" || error.code === "validation_failed" ? "invalid" : "failed";
+}
+/** One of the two codes, with the address it went to; the email changes once both are in. Answers as checkCode does. */
+export async function confirmEmail(email: string, token: string): Promise<boolean | null> {
+  const { error } = await auth.verifyOtp({ email, token, type: "email_change" });
+  return !error ? true : error.status && error.status < 500 ? false : null;
+}
 /** Leaves for Google's page; it comes back to /login. False when it couldn't start. */
 export const withGoogle = async () => !(await auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${location.origin}${withLang("/login")}` } })).error;
 

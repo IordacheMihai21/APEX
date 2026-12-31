@@ -525,7 +525,7 @@ export function buildGarage(canvas: HTMLCanvasElement, on: { spot(s: Spot | Room
   /** the angle the room is seen from: it is looked round only so far, or a wall would be in the way */
   let front = 0;
   let zoom = 1;
-  let size = { w: 1, h: 1, cover: 0 };
+  let size = { w: 1, h: 1, cover: 0, side: 0 };
   /** when it was last turned, and the angle it was left at: it sways round that by itself */
   let turned = -1e9;
   let rest = 0;
@@ -536,7 +536,7 @@ export function buildGarage(canvas: HTMLCanvasElement, on: { spot(s: Spot | Room
     const free = Math.max(0.35, 1 - size.cover / size.h);
     // (held upright, a phone sees the middle of the room)
     const wide = view === "room" ? s.wide * THREE.MathUtils.clamp(camera.aspect / 1.5, 0.46, 1) : s.wide;
-    goal.dist = Math.max(wide / (2 * tan * camera.aspect), s.high / (2 * tan * free)) * zoom + (view === "car" ? 1 : view === "room" ? 0 : 0.6);
+    goal.dist = Math.max(wide / (2 * tan * camera.aspect * (1 - size.side / size.w)), s.high / (2 * tan * free)) * zoom + (view === "car" ? 1 : view === "room" ? 0 : 0.6);
   };
   const go = (next: GarageView) => {
     view = next;
@@ -565,7 +565,7 @@ export function buildGarage(canvas: HTMLCanvasElement, on: { spot(s: Spot | Room
     camera.aspect = size.w / size.h;
     // never narrower than 33 degrees across, or on a phone held upright the camera would stand outside the garage
     camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(17)), Math.tan(THREE.MathUtils.degToRad(16.5)) / camera.aspect)));
-    camera.setViewOffset(size.w, size.h, 0, size.cover / 2, size.w, size.h);
+    camera.setViewOffset(size.w, size.h, size.side / 2, size.cover / 2, size.w, size.h);
     frameView();
   };
   const ro = new ResizeObserver(resize);
@@ -847,9 +847,10 @@ export function buildGarage(canvas: HTMLCanvasElement, on: { spot(s: Spot | Room
     },
     /** move the camera to what's being worked on */
     look: go,
-    /** the panel over the bottom of the picture (px): the car is framed above it */
-    cover(px: number) {
+    /** the panels over the bottom and the right of the picture (px): the car is framed clear of them */
+    cover(px: number, side = 0) {
       size.cover = px;
+      size.side = side;
       resize();
     },
     /** the engine running: its revs (0 to 1) and how fast the wheels turn (m/s) */

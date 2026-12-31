@@ -159,7 +159,7 @@ export function App() {
     const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500));
     idle(() => void loadPlay().catch(() => {}));
     // the garage page does this itself, before it opens
-    if (signedIn() && screen.kind !== "garage") idle(() => void import("./account").then((m) => m.syncAccount()).catch(() => {}));
+    if (signedIn() && screen.kind !== "garage" && screen.kind !== "profile") idle(() => void import("./account").then((m) => m.syncAccount()).catch(() => {}));
     // the installed app keeps today's circuit at hand, so the Daily Quali plays offline too
     if (standalone()) idle(() => void Promise.all([loadTrack(dailyTrack()), loadScenery(dailyTrack())]).catch(() => {}));
   }, []);
@@ -395,10 +395,10 @@ export function App() {
           <FastestPage />
         ) : screen.kind === "wrapped" ? (
           <Wrapped />
-        ) : screen.kind === "login" || screen.kind === "profile" ? (
+        ) : screen.kind === "login" || (screen.kind === "profile" && !signedIn()) ? (
           <AccountPage />
-        ) : screen.kind === "garage" ? (
-          <GaragePage onClose={() => setScreen({ kind: "hub" })} />
+        ) : screen.kind === "garage" || screen.kind === "profile" ? (
+          <GaragePage atAccount={screen.kind === "profile"} onGarage={() => setScreen({ kind: "garage" })} onClose={() => setScreen({ kind: "hub" })} />
         ) : screen.kind === "team" ? (
           <Team />
         ) : screen.kind === "club" ? (

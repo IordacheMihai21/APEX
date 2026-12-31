@@ -1,27 +1,23 @@
 import { useEffect, useState } from "react";
-import { type Profile, type SignIn, checkCode, deleteAccount, resume, sendCode, signOut, takeAccount, withGoogle } from "../account";
-import { loadGarage } from "../game3d/garage";
-import { currentRun } from "../games/profile";
-import { LANG, t, tn, withLang } from "../i18n";
-import { dateKey } from "../modes/schedule";
+import { type Profile, type SignIn, checkCode, resume, sendCode, signOut, takeAccount, withGoogle } from "../account";
+import { t, withLang } from "../i18n";
 import { ACCOUNTS_ON, GOOGLE_ON, myNickname } from "../online";
-import { openPitlane } from "./Pitlane";
 import { inAppBrowser } from "./Restore";
 import { primaryBtn, secondaryBtn } from "./styles";
 
-const input = "h-[46px] w-full min-w-0 border border-paint/20 bg-night px-3 text-[16px] text-paint focus-visible:outline-2 focus-visible:outline-ink";
-const wrong = "mt-1.5 text-[13px] text-kerb";
-const link = "text-paint underline decoration-line underline-offset-4 hover:decoration-paint";
+export const input = "h-[46px] w-full min-w-0 border border-paint/20 bg-night px-3 text-[16px] text-paint focus-visible:outline-2 focus-visible:outline-ink";
+export const wrong = "mt-1.5 text-[13px] text-kerb";
+export const link = "text-paint underline decoration-line underline-offset-4 hover:decoration-paint";
 /** Every game reads the player when the page loads, so a change of player loads it again. */
-const reload = (path: string) => location.replace(withLang(path));
+export const reload = (path: string) => location.replace(withLang(path));
 
-/** /login and /profile: signing in when signed out, the player's profile when signed in. */
+/** /login (and /profile when signed out). Signed in, the account is in the garage (AccountPanel.tsx). */
 export function AccountPage() {
   const [at, setAt] = useState<SignIn | { kind: "loading" }>({ kind: "loading" });
-  const load = (fresh = /\/login\/?$/.test(location.pathname)) => {
+  const load = () => {
     setAt({ kind: "loading" });
     void resume().then(
-      (r) => (r.kind === "in" && fresh ? reload("/garage") : setAt(r)),
+      (r) => (r.kind === "in" ? reload("/garage") : setAt(r)),
       () => setAt({ kind: "failed" }),
     );
   };
@@ -50,10 +46,8 @@ export function AccountPage() {
           </>
         ) : at.kind === "choose" ? (
           <Choose profile={at.profile} />
-        ) : at.kind === "in" ? (
-          <ProfileView profile={at.profile} email={at.email} />
         ) : (
-          <Login googleFailed={!!at.googleFailed} onDone={() => load(true)} />
+          <Login googleFailed={at.kind === "out" && !!at.googleFailed} onDone={load} />
         )}
       </article>
     </div>
@@ -199,114 +193,6 @@ function Choose({ profile }: { profile: Profile }) {
           {t("Keep this browser's")}
         </button>
       </div>
-    </>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-7 border-t border-line pt-5">
-      <h2 className="wide text-[20px] leading-tight text-paint">{title}</h2>
-      <div className="mt-3 text-[15px] leading-relaxed text-steel">{children}</div>
-    </section>
-  );
-}
-
-function ProfileView({ profile, email }: { profile: Profile; email: string | null }) {
-  const today = dateKey();
-  const car = loadGarage();
-  const [name, setName] = useState(myNickname);
-  const [sure, setSure] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<"out" | "delete" | null>(null);
-  useEffect(() => {
-    // the name changes in the pitlane dialog (online.ts says when)
-    const on = () => setName(myNickname());
-    window.addEventListener("apex:standing", on);
-    return () => window.removeEventListener("apex:standing", on);
-  }, []);
-  const run = async (what: "out" | "delete", act: () => Promise<boolean>) => {
-    setBusy(true);
-    setError(null);
-    if (await act().catch(() => false)) return reload("/");
-    setBusy(false);
-    setError(what);
-  };
-  const failed = <p className={wrong} role="alert">{t("That didn't work. Check your connection and try again.")}</p>;
-  const stats: [number, string][] = [
-    [profile.days.length, t("days played")],
-    [currentRun(new Set(profile.days), today), t("days in a row")],
-    [profile.days.filter((d) => d.startsWith(today.slice(0, 7))).length, t("days this month")],
-  ];
-  return (
-    <>
-      <p className="caption text-ink">{t("Your profile")}</p>
-      <h1 className="wide mt-1 text-[clamp(30px,7vw,46px)] leading-none break-words text-paint">{name ?? t("No racing name yet")}</h1>
-      <button className={`${secondaryBtn} mt-4`} onClick={() => openPitlane(true)}>
-        {name ? t("Change your name") : t("Pick a racing name")}
-      </button>
-      <dl className="mt-7 grid grid-cols-3 border border-line">
-        {stats.map(([n, label]) => (
-          <div key={label} className="flex flex-col-reverse justify-end border-l border-line px-3 py-3 first:border-l-0">
-            <dt className="text-[13px] leading-tight text-steel">{label}</dt>
-            <dd className="num text-[26px] leading-tight text-paint">{n}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <Section title={t("Your car")}>
-        <p className="flex flex-wrap items-center gap-2.5 text-paint">
-          <span aria-hidden="true" className="inline-block h-6 w-6 border border-paint/20" style={{ background: car.paint }} />
-          <span aria-hidden="true" className="inline-block h-6 w-6 border border-paint/20" style={{ background: car.paint2 }} />
-          {t("{year} car", { year: car.model })}
-          {car.number ? `, ${t("number {n}", { n: car.number })}` : ""}
-        </p>
-        <p className="mt-2">{t("It follows you to every device you sign in on.")}</p>
-        <a className={`${secondaryBtn} mt-4`} href={withLang("/garage")}>
-          {t("Open the garage")}
-        </a>
-      </Section>
-
-      <Section title={t("Purchases")}>
-        <p>{t("No purchases. There's nothing for sale on Lapdle yet; anything you buy later will be listed here with its date and price.")}</p>
-      </Section>
-
-      <Section title={t("Account")}>
-        {email && <p className="break-all text-paint">{email}</p>}
-        <p>{t("Since {date}", { date: new Date(profile.created_at).toLocaleDateString(LANG === "es" ? "es" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) })}</p>
-        <div className="mt-4 flex flex-wrap gap-2.5">
-          <button className={secondaryBtn} disabled={busy} onClick={() => void run("out", () => signOut())}>
-            {t("Sign out")}
-          </button>
-          <button className={secondaryBtn} disabled={busy} onClick={() => void run("out", () => signOut(true))}>
-            {t("Sign out everywhere")}
-          </button>
-        </div>
-        {error === "out" && failed}
-        <p className="mt-3 text-[13px]">{t("Your name, streak and car stay in your account. The games' own records stay in this browser.")}</p>
-      </Section>
-
-      <Section title={t("Delete the account")}>
-        <p>{t("Deletes your email, racing name, days played, results and car for good. This can't be undone.")}</p>
-        {sure ? (
-          <div className="mt-4 border border-kerb p-4">
-            <p className="text-paint">{tn(profile.days.length, "Delete the account and {n} day played?", "Delete the account and {n} days played?")}</p>
-            <div className="mt-3 flex flex-wrap gap-2.5">
-              <button className={`${secondaryBtn} border-kerb! text-kerb!`} disabled={busy} onClick={() => void run("delete", deleteAccount)}>
-                {busy ? t("Deleting…") : t("Yes, delete it for good")}
-              </button>
-              <button className={secondaryBtn} disabled={busy} onClick={() => setSure(false)}>
-                {t("Keep it")}
-              </button>
-            </div>
-            {error === "delete" && failed}
-          </div>
-        ) : (
-          <button className={`${secondaryBtn} mt-4`} onClick={() => setSure(true)}>
-            {t("Delete my account")}
-          </button>
-        )}
-      </Section>
     </>
   );
 }
