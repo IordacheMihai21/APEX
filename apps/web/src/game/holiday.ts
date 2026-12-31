@@ -1,13 +1,13 @@
 import { playedDays } from "../games/profile";
 
 /**
- * Winter Paddock, Lapdle's holidays (15 December to 2 January): the site goes pine green and gold with snowy firs
+ * Winter Paddock, Lapdle's holidays (15 to 30 December): the site goes pine green and gold with snowy firs
  * behind the page, and the Advent Garage gives a present for each day played (18 to 31 December). The games keep
  * their own colours: only the page around them changes. index.html carries the same date check inline for the first
  * paint: keep the two in step. ?theme=holiday previews the look on any day, ?theme=classic hides it.
  */
 export const HOLIDAY_FROM = "2026-12-15";
-export const HOLIDAY_TO = "2027-01-02";
+export const HOLIDAY_TO = "2026-12-30";
 export const ADVENT_FROM = "2026-12-18";
 export const ADVENT_TO = "2026-12-31";
 /** the Christmas Grand Prix: Christmas Day's Daily Quali, with its own name on the board */
@@ -119,8 +119,8 @@ export function adventDays(): number {
   for (const day of playedDays().keys()) if (day >= ADVENT_FROM && day <= ADVENT_TO) n++;
   return Math.min(n, BOXES.length);
 }
-/** How many boxes the player has opened (never more than they've earned). */
-export const boxesSeen = () => Math.min(Number(get(SEEN_KEY)) || 0, adventDays());
+/** How many boxes the player has opened (never more than they've earned). Once the season is over there is nowhere left to open them, so all those earned count. */
+export const boxesSeen = (d: Date = new Date()) => (holidaySeason(d) ? Math.min(Number(get(SEEN_KEY)) || 0, adventDays()) : adventDays());
 export const openNextBox = () => set(SEEN_KEY, String(Math.min(boxesSeen() + 1, adventDays())));
 
 /** Gift lap: a friend came in on your link this season and played (or you came in on one). Both get Candy Cane. */

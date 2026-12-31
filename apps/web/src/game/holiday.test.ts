@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMystery, mysteryAnswer, recordGuess } from "../modes/mystery";
 import { BAUBLE_DESIGNS, BAUBLE_VOTES, BOXES, adventDays, boxesSeen, holidaySeason, liveriesOwned, markGiftLap, openNextBox } from "./holiday";
 
@@ -11,17 +11,19 @@ beforeEach(() => {
     removeItem: (k: string) => void delete store[k],
   } as Storage;
 });
+afterEach(() => void vi.useRealTimers());
 const play = (key: string) => recordGuess(loadMystery(key), mysteryAnswer(key));
 
 describe("Winter Paddock", () => {
-  it("runs from 15 December to 2 January by the local calendar day", () => {
+  it("runs from 15 to 30 December by the local calendar day", () => {
     expect(holidaySeason(new Date(2026, 11, 14, 23, 59))).toBe(false);
     expect(holidaySeason(new Date(2026, 11, 15, 0, 0))).toBe(true);
-    expect(holidaySeason(new Date(2027, 0, 2, 23, 0))).toBe(true);
-    expect(holidaySeason(new Date(2027, 0, 3))).toBe(false);
+    expect(holidaySeason(new Date(2026, 11, 30, 23, 0))).toBe(true);
+    expect(holidaySeason(new Date(2026, 11, 31))).toBe(false);
   });
 
   it("opens a box per day played from 18 to 31 December, missed days lose nothing", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 22), toFake: ["Date"] });
     play("2026-12-17");
     play("2026-12-18");
     play("2026-12-21");
@@ -33,6 +35,14 @@ describe("Winter Paddock", () => {
     openNextBox();
     expect(boxesSeen()).toBe(2);
     expect(BOXES[0]).toEqual({ kind: "livery", id: "evergreen" });
+    expect([...liveriesOwned()]).toEqual(["evergreen"]);
+  });
+
+  it("hands over the boxes left unopened once the season is over", () => {
+    play("2026-12-18");
+    vi.useFakeTimers({ now: new Date(2026, 11, 22), toFake: ["Date"] });
+    expect(liveriesOwned().size).toBe(0);
+    vi.setSystemTime(new Date(2026, 11, 31));
     expect([...liveriesOwned()]).toEqual(["evergreen"]);
   });
 

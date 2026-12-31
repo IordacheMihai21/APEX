@@ -30,7 +30,7 @@ const giftSwatch = (g: Gift) => {
 
 /** The boxes opened so far, kept in step between the strip at the top and the tree further down. */
 function useSeen() {
-  const [seen, setSeen] = useState(boxesSeen);
+  const [seen, setSeen] = useState(() => boxesSeen());
   useEffect(() => {
     const f = () => setSeen(boxesSeen());
     addEventListener("hd-box", f);
@@ -275,7 +275,7 @@ function BaubleVotePoll({ vote }: { vote: BaubleVote }) {
 }
 
 /**
- * Winter Paddock, after the daily games (15 December to 2 January): the player's tree, a bauble for every box opened
+ * Winter Paddock, after the daily games (15 to 30 December): the player's tree, a bauble for every box opened
  * in the Advent Garage (a box for each day played from 18 to 31 December), the star when all fourteen are on; the gift
  * lap, the Family GP and the 2027 predictions. On Christmas Day it names the Daily Quali the Christmas Grand Prix.
  */
