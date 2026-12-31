@@ -8,6 +8,7 @@ import { FinishCard } from "./FinishCard";
 import { NextToday } from "./NextToday";
 import { gameFinished, gameStarted } from "../games/events";
 import { Camera } from "../game/camera";
+import { loadBakedMaterials } from "../game/bakedMaterials";
 import { loadScenery, loadTrack } from "../game/catalog";
 import { Surroundings } from "../game/surroundings";
 import { CIRCUITS, circuit } from "../modes/circuits";
@@ -58,8 +59,8 @@ export function AerialView() {
   // the circuit's map data and centreline (the track itself is never drawn until the end)
   useEffect(() => {
     let live = true;
-    Promise.all([loadTrack(id), loadScenery(id)])
-      .then(([track, osm]: [GameTrack, Awaited<ReturnType<typeof loadScenery>>]) => {
+    Promise.all([loadTrack(id), loadScenery(id), loadBakedMaterials(id, false)])
+      .then(([track, osm]: [GameTrack, Awaited<ReturnType<typeof loadScenery>>, void]) => {
         if (!live) return;
         if (!osm) return setFailed(true);
         const centerline = track.centerline as [number, number][];

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { tomorrowQuali } from "../games/tomorrow";
 import { t, tn, withLang } from "../i18n";
 import { ShareDayButton } from "./ShareDay";
@@ -62,6 +62,32 @@ function hms(ms: number) {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Animations rest while their part of the page is out of sight: dozens of them down the page took a third of a phone's time. */
+function useRestOffscreen() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver(
+      (es) => {
+        for (const e of es) e.target.classList.toggle("at-rest", !e.isIntersecting);
+      },
+      { rootMargin: "120px" },
+    );
+    const watch = () => {
+      seen.disconnect();
+      for (const el of ref.current!.children) seen.observe(el);
+    };
+    watch();
+    // bands come and go (the community's numbers, a won medal)
+    const kids = new MutationObserver(watch);
+    kids.observe(ref.current!, { childList: true });
+    return () => {
+      seen.disconnect();
+      kids.disconnect();
+    };
+  }, []);
+  return ref;
 }
 
 function useReducedMotion() {
@@ -674,6 +700,13 @@ function HeroCircuit({ id, o, grades }: { id: string; o: Outline; grades: Grade[
 
 function HeroMap({ id, o, grades }: { id: string; o: Outline & OutlineDetail; grades: Grade[] | null }) {
   const reduce = useReducedMotion();
+  // the lap runs on the svg's own clock, which goes on out of sight and in the copy for the other screen size
+  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver(([e]) => (e.isIntersecting ? svg.current?.unpauseAnimations() : svg.current?.pauseAnimations()));
+    seen.observe(svg.current!);
+    return () => seen.disconnect();
+  }, []);
   const w = Math.max(o.width * 2.2, 20);
   const lineId = `line-${id}`;
   const dur = `${o.lapMs / PLAYBACK}ms`;
@@ -682,7 +715,7 @@ function HeroMap({ id, o, grades }: { id: string; o: Outline & OutlineDetail; gr
   const trail = (len: number) => points.map((p) => (len - p).toFixed(4)).join(";");
   const timing = { dur, begin: "1.3s", repeatCount: "indefinite", calcMode: "linear", keyTimes: o.keyTimes } as const;
   return (
-    <svg viewBox="0 0 1000 1000" className="hero-map h-full w-full overflow-visible" role="img" aria-label={t("Map of {circuit}", { circuit: CATALOG.find((c) => c.id === id)?.name ?? "" })}>
+    <svg ref={svg} viewBox="0 0 1000 1000" className="hero-map h-full w-full overflow-visible" role="img" aria-label={t("Map of {circuit}", { circuit: CATALOG.find((c) => c.id === id)?.name ?? "" })}>
       <path className="draw draw-1" pathLength={1} d={o.ribbon} fill="none" stroke="#23262d" strokeWidth={w} strokeLinejoin="round" strokeLinecap="round" />
       {grades &&
         o.groups.map((g, i) =>
@@ -822,8 +855,10 @@ export function Hub({ onAction }: { onAction: (a: HubAction) => void }) {
   const sectorBest = bestPerGroup(daily.laps.map((l) => l.grades));
   const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 
+  const page = useRestOffscreen();
+
   return (
-    <div className="hub relative h-full overflow-x-hidden overflow-y-auto">
+    <div ref={page} className="hub relative h-full overflow-x-hidden overflow-y-auto">
       <TodayBar daily={daily} onAction={onAction} />
       <StreakRisk day={today} onAction={onAction} />
       <CommunityBand />

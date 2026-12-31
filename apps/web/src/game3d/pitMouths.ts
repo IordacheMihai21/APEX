@@ -67,9 +67,12 @@ export function pitMouths(lanes: number[][], N: number, half: number, at: (side:
       const i = wrap(k + s * m);
       let best = 1.2;
       let d = NaN;
+      // only the lanes' points within reach of that line across the road (at() is straight in t), 6 m about its middle
+      const [mx, my] = at(side, i, from + 1.5);
+      const close = all.flatMap((p) => p.filter(([a, b]) => Math.abs(a - mx) < 6 && Math.abs(b - my) < 6));
       for (let t = from - 2; t < from + 5; t += 0.25) {
         const [x, y] = at(side, i, t);
-        for (const p of all) for (const [a, b] of p) {
+        for (const [a, b] of close) {
           const l = Math.hypot(a - x, b - y);
           if (l < best) [best, d] = [l, t];
         }

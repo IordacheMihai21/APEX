@@ -20,8 +20,9 @@ import liteUrl2020 from "./car-2020-lite.glb?url";
 import url2023 from "./car-2023.glb?url";
 import liteUrl2023 from "./car-2023-lite.glb?url";
 import { buildExtras, buildFrontWing, buildRearWing, type Built } from "./carParts";
-import { buildCockpit, cutOldWheel, wordmarkTexture, type DashData } from "./cockpit";
+import { buildCockpit, cockpitParts, cutOldWheel, wordmarkTexture, type DashData } from "./cockpit";
 import { lowPoly } from "./lowPoly";
+import { yieldIfLong } from "./quiet";
 import { DARK_MARKS, type CarModel, type CarParts, type Finish, type Garage } from "./garage";
 import { type RimGeometry, type RimStyle, buildRim } from "./wheelParts";
 
@@ -402,8 +403,9 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
 
   let disposed = false;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const ready = loader.loadAsync(MODEL_URLS[look.model ?? "2026"][detail === "full" ? 0 : 1]).then((gltf) => {
-    if (disposed) return;
+  const ready = loader.loadAsync(MODEL_URLS[look.model ?? "2026"][detail === "full" ? 0 : 1]).then(async (gltf) => {
+    const inside = await cockpitParts(look.model ?? "2026", detail);
+    if (disposed) return inside.wheel.body.dispose(), inside.wheel.art.dispose();
     // the car node, the scene's one root (the loader renames it "car_1": the scene is "car" too)
     const gRoot = gltf.scene.children[0] ?? gltf.scene;
     cameras = (gRoot.userData.cameras as typeof cameras) ?? {};
@@ -512,7 +514,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
       if (o instanceof THREE.Mesh && ((o.material as THREE.Material).name === "carbon" || model === "1992")) cutOldWheel(o, model, eye, inv.clone().multiply(o.matrixWorld));
     });
     dressDriver();
-    cockpit = buildCockpit(model, eye, suit, trim, detail);
+    cockpit = buildCockpit(model, eye, suit, trim, inside);
     cockpit.turn(0);
     sprungInner.add(cockpit.group);
     waveMid = bodyMeshes.length ? uniforms.uMid.value : 0;
@@ -1087,7 +1089,9 @@ return cut;
   let placedKey = "";
   let numberStyle = look.numberStyle ?? "plain";
   const numberKey = (on: THREE.Color) => `${wantNumber}|${inkOf(on)}|${numberStyle}`;
-  const placeNumber = () => {
+  let placing = 0;
+  const placeNumber = async () => {
+    const mine = ++placing;
     for (const d of numberDecals) {
       d.removeFromParent();
       d.geometry.dispose();
@@ -1103,14 +1107,20 @@ return cut;
     numberTex = numberTexture(wantNumber, uniforms.uPaint.value, numberStyle);
     numberMat = new THREE.MeshStandardMaterial({ map: numberTex, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false });
     const mat = numberMat;
-    numberDecals = stamp([
+    const spots: Spot[] = [
       // as on an F1 car: on the nose, high on the engine cover's fin either side, and on both rear wing endplates
       { from: [0, 2, -2.12], dir: [0, -1, 0], size: [0.25, 0.25] },
       { from: [1.6, 0.9, 0.5], dir: [-1, 0, 0], size: [0.34, 0.34] },
       { from: [-1.6, 0.9, 0.5], dir: [1, 0, 0], size: [0.34, 0.34] },
       { from: [1.6, 0.62, 2.2], dir: [-1, 0, 0], size: [0.32, 0.32] },
       { from: [-1.6, 0.62, 2.2], dir: [1, 0, 0], size: [0.32, 0.32] },
-    ], () => mat);
+    ];
+    for (const sp of spots) {
+      await yieldIfLong(false);
+      // (another number, or the car gone, meanwhile)
+      if (mine !== placing || disposed) return;
+      numberDecals.push(...stamp([sp], () => mat));
+    }
   };
   /** decals cut from the bodywork where a ray from each spot lands on it */
   const stamp = (spots: Spot[], matOf: (hit: THREE.Mesh, spot: Spot) => THREE.Material) => {
@@ -1187,7 +1197,7 @@ return cut;
     },
     /** the site's name on the bodywork, once the model is in */
     setMarks() {
-      void ready.then(() => {
+      void ready.then(async () => {
         if (disposed || markMats) return;
         const map = wordmarkTexture();
         disposables.push(map);
@@ -1203,23 +1213,27 @@ return cut;
         };
         const on = (markMats = [mat(), mat(), mat(), mat(), mat(true), mat(true), mat(true), mat(true)]); // on the paint, the second colour, bare carbon, the third; then the same for the wings
         inkMarks();
-        stamp(MARKS[look.model ?? "2026"], (hit, spot) => {
-          const { name } = hit.material as THREE.Material;
-          return on[(name === "carbon" ? 2 : spot.third ? 3 : name === "paint2" || spot.second ? 1 : 0) + (spot.dir[2] < -0.9 ? 4 : 0)];
-        });
+        for (const sp of MARKS[look.model ?? "2026"]) {
+          await yieldIfLong(false);
+          if (disposed) return;
+          stamp([sp], (hit, spot) => {
+            const { name } = hit.material as THREE.Material;
+            return on[(name === "carbon" ? 2 : spot.third ? 3 : name === "paint2" || spot.second ? 1 : 0) + (spot.dir[2] < -0.9 ? 4 : 0)];
+          });
+        }
       });
     },
-    /** the race number on the car (null: none); drawn once the model is in */
+    /** the race number on the car (null: none); drawn once the model is in, when this resolves */
     setNumber(n: number | null) {
       wantNumber = n;
-      void ready.then(() => {
+      return ready.then(() => {
         if (disposed || wantNumber !== n) return;
         // the decals are cut from the whole body (costly on the full model): only again for a new number or ink
         const key = numberKey(uniforms.uPaint.value);
         if (key === placedKey) return;
         placedKey = key;
-        placeNumber();
-      });
+        return placeNumber();
+      }, () => {});
     },
     /** resolves once the model is in */
     ready,

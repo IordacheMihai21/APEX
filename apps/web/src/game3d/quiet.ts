@@ -12,8 +12,29 @@ if (typeof window !== "undefined") {
 }
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** the end of this task, and no more: a chain of setTimeout(0) waits 4 ms each time */
+const nextTask = () =>
+  new Promise<void>((resolve) => {
+    const c = new MessageChannel();
+    c.port1.onmessage = () => {
+      c.port1.close();
+      resolve();
+    };
+    c.port2.postMessage(0);
+  });
+
 /** let the page breathe, then wait while the player is busy with the page */
 export async function yieldToPlayer() {
-  await sleep(0);
+  await nextTask();
   while (performance.now() - lastInput < QUIET_MS) await sleep(120);
+}
+
+// a tap or a frame waits for whatever holds the page: let it through every 12 ms or so of building (a phone takes four
+// times as long over the same work)
+let sliceFrom = 0;
+/** @param wait hold on while the player is busy, too (not for what they are waiting for, as the car in the garage) */
+export async function yieldIfLong(wait = true) {
+  if (performance.now() - sliceFrom < 12) return;
+  await (wait ? yieldToPlayer() : nextTask());
+  sliceFrom = performance.now();
 }

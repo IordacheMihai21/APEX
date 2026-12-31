@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { yieldIfLong } from "./quiet";
 import { groundAt, inside, polygon } from "./geometry";
 import { fittedWalls, sidesOf } from "./rivieraFacade";
 
@@ -65,7 +66,7 @@ const BAYS = { tall: [5, 7.5], floors: [4, 3.8] } as const;
  * The walls of a landmark beside the circuit, every side a whole number of its painted bays counted down from the
  * cornice, with the mouldings standing out over the paint: pilasters, a cornice on each floor, arches and balustrades.
  */
-export function landmarkFront(l: MonacoLandmark, flat: number[], mats: LandmarkMaterials, put: Put): void {
+export async function landmarkFront(l: MonacoLandmark, flat: number[], mats: LandmarkMaterials, put: Put): Promise<void> {
   if (l.facade === "plain") return;
   const [w, h] = BAYS[l.facade];
   const ring = flat[0] === flat[flat.length - 2] && flat[1] === flat[flat.length - 1] ? flat.slice(0, -2) : flat;
@@ -102,6 +103,7 @@ export function landmarkFront(l: MonacoLandmark, flat: number[], mats: LandmarkM
       put(mats.stone, g);
     };
     for (let f = 0; top - (f + 1) * h > low - h; f++) {
+      await yieldIfLong();
       const foot = top - (f + 1) * h;
       if (f) stand(new THREE.BoxGeometry(s.len + 0.6, 26 * py, 0.6).translate(0, y(26) + 13 * py, 0), s.len / 2, foot);
       // (a window needs its foot out of the ground)

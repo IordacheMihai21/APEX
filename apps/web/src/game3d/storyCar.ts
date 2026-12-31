@@ -53,7 +53,7 @@ function cut(from: HTMLCanvasElement, width: number): Promise<StoryPicture> {
 const NOTHING = new THREE.MeshBasicMaterial({ visible: false });
 
 /** the car in a photographer's light, for as long as `draw` takes */
-async function inStudio<T>(g: Garage, detail: "lite" | undefined, w: number, h: number, draw: (o: { canvas: HTMLCanvasElement; renderer: THREE.WebGLRenderer; built: ReturnType<typeof buildCarF1>; ground: THREE.Mesh; render: (c: THREE.Camera) => void }) => Promise<T>): Promise<T> {
+async function inStudio<T>(g: Garage, detail: "lite" | undefined, w: number, h: number, draw: (o: { canvas: HTMLCanvasElement; renderer: THREE.WebGLRenderer; built: ReturnType<typeof buildCarF1>; ground: THREE.Mesh; render: (c: THREE.Camera) => Promise<void> }) => Promise<T>): Promise<T> {
   const canvas = document.createElement("canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   const built = buildCarF1(detail, { ...lookOf(g), tyreBand: SOFT_RED });
@@ -79,9 +79,12 @@ async function inStudio<T>(g: Garage, detail: "lite" | undefined, w: number, h: 
     scene.add(built.car, key, ground, new THREE.HemisphereLight("#f4f6fa", "#8a8f96", 0.5));
 
     const [champion] = await Promise.all([isChampion().catch(() => false), built.ready]);
-    built.setNumber(numberToday(g, champion));
-    await built.ready;
-    return await draw({ canvas, renderer, built, ground, render: (c) => renderer.render(scene, c) });
+    await built.setNumber(numberToday(g, champion));
+    return await draw({ canvas, renderer, built, ground, render: async (c) => {
+      // the shaders first, off the page's thread where the browser can: a first visit held it for over two seconds
+      await renderer.compileAsync(scene, c);
+      renderer.render(scene, c);
+    } });
   } finally {
     built.dispose();
     renderer.dispose();
@@ -100,7 +103,7 @@ export const drawStoryCar = (g: Garage) =>
       if (view === "top") camera.up.set(0, 0, -1);
       camera.lookAt(0, view === "top" ? 0 : 0.4, middle.z);
       ground.visible = view !== "top";
-      render(camera);
+      await render(camera);
       out[view] = await cut(canvas, width);
     }
     return out;
@@ -124,8 +127,8 @@ const drawPitCar = (g: Garage): Promise<PitCar> =>
     camera.up.set(0, 0, -1);
     camera.position.set(0, 10, 0);
     camera.lookAt(0, 0, 0);
-    const picture = () => {
-      render(camera);
+    const picture = async () => {
+      await render(camera);
       return new Promise<string>((ok, no) =>
         canvas.toBlob(
           (b) => {

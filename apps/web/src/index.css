@@ -3098,3 +3098,11 @@ canvas {
     transition: none !important;
   }
 }
+
+/* a part of the home page out of sight (ui/Hub.tsx, useRestOffscreen) */
+.at-rest,
+.at-rest *,
+.at-rest *::before,
+.at-rest *::after {
+  animation-play-state: paused !important;
+}
