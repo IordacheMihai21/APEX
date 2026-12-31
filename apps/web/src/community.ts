@@ -3,6 +3,7 @@ import { C } from "./game/palette";
 import { playedDays } from "./games/profile";
 import { dateKey } from "./modes/schedule";
 import { ONLINE, call, deviceId, myNickname, rpc } from "./online";
+import { owns } from "./shop";
 import { track } from "./analytics";
 import { markGiftLap } from "./game/holiday";
 
@@ -136,7 +137,7 @@ export function grantColour(id: PlayerColour["id"]) {
   const u = unlocks();
   if (!u.colours.includes(id)) saveUnlocks({ ...u, colours: [...u.colours, id] });
 }
-export const colourUnlocked = (id: PlayerColour["id"]) => id === "papaya" || unlocks().colours.includes(id);
+export const colourUnlocked = (id: PlayerColour["id"]) => id === "papaya" || unlocks().colours.includes(id) || owns(`colour:${id}`);
 
 /** Unlock what a friend count earns (never takes anything back). */
 function grant(friends: number, gift = false) {

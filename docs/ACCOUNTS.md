@@ -32,6 +32,19 @@ code is always 123456, and `demo@lapdle.test` already has an account. In a secon
 npm run dev -w @apex/web -- --mode accounts --port 5175
 ```
 
+## The garage's shop (not on the site)
+
+Built with `VITE_SHOP=on` as well as accounts; without it every car is free. What each pack
+holds: `apps/web/src/shop.ts`. What each account owns: `public.entitlements`, read through
+`my_items()`. `loadGarage()` swaps a car that isn't owned for the 2026 car, for every game.
+
+To try it: the server above, and `--mode shop --port 5177`. Any new email owns nothing;
+`pack@lapdle.test` has the 2023 pack; `demo@lapdle.test` played before the shop and keeps
+its 1992 car.
+
+Opening it, one day: set the date in `shop_from()` first (until then nobody is given their old
+car), then build with `VITE_SHOP=on`. `/privacy` must say by then what an account owns.
+
 ## The test project, `lapdle-test`
 
 Set up on 31 December 2026 from the migrations in this repo, plus the stand-ins in

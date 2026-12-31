@@ -8,6 +8,7 @@
  */
 import { fetchBoard, fetchRecentBoards, myNickname } from "../online";
 import { dateKey } from "../modes/schedule";
+import { carLocked, keepCar } from "../shop";
 import { type EngineKind, ENGINES } from "./engines";
 
 export interface Garage {
@@ -189,7 +190,14 @@ export const engineOf = (g: Garage): EngineKind => g.engine ?? OWN_ENGINE[g.mode
 const KEY = "apex.garage";
 export const DEFAULT_GARAGE: Garage = { paint: PAINTS[0], paint2: PAINTS2[0], colours: {}, finish: "gloss", numberStyle: "plain", number: null, useOne: true, parts: DEFAULT_PARTS, model: "2026" };
 
+/** The player's garage. A car they don't own (shop.ts) comes back as the 2026 car, here for every game at once. */
 export function loadGarage(): Garage {
+  const g = savedGarage();
+  if (!carLocked(g.model)) return g;
+  keepCar(g.model);
+  return { ...g, model: "2026" };
+}
+function savedGarage(): Garage {
   try {
     const g = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Garage> | null;
     if (!g) return { ...DEFAULT_GARAGE, parts: { ...DEFAULT_PARTS }, colours: {} };

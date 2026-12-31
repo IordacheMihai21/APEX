@@ -8,6 +8,7 @@ import { type Garage, loadGarage, saveGarage } from "./game3d/garage";
 import { playedDays } from "./games/profile";
 import { withLang } from "./i18n";
 import { SESSION_KEY, applyRestore, call, deviceId, dropDevice, existingDeviceId, myNickname, restoredDays, rpc, signedIn } from "./online";
+import { SHOP_ON, keptCar, saveItems } from "./shop";
 
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
 const auth = new AuthClient({
@@ -29,8 +30,13 @@ export interface Profile {
   garage: Garage | null;
   nickname: string | null;
   days: string[];
+  /** what the account owns in the garage (null: the server couldn't say, or there is no shop) */
+  items: string[] | null;
 }
-export const fetchProfile = async () => (await rpc<Profile[]>("my_account", {}))?.[0] ?? null;
+export async function fetchProfile(): Promise<Profile | null> {
+  const [items, rows] = await Promise.all([SHOP_ON ? rpc<string[]>("my_items", {}) : null, rpc<Omit<Profile, "items">[]>("my_account", {})]);
+  return rows?.[0] ? { ...rows[0], items } : null;
+}
 
 // ---- signing in ----------------------------------------------------------------------------------------------------
 export type SendResult = "sent" | "invalid" | "wait" | "failed";
@@ -81,7 +87,11 @@ async function run(): Promise<SignIn> {
     link = await tie();
   }
   if (!link) return { kind: "failed" };
-  if (link.status === "linked") await rpc<null>("save_garage", { p_garage: loadGarage() });
+  if (link.status === "linked") {
+    // the car they had before the shop goes along: my_items() reads it there and makes it theirs
+    const g = loadGarage();
+    await rpc<null>("save_garage", { p_garage: { ...g, model: keptCar() ?? g.model } });
+  }
   const profile = await fetchProfile();
   if (!profile) return { kind: "failed" };
   if (link.status === "other") {
@@ -112,6 +122,7 @@ export function takeAccount(p: Profile) {
   }
   dropDevice();
   applyRestore(p.device_id, p);
+  saveItems(p.items);
   if (p.garage) saveGarage(p.garage);
   localStorage.setItem(ACCOUNT_KEY, p.device_id);
 }
@@ -119,6 +130,8 @@ export function takeAccount(p: Profile) {
 /** The account's name and car as they are now (they may have changed on another device). */
 function refresh(p: Profile) {
   if (p.nickname !== myNickname()) applyRestore(p.device_id, p);
+  // (unreachable: the copy here still stands)
+  if (p.items) saveItems(p.items);
   if (p.garage) saveGarage(p.garage);
   localStorage.setItem(ACCOUNT_KEY, p.device_id);
 }
@@ -132,6 +145,7 @@ export async function syncAccount() {
 function forget() {
   localStorage.removeItem(ACCOUNT_KEY);
   dropDevice();
+  saveItems(null);
   localStorage.removeItem("apex.garage");
   localStorage.removeItem("apex.champion");
   try {

@@ -1,4 +1,5 @@
 import { playedDays } from "../games/profile";
+import { owns } from "../shop";
 
 /**
  * Winter Paddock, Lapdle's holidays (15 to 30 December): the site goes pine green and gold with snowy firs
@@ -129,11 +130,12 @@ export function markGiftLap(d: Date = new Date()) {
   if (adventOpen(d) || holidaySeason(d)) set(GIFT_KEY, "1");
 }
 
-/** The holiday liveries this device has: those in opened boxes, and Candy Cane for a gift lap. */
+/** The holiday liveries this device has: those in opened boxes, Candy Cane for a gift lap, and the account's own. */
 export function liveriesOwned(): Set<HolidayLivery["id"]> {
   const own = new Set<HolidayLivery["id"]>();
   BOXES.slice(0, boxesSeen()).forEach((g) => g.kind === "livery" && own.add(g.id));
   if (giftLap()) own.add("candy");
+  for (const l of HOLIDAY_LIVERIES) if (owns(`livery:${l.id}`)) own.add(l.id);
   return own;
 }
 

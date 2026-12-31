@@ -19,6 +19,11 @@ const demoDevice = randomUUID();
 await db.query("insert into public.accounts (user_id, device_id, garage) values ($1, $2, $3)", [demo, demoDevice, JSON.stringify({ paint: "#1e5bc6", paint2: "#c9a227", number: 27, model: "1992" })]);
 await db.query("insert into public.nicknames (device_id, nickname) values ($1, 'Demo Driver')", [demoDevice]);
 await db.query("insert into public.daily_players (day, device_id) select current_date - n, $1 from generate_series(0, 11) n", [demoDevice]);
+// the garage's shop opened today: demo@ played before it and keeps the 1992 car, pack@ has bought the 2023 pack
+await db.exec("create or replace function public.shop_from() returns date language sql stable set search_path = '' as 'select current_date'");
+const buyer = (await db.query<{ id: string }>("insert into auth.users (email) values ('pack@lapdle.test') returning id")).rows[0].id;
+await db.query("insert into public.accounts (user_id, device_id, garage) values ($1, $2, $3)", [buyer, randomUUID(), JSON.stringify({ paint: "#e10600", paint2: "#141518", number: 8, model: "2026" })]);
+await db.query("insert into public.entitlements (user_id, item, source) select $1, x || ':2023', 'purchase' from unnest(array['car', 'nose', 'rearWing', 'rims']) x", [buyer]);
 
 // the edge function, run as it is
 let edge: (req: Request) => Response | Promise<Response> = () => new Response(null, { status: 503 });

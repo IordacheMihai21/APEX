@@ -2946,6 +2946,51 @@ canvas {
 .gar-go:disabled {
   opacity: 0.4;
 }
+/* a pack being tried on: what is in it, and its price */
+.gar-door:has(> .gar-offer) {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.gar-door:has(> .gar-offer) > .gar-years {
+  max-width: 100%;
+}
+.gar-offer {
+  max-width: 760px;
+  padding-left: 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-steel);
+}
+.gar-offer .gar-tool {
+  color: var(--color-paint);
+}
+.gar-offer .gar-go {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+}
+.gar-buys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.gar-trial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding: 0 28px;
+  font-size: 14px;
+  color: var(--color-paint);
+}
+.gar-trial button {
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
 /* the throttle: held down, the rev lights climb */
 .gar-pedal {
   display: block;
