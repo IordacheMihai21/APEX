@@ -32,10 +32,34 @@ code is always 123456, and `demo@lapdle.test` already has an account. In a secon
 npm run dev -w @apex/web -- --mode accounts --port 5175
 ```
 
+## The test project, `lapdle-test`
+
+Set up on 31 December 2026 from the migrations in this repo, plus the stand-ins in
+`supabase/tests/db.ts`. **Left out: the `daily-reminder` schedule in
+`20261110_push_reminders.sql`, which calls the live project's `push` function.**
+`submit-lap` isn't deployed there. The site runs against it with
+`--mode supatest --port 5176` and `apps/web/.env.supatest.local` (not in git).
+
 ## Going live, in this order
 
-1. Supabase, Authentication: custom SMTP; the "Magic Link" and "Confirm signup"
-   email templates must show the code, `{{ .Token }}`, and no link.
+1. Supabase, Authentication: custom SMTP first (on the free plan the email templates
+   can't be edited without it, and the default email holds a link, not a code). Then
+   the "Magic link or OTP" and "Confirm sign up" templates must show the code,
+   `{{ .Token }}`, and no link. Email provider: code length 6 (default 8), expiry
+   600 seconds (default 3600).
+   Email goes out through Brevo (free: 300 a day): host `smtp-relay.brevo.com`, port
+   587, login from Brevo's SMTP page, a separate key per project, typed only into
+   Supabase. Sender `login@lapdle.com` once the domain is authenticated (4 DNS records
+   in Cloudflare); `lapdle-test` uses the Gmail contact address until then. Raise
+   Authentication, Rate Limits, emails per hour (30 after custom SMTP is on).
+   Both templates, subject "Your Lapdle code":
+
+   ```html
+   <h2>Your Lapdle code</h2>
+   <p style="font-size:32px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+   <p>Type it on the Lapdle page you have open. It works once, for 10 minutes. Don't share this code with anyone. If you didn't ask for it, ignore this email.</p>
+   <p lang="es">Escríbelo en la página de Lapdle que tienes abierta. Sirve una vez, durante 10 minutos. No compartas este código con nadie. Si no lo pediste, ignora este correo.</p>
+   ```
 2. Site URL `https://lapdle.com`; redirect URLs `https://lapdle.com/login` and
    `https://lapdle.com/es/login`.
 3. Google: OAuth client in Google Cloud, id and secret in Supabase's Google provider.

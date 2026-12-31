@@ -70,6 +70,11 @@ const INFO: Record<InfoPage, { h1: string; description: string; text: string }> 
     description: "Your Lapdle account: your racing name, the days you raced, your car, your purchases, signing out and deleting the account.",
     text: "Your racing name, the days you raced, your car, your purchases and your account's settings.",
   },
+  garage: {
+    h1: "Your garage",
+    description: "Your Lapdle car: its model, colours, parts and race number, the liveries you have and the ones still to unlock.",
+    text: "Your car's model, colours, parts and race number, the liveries you have and the ones still to unlock.",
+  },
   privacy: {
     h1: "Privacy",
     description: ACCOUNTS_ON ? "How Lapdle handles data: optional accounts, game progress kept on your device, an anonymous daily leaderboard entry, analytics, and ads and consent." : "How Lapdle handles data: no account, game progress kept on your device, an anonymous daily leaderboard entry, cookieless analytics, and ads and consent.",

@@ -21,7 +21,7 @@ export function AccountPage() {
   const load = (fresh = /\/login\/?$/.test(location.pathname)) => {
     setAt({ kind: "loading" });
     void resume().then(
-      (r) => (r.kind === "in" && fresh ? reload("/profile") : setAt(r)),
+      (r) => (r.kind === "in" && fresh ? reload("/garage") : setAt(r)),
       () => setAt({ kind: "failed" }),
     );
   };
@@ -190,7 +190,7 @@ function Choose({ profile }: { profile: Profile }) {
           className={`${primaryBtn} flex-1 basis-60`}
           onClick={() => {
             takeAccount(profile);
-            reload("/profile");
+            reload("/garage");
           }}
         >
           {t("Use my account")}
@@ -261,7 +261,10 @@ function ProfileView({ profile, email }: { profile: Profile; email: string | nul
           {t("{year} car", { year: car.model })}
           {car.number ? `, ${t("number {n}", { n: car.number })}` : ""}
         </p>
-        <p className="mt-2">{t("Change it in the garage, before a lap. It follows you to every device you sign in on.")}</p>
+        <p className="mt-2">{t("It follows you to every device you sign in on.")}</p>
+        <a className={`${secondaryBtn} mt-4`} href={withLang("/garage")}>
+          {t("Open the garage")}
+        </a>
       </Section>
 
       <Section title={t("Purchases")}>
