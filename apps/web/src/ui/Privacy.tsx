@@ -72,7 +72,7 @@ export function Privacy() {
               There are no passwords: you get a code by email{GOOGLE_ON ? ", or Google confirms it's you" : ""}. Your email address is never shown to other players and we don't send you advertising.
             </p>
             <p>
-              The account is stored in the same Supabase database in the EU (Frankfurt), and an email delivery service sends the codes. Your browser keeps you signed in with a key in its local storage until you sign out. The legal
+              The account is stored in the same Supabase database in the EU (Frankfurt), and Brevo, a French email delivery service, receives your address to send you the codes. Your browser keeps you signed in with a key in its local storage until you sign out. The legal
               basis is providing the account you asked for (Art. 6(1)(b) GDPR). We keep it until you delete it: "Delete my account" on your profile erases the email address, racing name, days played, results and car at once. With an
               account your racing name isn't deleted after 30 days without a game.
             </p>
