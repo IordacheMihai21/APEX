@@ -166,7 +166,8 @@ export function CoinShop({ g, purse, need, onBack }: { g: Garage; purse: Purse |
         <p className="text-[13px]">{t("VAT included, paid once. You pay on Stripe's page: your card number never reaches us. If you're under 18, ask a parent first.")}</p>
         <p className="mt-1 text-[13px]">
           {t("Changed your mind? Coins you bought and haven't spent can be refunded for 14 days:")}{" "}
-          <a className="underline underline-offset-4" href="mailto:contact@lapdle.com">contact@lapdle.com</a>. {t("They only work in this garage and stay in your account for at least 2 years.")}
+          <a className="underline underline-offset-4" href="mailto:contact@lapdle.com">contact@lapdle.com</a>. {t("Spent coins can't be refunded, on the wheel either.")} {t("They only work in this garage and stay in your account for at least 2 years.")}{" "}
+          <a className="underline underline-offset-4" href="/legal">{t("Terms")}</a>
         </p>
       </div>
     </div>
@@ -236,7 +237,7 @@ export function CarBill({ g, due, livery, purse, onBought, onCoins, onBack, onWo
   /** an old car's own piece comes with the car */
   const its = (part: string, item: string) => (g.model !== "2026" && (part === "2026" || part === "own" || part === g.model) ? t("Comes with the car") : own(part, item));
   const lines: { what: Due["what"]; name: string; has: string }[] = [
-    { what: "car", name: `${t("Car")} ${g.model}`, has: own(g.model, "car") },
+    { what: "car", name: due.some((d) => d.what === "car") ? packName(g.model as PackId) : `${t("Car")} ${g.model}`, has: own(g.model, "car") },
     { what: "livery", name: t("Colours"), has: t("Free") },
     { what: "frontWing", name: t("Nose and front wing"), has: its(g.parts.frontWing, "nose") },
     { what: "rearWing", name: t("Rear wing"), has: its(g.parts.rearWing, "rearWing") },
@@ -274,9 +275,9 @@ export function CarBill({ g, due, livery, purse, onBought, onCoins, onBack, onWo
         return (
           <section key={pack}>
             <p className="wide mt-4 text-[17px] leading-tight text-paint">{packName(pack)}</p>
-            <p>{pack === "christmas" ? t("Six liveries and three line colours from December 2026.") : t("Everything below. The parts fit your other cars too.")}</p>
+            <p>{pack === "christmas" ? t("Six liveries and three line colours from December 2026.") : things.includes(`pack:${pack}`) ? t("The car comes only with its whole pack. The parts fit your other cars too.") : t("Everything below. The parts fit your other cars too.")}</p>
             <Contents pack={pack} />
-            <div className="gar-buys">{buy([`pack:${pack}`], packName(pack), t("The whole pack · {n} coins", { n: whole.price }), tool)}</div>
+            {things.join() !== `pack:${pack}` && <div className="gar-buys">{buy([`pack:${pack}`], packName(pack), t("The whole pack · {n} coins", { n: whole.price }), tool)}</div>}
           </section>
         );
       })}
@@ -291,5 +292,5 @@ export function CarBill({ g, due, livery, purse, onBought, onCoins, onBack, onWo
     </div>
   );
 }
-/** what on the car isn't theirs, as the shop calls it */
-export const dueThings = (due: Due[], livery?: string) => due.map(({ what, pack }) => (what === "car" ? `car:${pack}` : what === "livery" ? `livery:${livery}` : `${PIECES[what]}:${pack}`));
+/** what on the car isn't theirs, as the shop sells it */
+export const dueThings = (due: Due[], livery?: string) => due.map(({ what, pack }) => (what === "car" ? `pack:${pack}` : what === "livery" ? `livery:${livery}` : `${PIECES[what]}:${pack}`));

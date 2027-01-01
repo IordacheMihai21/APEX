@@ -15,13 +15,12 @@ interface State {
   /** friends no spin has used: those who count, and those who have played on one day only */
   ready: number;
   once: number;
-  left: number;
   /** the coins that can turn it, and how many a turn takes */
   coins: number;
   cost: number;
   odds: Partial<Record<PrizeKind, number>>;
 }
-type Spin = { status: "won"; kind: PrizeKind; prize: string; items: string[] } | { status: "closed" | "limit" | "friends" | "short" | "all" };
+type Spin = { status: "won"; kind: PrizeKind; prize: string; items: string[] } | { status: "closed" | "friends" | "short" | "all" };
 
 const FRIENDS = 3;
 const TURN_MS = 4600;
@@ -139,8 +138,8 @@ export function Wheel({ onWon, onCoins, onUse }: { onWon: () => void; onCoins: (
   const percent = (x: number) => new Intl.NumberFormat(LANG, { style: "percent", maximumFractionDigits: 1 }).format(x);
   const kindName: Record<PrizeKind, string> = { piece: t("A piece: nose, rear wing or rims"), christmas: t("A Christmas livery or line colour"), car: t("A car, without its pieces"), pack: t("A whole pack") };
   const empty = !!state && !Object.keys(state.odds).length;
-  const spins = state ? Math.min(Math.floor(state.ready / FRIENDS), state.left) : 0;
-  const paid = !!state && !empty && state.left > 0 && state.coins >= state.cost;
+  const spins = state ? Math.floor(state.ready / FRIENDS) : 0;
+  const paid = !!state && !empty && state.coins >= state.cost;
   const won = prize ? thingOf(prize) : null;
   const usable = prize && !prize.startsWith("colour:");
 
@@ -203,7 +202,6 @@ export function Wheel({ onWon, onCoins, onUse }: { onWon: () => void; onCoins: (
               <span className="font-semibold">
                 {empty ? t("You have everything on the wheel. Your friends stay saved.")
                   : spins ? (spins === 1 ? t("You have 1 spin") : t("You have {n} spins", { n: spins }))
-                  : !state.left ? t("That's 4 spins this month. More on the 1st.")
                   : !state.named ? t("Your friends are counted on your racing name.")
                   : t("{n} of 3 friends", { n: state.ready })}
               </span>
@@ -215,7 +213,7 @@ export function Wheel({ onWon, onCoins, onUse }: { onWon: () => void; onCoins: (
               {spins > 0 && !empty && (
                 <button type="button" className={usable ? "gar-tool text-[15px] font-semibold" : "gar-go"} disabled={turning} onClick={() => void spin(false)}>{prize ? t("Spin again") : t("Spin")}</button>
               )}
-              {!spins && !empty && state.left > 0 && (
+              {!spins && !empty && (
                 <button type="button" className={usable || !paid ? "gar-tool text-[15px] font-semibold" : "gar-go"} disabled={turning} onClick={() => (paid ? void spin(true) : onCoins())}>{paid ? t("Spin for {n} coins", { n: state.cost }) : t("Get coins")}</button>
               )}
               {state.named ? (
@@ -239,7 +237,7 @@ export function Wheel({ onWon, onCoins, onUse }: { onWon: () => void; onCoins: (
                 </li>
               ))}
             </ul>
-            <p className="text-[13px]">{t("Only things you don't have come up. At most 4 spins a month. A friend counts for 180 days.")}</p>
+            <p className="text-[13px]">{t("Only things you don't have come up. A friend counts for 180 days. Coins spent on a spin can't be refunded.")}</p>
           </>
         )}
       </div>

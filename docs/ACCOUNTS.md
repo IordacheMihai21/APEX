@@ -56,7 +56,7 @@ a spin marks three of them `spent_at`. Closed until `shop_from()` has passed.
 ### Coins (this branch, `feat/monede`; `feat/conturi-si-plata` sells the packs for euros instead)
 
 Money buys coins and nothing else (`CoinShop` in `ui/PackOffer.tsx`, `coin_packs`), at one rate: a coin
-is about a cent. Coins buy single pieces, packs, all six cars, or a turn of the wheel (100). Prices:
+is about a cent. Coins buy single pieces, packs (a car only with its pack), all six cars, or a turn of the wheel (100). Prices:
 `ITEM_COINS` and `PACKS` in `shop.ts`, and the server's own in `20270103_coins.sql`;
 `payments.test.ts` holds the two together. `thing_coins()` never asks more than what's missing would
 cost piece by piece.
@@ -67,7 +67,8 @@ authorities' principles on in-game currency, 21 March 2025). Playing earns 5 a d
 week, counted by `my_coins()` from `daily_players` since `shop_from()`.
 
 `wheel_takes_bought()` says whether bought coins turn the wheel. It says yes here. **Before launch ask
-the lawyer, or make it `select false`:** a wheel turned with money is a loot box.
+the lawyer, or make it `select false`:** a wheel turned with money is a loot box, and the EU's draft
+Digital Fairness Act (11 November 2026) bars paid ones for minors. Turns have no monthly limit.
 
 ### Paying
 

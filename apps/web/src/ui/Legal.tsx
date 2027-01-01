@@ -1,4 +1,5 @@
 import { OPERATOR, OPERATOR_SET } from "../legal";
+import { SHOP_ON } from "../shop";
 
 const link = "text-paint underline decoration-line underline-offset-4 hover:decoration-paint";
 
@@ -79,6 +80,22 @@ export function Legal() {
             applies to you. These terms are governed by Romanian law.
           </p>
         </Section>
+
+        {SHOP_ON && (
+          <Section title="Coins and purchases">
+            <p>Coins are earned by playing or bought. They only work in the Lapdle garage: they can't be changed back into money or given to another player. What they buy changes how a car looks, never the lap time.</p>
+            <p>
+              You have 14 days from paying to change your mind about the bought coins you haven't spent: write to{" "}
+              <a className={link} href={`mailto:${OPERATOR.email}`}>
+                {OPERATOR.email}
+              </a>{" "}
+              and we refund them. Coins count as used once you spend them on a piece, a pack or a spin of the prize wheel, whatever the prize, and used coins aren't refunded. Earned coins are spent first and have no money value.
+            </p>
+            <p>None of this takes away your rights if something you bought is missing, doesn't work or was charged by mistake. Tell us and we put it right or refund it.</p>
+            <p>The wheel shows its chances before every spin, and only gives things you don't have. If you're under 18, ask a parent before you buy coins.</p>
+            <p>Coins and what you bought stay in your account for at least 2 years from the purchase. If we close the garage sooner, we refund it.</p>
+          </Section>
+        )}
 
         <Section title="Trademarks">
           <p>

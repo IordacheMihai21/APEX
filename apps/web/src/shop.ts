@@ -12,7 +12,7 @@ type SoldCar = Exclude<CarModel, "2026">;
 export type PackId = SoldCar | "christmas";
 export const CAR_PACKS: SoldCar[] = ["1988", "1992", "2004", "2009", "2020", "2023"];
 const car = (y: SoldCar) => ({ price: 500, items: [`car:${y}`, `nose:${y}`, `rearWing:${y}`, `rims:${y}`] });
-/** What one thing costs in coins, by kind. Prices are shown from here and charged by the server from its own (20270103_coins.sql). */
+/** What one thing costs in coins, by kind. A car is sold only with its pack: its price counts once some of the pack is theirs. Prices are shown from here and charged by the server from its own (20270103_coins.sql). */
 export const ITEM_COINS = { car: 250, nose: 100, rearWing: 100, rims: 100, livery: 60, colour: 40 };
 /** What money buys: coins, at the same rate whatever the size. In euros, tax included. */
 export const COIN_PACKS = [
@@ -67,7 +67,7 @@ export function locked(item: string): boolean {
   return !!list && !list.includes(item);
 }
 export const carLocked = (m: CarModel) => m !== "2026" && locked(`car:${m}`);
-/** What a thing costs this player, and what it opens: an item ("nose:2009"), a pack ("pack:2009") or "all" six cars; never more than what's missing would piece by piece. Null: theirs already. */
+/** What a thing costs this player, and what it opens: a piece ("nose:2009"), a pack ("pack:2009") or "all" six cars; never more than what's missing would piece by piece. Null: theirs already, or a car without its pack. */
 export function thingCoins(thing: string, owned = mine() ?? []): { price: number; items: string[] } | null {
   const pack = (id: PackId) => {
     const items = PACKS[id].items.filter((i) => !owned.includes(i));
@@ -79,7 +79,7 @@ export function thingCoins(thing: string, owned = mine() ?? []): { price: number
     return left.length ? { price: Math.min(ALL_CARS[left.length - 1], left.reduce((sum, p) => sum + p.price, 0)), items: left.flatMap((p) => p.items) } : null;
   }
   if (kind === "pack") return id in PACKS && pack(id as PackId).items.length ? pack(id as PackId) : null;
-  return Object.values(PACKS).some((p) => p.items.includes(thing)) && !owned.includes(thing) ? { price: ITEM_COINS[kind as keyof typeof ITEM_COINS], items: [thing] } : null;
+  return kind !== "car" && Object.values(PACKS).some((p) => p.items.includes(thing)) && !owned.includes(thing) ? { price: ITEM_COINS[kind as keyof typeof ITEM_COINS], items: [thing] } : null;
 }
 
 /** The car a player without an account had before the shop: theirs for good once they make one (my_items() checks they had played). */

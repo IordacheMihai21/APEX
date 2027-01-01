@@ -36,7 +36,8 @@ create function public.item_coins(p_item text)
 returns integer language sql immutable set search_path = ''
 as $$ select case split_part(p_item, ':', 1) when 'car' then 250 when 'livery' then 60 when 'colour' then 40 else 100 end $$;
 
--- What one thing costs someone who owns these, and what it opens: an item ('nose:2009'), a pack ('pack:2009') or 'all' six cars.
+-- What one thing costs someone who owns these, and what it opens: a piece ('nose:2009'), a pack ('pack:2009') or 'all' six cars.
+-- A car is sold only with its pack: its own price counts towards a pack some of which is theirs already.
 -- Never more than what is missing would cost piece by piece. No row: there is no such thing, or it is all theirs already.
 create function public.thing_coins(p_thing text, p_owned text[])
 returns table (coins integer, items text[]) language sql stable set search_path = ''
@@ -53,7 +54,7 @@ as $$
   union all
   select least(c.coins, (array[500, 800, 1100, 1400, 1700, 2000])[c.n]), c.items from cars c where p_thing = 'all' and c.n > 0
   union all
-  select public.item_coins(p_thing), array[p_thing] from packs k where p_thing = any (k.items);
+  select public.item_coins(p_thing), array[p_thing] from packs k where p_thing = any (k.items) and p_thing not like 'car:%';
 $$;
 
 -- A payment that arrives puts its coins in; one that goes back takes them out again. What they already bought stays theirs, and
@@ -197,12 +198,12 @@ begin
 end;
 $$;
 
--- The wheel turns for three friends, as before (20270101_wheel.sql), or for 100 coins. Either way it is one of the month's four.
+-- The wheel turns for three friends, as before (20270101_wheel.sql), or for 100 coins. There is no monthly limit any more.
 alter function public.my_wheel() rename to wheel_page;
 revoke all on function public.wheel_page() from public, anon, authenticated;
 create function public.my_wheel()
 returns jsonb language sql security definer set search_path = ''
-as $$ select public.wheel_page() || jsonb_build_object('coins', public.wheel_balance(auth.uid()), 'cost', 100) $$;
+as $$ select public.wheel_page() - 'left' || jsonb_build_object('coins', public.wheel_balance(auth.uid()), 'cost', 100) $$;
 
 drop function public.spin_wheel();
 create function public.spin_wheel(p_coins boolean default false)
@@ -213,9 +214,6 @@ begin
   select a.device_id into v_device from public.accounts a where a.user_id = v_user for update;
   if v_device is null then raise insufficient_privilege using message = 'account'; end if;
   if coalesce(public.shop_from() > current_date, true) then return jsonb_build_object('status', 'closed'); end if;
-  if (select count(*) from public.spins s where s.user_id = v_user and s.created_at >= date_trunc('month', now())) >= 4 then
-    return jsonb_build_object('status', 'limit');
-  end if;
   if p_coins then
     if public.wheel_balance(v_user) < 100 then return jsonb_build_object('status', 'short'); end if;
   else

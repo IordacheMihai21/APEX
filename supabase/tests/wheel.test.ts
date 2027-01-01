@@ -41,7 +41,7 @@ beforeAll(async () => {
 describe("the prize wheel", () => {
   it("takes three friends who played on two days, and no fewer", async () => {
     const p = await player([2, 3, 1]);
-    expect(await wheel(p.user)).toMatchObject({ open: true, named: true, code: p.code, ready: 2, once: 1, left: 4 });
+    expect(await wheel(p.user)).toMatchObject({ open: true, named: true, code: p.code, ready: 2, once: 1 });
     expect(await spin(p.user)).toEqual({ status: "friends" });
     expect(await count("public.invites where invite_code = $1 and spent_at is not null", [p.code])).toBe(0);
     await bring(p.code, [2]);
@@ -51,7 +51,7 @@ describe("the prize wheel", () => {
     expect(won.items).toEqual((await rpcAs(db, p.user, "my_items"))[0].my_items);
     expect(await count("public.entitlements where user_id = $1 and source <> 'wheel'", [p.user])).toBe(0);
     // the one who played once is still waiting
-    expect(await wheel(p.user)).toMatchObject({ ready: 0, once: 1, left: 3 });
+    expect(await wheel(p.user)).toMatchObject({ ready: 0, once: 1 });
   });
 
   it("gives one prize for two presses at once", async () => {
@@ -60,13 +60,10 @@ describe("the prize wheel", () => {
     expect(await count("public.spins where user_id = $1", [user])).toBe(1);
   });
 
-  it("stops at four a month, and starts again the next", async () => {
+  it("has no monthly limit", async () => {
     const { user } = await player(Array(15).fill(2));
-    for (let i = 0; i < 4; i++) expect((await spin(user)).status).toBe("won");
-    expect(await spin(user)).toEqual({ status: "limit" });
-    expect(await wheel(user)).toMatchObject({ ready: 3, left: 0 });
-    await db.query("update public.spins set created_at = date_trunc('month', now()) - interval '1 hour' where user_id = $1", [user]);
-    expect((await spin(user)).status).toBe("won");
+    for (let i = 0; i < 5; i++) expect((await spin(user)).status).toBe("won");
+    expect(await spin(user)).toEqual({ status: "friends" });
   });
 
   it("never gives what they have, whatever is left", async () => {
@@ -81,7 +78,7 @@ describe("the prize wheel", () => {
     const { user } = await player([2, 2, 2]);
     await own(user, ALL);
     expect(await spin(user)).toEqual({ status: "all" });
-    expect(await wheel(user)).toMatchObject({ ready: 3, left: 4, odds: {} });
+    expect(await wheel(user)).toMatchObject({ ready: 3, odds: {} });
   });
 
   it("draws with the odds it shows, over 100,000 tries", async () => {

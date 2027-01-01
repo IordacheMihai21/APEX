@@ -8,7 +8,7 @@ import { refreshInvites, useCommunity } from "../community";
 import { type CarParts, type Finish, type Garage, CAR_MODELS, OWN_LOOKS, PIECE_YEARS, COMPOUNDS, COVERS, EXTRAS, FINISHES, FRONT_WINGS, LOOKS, NEON_LIVERY, NUMBER_STYLES, PATTERNS, PULSE_LIVERY, REAR_WINGS, RIM_COLOURS, RIMS, SIDEWALLS, TEAM_LOOKS, TYRES, PAINTS, dueOn, engineOf, isChampion, loadGarage, lookOf, numberToday, saveGarage, theirs, validNumber, wantedGarage } from "../game3d/garage";
 import { myNickname, signedIn, syncGarageLook } from "../online";
 import { t } from "../i18n";
-import { CAR_PACKS, ITEM_COINS, SHOP_ON, carLocked, locked, want } from "../shop";
+import { CAR_PACKS, ITEM_COINS, SHOP_ON, carLocked, locked, thingCoins, want } from "../shop";
 import { HOLIDAY_LIVERIES, holidaySeason, liveriesOwned } from "../game/holiday";
 import { CarBill, CoinShop, PaidNote, type Purse, billOf, dueThings, fetchPurse, usePaid } from "./PackOffer";
 import { Wheel } from "./Wheel";
@@ -726,7 +726,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
                 <span className="mt-2 flex items-baseline justify-between gap-2">
                   <span className="wide text-[18px]">{m}</span>
                   {carLocked(m) ? (
-                    <span className="flex items-center gap-1 text-[13px]"><Locked className="h-4 w-4" />{t("{n} coins", { n: ITEM_COINS.car })}</span>
+                    <span className="flex items-center gap-1 text-[13px]"><Locked className="h-4 w-4" />{t("{n} coins", { n: thingCoins(`pack:${m}`)!.price })}</span>
                   ) : (
                     <span className="text-[13px] text-steel">{ownEngine(m)}</span>
                   )}

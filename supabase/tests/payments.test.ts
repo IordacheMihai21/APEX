@@ -169,6 +169,7 @@ describe("spending coins", () => {
       }
     expect(thingCoins("pack:2009", ["nose:2009", "rims:2009"])!.price).toBe(ITEM_COINS.car + ITEM_COINS.rearWing);
     expect(thingCoins("all", pack("2023"))!.price).toBe(1700);
+    expect(thingCoins("car:2009", [])).toBe(null);
   });
 
   it("takes the price shown, the earned coins first, and opens just that", async () => {
@@ -176,7 +177,10 @@ describe("spending coins", () => {
     await give(p, 130);
     await give(p, 300, "bought");
     expect((await buy(p, ["nose:2009", "rims:1988"], 150)).status).toBe("price");
-    expect((await buy(p, ["car:2009", "nose:2009", "rims:1988"], 450)).status).toBe("short");
+    expect((await buy(p, ["pack:2009"], 500)).status).toBe("short");
+    // no car without its pack
+    expect((await buy(p, ["car:2009"], 250)).status).not.toBe("bought");
+    expect((await buy(p, ["car:2009", "nose:2009"], 350)).status).toBe("price");
     expect(await left(p)).toEqual({ earned: 130, bought: 300 });
     expect(await buy(p, ["nose:2009", "rims:1988"], 200)).toEqual({ status: "bought", coins: 230, items: ["nose:2009", "rims:1988"] });
     expect(await left(p)).toEqual({ earned: 0, bought: 230 });
@@ -193,17 +197,16 @@ describe("spending coins", () => {
     expect(both.map((r) => r.status).sort()).toEqual(["bought", "short"]);
   });
 
-  it("turns the wheel for 100, at most four times a month", async () => {
+  it("turns the wheel for 100, as often as there are coins for it", async () => {
     const p = await player();
     await give(p, 99);
     expect((await spin(p)).status).toBe("short");
-    await give(p, 401);
-    for (let i = 4; i > 0; i--) {
+    await give(p, 501);
+    for (let i = 5; i >= 0; i--) {
       expect((await spin(p)).status).toBe("won");
       expect((await coins(p)).coins).toBe(i * 100);
     }
-    expect((await spin(p)).status).toBe("limit");
-    expect((await coins(p)).coins).toBe(100);
+    expect((await spin(p)).status).toBe("short");
   });
 
   it("can keep the wheel to earned coins", async () => {
