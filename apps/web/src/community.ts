@@ -246,6 +246,18 @@ export async function refreshInvites(): Promise<number | null> {
   return n;
 }
 
+/**
+ * The prize wheel counts friends on one code, the one tied to the account's racing name. This browser may have another
+ * (the account was made elsewhere) or one tied to somebody else's name: from now on its links carry the right one.
+ */
+export async function adoptInviteCode(code: string | null): Promise<void> {
+  if (code === myInviteCode()) return;
+  store.del(LINKED_KEY);
+  if (code) return store.set(CODE_KEY, code);
+  store.del(CODE_KEY);
+  await refreshInvites();
+}
+
 /** The community state for a component: unlocks, friends and the current colour, kept current. */
 export function useCommunity() {
   const read = () => ({ ...unlocks(), colour: playerColour() });

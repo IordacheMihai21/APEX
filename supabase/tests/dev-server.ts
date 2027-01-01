@@ -24,6 +24,15 @@ await db.exec("create or replace function public.shop_from() returns date langua
 const buyer = (await db.query<{ id: string }>("insert into auth.users (email) values ('pack@lapdle.test') returning id")).rows[0].id;
 await db.query("insert into public.accounts (user_id, device_id, garage) values ($1, $2, $3)", [buyer, randomUUID(), JSON.stringify({ paint: "#e10600", paint2: "#141518", number: 8, model: "2026" })]);
 await db.query("insert into public.entitlements (user_id, item, source) select $1, x || ':2023', 'purchase' from unnest(array['car', 'nose', 'rearWing', 'rims']) x", [buyer]);
+// wheel@ has friends for two spins, and two more who have played once
+const wheel = (await db.query<{ id: string }>("insert into auth.users (email) values ('wheel@lapdle.test') returning id")).rows[0].id;
+const wheelDevice = randomUUID();
+await db.query("insert into public.accounts (user_id, device_id, garage) values ($1, $2, $3)", [wheel, wheelDevice, JSON.stringify({ paint: "#1e5bc6", paint2: "#c9a227", number: 12, model: "2026" })]);
+await db.query("insert into public.nicknames (device_id, nickname, invite_code) values ($1, 'Wheel Driver', 'wheelwheel')", [wheelDevice]);
+for (const days of [2, 2, 2, 2, 2, 2, 1, 1]) {
+  const friend = randomUUID();
+  for (let d = days; d > 0; d--) await db.query("select public.record_played(current_date - $1::int, $2, 'wheelwheel')", [d, friend]);
+}
 
 // the edge function, run as it is
 let edge: (req: Request) => Response | Promise<Response> = () => new Response(null, { status: 503 });

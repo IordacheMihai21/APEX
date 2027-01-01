@@ -9,9 +9,10 @@ import { Check, Locked } from "./icons";
 
 export const euro = (n: number) => new Intl.NumberFormat(LANG === "es" ? "es" : "en-IE", { style: "currency", currency: "EUR" }).format(n);
 
+export const dots = (colours: (string | undefined)[]) => <span className="gar-dots">{colours.map((c) => c && <i key={c} style={{ background: c }} />)}</span>;
+
 /** What's in it, each thing with its picture. */
 function Contents({ pack }: { pack: PackId }) {
-  const dots = (colours: (string | undefined)[]) => <span className="gar-dots">{colours.map((c) => c && <i key={c} style={{ background: c }} />)}</span>;
   const list: { name: string; look: ReactNode }[] =
     pack === "christmas"
       ? [
@@ -38,7 +39,7 @@ function Contents({ pack }: { pack: PackId }) {
   );
 }
 
-const packName = (pack: PackId) => (pack === "christmas" ? t("Christmas pack") : t("{year} pack", { year: pack }));
+export const packName = (pack: PackId) => (pack === "christmas" ? t("Christmas pack") : t("{year} pack", { year: pack }));
 
 /** The reckoning: what on the car is free or theirs, what is still to be bought and in which pack. Signing in comes back to the same car. */
 export function CarBill({ g, due, onBack, onWork, ready }: { g: Garage; due: Due[]; onBack: () => void; onWork: () => void; ready: boolean }) {

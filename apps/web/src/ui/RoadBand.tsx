@@ -1,8 +1,7 @@
 import { dateKey } from "../modes/schedule";
 import { useEffect, useState } from "react";
-import { BADGE_FRIENDS, COLOURS, ROAD_GOAL, fetchRoad, myInviteCode, refreshInvites, useCommunity } from "../community";
-import { shareOrCopy } from "./ShareDay";
-import { shared } from "../games/events";
+import { BADGE_FRIENDS, COLOURS, ROAD_GOAL, colourUnlocked, fetchRoad, refreshInvites, useCommunity } from "../community";
+import { sendInvite } from "./ShareDay";
 import { t } from "../i18n";
 import { primaryBtn } from "./styles";
 
@@ -20,9 +19,7 @@ export function RoadBand() {
   }, []);
 
   const invite = async () => {
-    shared("invite");
-    const link = `${location.origin}/?ref=invite&inv=${myInviteCode()}`;
-    if (await shareOrCopy(`${t("Five daily F1 games, free, the same for everyone. Play today's with me:")}\n${link}`, "invite")) {
+    if (await sendInvite()) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     }
@@ -91,8 +88,8 @@ export function ColourPicker({ headingClass }: { headingClass: string }) {
     <>
       <p className={headingClass}>{t("Your colour")}</p>
       <div className="flex flex-wrap gap-2.5 px-5 py-3" role="radiogroup" aria-label={t("Your colour")}>
-        {COLOURS.filter((x) => (!x.until || dateKey() <= x.until || c.colour.id === x.id) && (!x.box || c.colours.includes(x.id))).map((x) => {
-          const open = x.id === "papaya" || c.colours.includes(x.id);
+        {COLOURS.filter((x) => (!x.until || dateKey() <= x.until || c.colour.id === x.id) && (!x.box || colourUnlocked(x.id))).map((x) => {
+          const open = colourUnlocked(x.id);
           const on = c.colour.id === x.id;
           return (
             <button

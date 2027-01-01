@@ -46,7 +46,12 @@ at `/dev/noses.html?car=2026&nose=1992&wing=2009`.
 
 To try it: the server above, and `--mode shop --port 5177`. Any new email owns nothing;
 `pack@lapdle.test` has the 2023 pack; `demo@lapdle.test` played before the shop and keeps
-its 1992 car.
+its 1992 car; `wheel@lapdle.test` has friends for two spins of the prize wheel.
+
+The wheel (`ui/Wheel.tsx`, `20270101_wheel.sql`): `spin_wheel()` draws from `wheel_prizes()`, the
+same list the odds on screen come from, and puts the prize in `entitlements` before it answers.
+Friends are the `invites` on the code tied to the account's racing name who played on two days;
+a spin marks three of them `spent_at`. Closed until `shop_from()` has passed.
 
 Opening it, one day: set the date in `shop_from()` first (until then nobody is given their old
 car), then build with `VITE_SHOP=on`. `/privacy` must say by then what an account owns.

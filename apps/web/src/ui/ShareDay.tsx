@@ -2,6 +2,7 @@ import { useState } from "react";
 import { dayShareReady, dayShareText } from "../games/dayShare";
 import { shared } from "../games/events";
 import { track } from "../analytics";
+import { myInviteCode } from "../community";
 import { t } from "../i18n";
 import { shareLink } from "../shareLink";
 import { Share } from "./icons";
@@ -31,6 +32,12 @@ export async function shareOrCopy(text: string, what = "other"): Promise<boolean
   } catch {
     return false;
   }
+}
+
+/** The invite, with this player's own link: a friend who comes in on it and plays counts for them. True when copied. */
+export function sendInvite(): Promise<boolean> {
+  shared("invite");
+  return shareOrCopy(`${t("Five daily F1 games, free, the same for everyone. Play today's with me:")}\n${location.origin}/?ref=invite&inv=${myInviteCode()}`, "invite");
 }
 
 /** Whether this device can share a picture (a phone's share sheet with files). */

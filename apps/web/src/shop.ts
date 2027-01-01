@@ -20,6 +20,10 @@ export const PACKS: Record<PackId, { price: number; items: string[] }> = {
 /** all six cars, by how many whole packs the player already has */
 const ALL_CARS = [19.99, 16.99, 13.99, 10.99, 7.99, 4.99];
 
+/** The wheel's chances for a player with nothing, to show a guest. The server has its own (20270101_wheel.sql): what a player sees is from there. */
+export type PrizeKind = "piece" | "christmas" | "car" | "pack";
+export const WHEEL_ODDS: Record<PrizeKind, number> = { piece: 0.65, christmas: 0.25, car: 0.08, pack: 0.02 };
+
 const ITEMS_KEY = "apex.items";
 const KEPT_KEY = "apex.kept";
 const WANTED_KEY = "apex.wanted";

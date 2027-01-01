@@ -11,6 +11,7 @@ import { t } from "../i18n";
 import { CAR_PACKS, PACKS, type PackId, SHOP_ON, carLocked, locked, want } from "../shop";
 import { HOLIDAY_LIVERIES, holidaySeason, liveriesOwned } from "../game/holiday";
 import { CarBill, euro } from "./PackOffer";
+import { Wheel } from "./Wheel";
 import { canSharePicture } from "./ShareDay";
 import { ChevronLeft, Locked, Minus, OwnColour, Person, Photo, Plus, Undo } from "./icons";
 
@@ -90,6 +91,8 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
   const [tab, setTab] = useState<Tab>("car");
   /** up at the car, working on it; before that, the whole room */
   const [inside, setInside] = useState(false);
+  /** the prize wheel, in place of the room's choice of cars */
+  const [wheelOpen, setWheelOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [saved, setSaved] = useState(false);
   const [typed, setTyped] = useState(() => (g.number ? String(g.number) : ""));
@@ -119,16 +122,17 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
   const atAccount = !!account?.panel;
   const leave = () => {
     if (atAccount) return account!.back();
+    setWheelOpen(false);
     setTab("car");
     setInside(false);
     scene.current?.look("room");
     root.current?.focus();
   };
   const onEnter = useRef(() => {});
-  onEnter.current = () => void (atAccount || open("car"));
+  onEnter.current = () => void (atAccount || wheelOpen || open("car"));
   const onSpot = useRef<(s: Spot | RoomSpot) => void>(() => {});
   onSpot.current = (s) => {
-    if (atAccount) return;
+    if (atAccount || wheelOpen) return;
     if (s === "tyres") return open("tyres");
     if (s === "wings") return open("parts");
     if (s === "wall") return open("number", "car");
@@ -176,6 +180,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
   useEffect(() => {
     setTab("car");
     setInside(false);
+    setWheelOpen(false);
     scene.current?.look(atAccount ? "car" : "room");
   }, [atAccount]);
 
@@ -508,6 +513,25 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
       const { model: mine, paint, paint2, paint3, pattern, ink, finish, colours } = loadGarage();
       return x.model !== m && m === mine && carLocked(x.model) ? { ...x, model: m, paint, paint2, paint3, pattern, ink, finish, colours } : bring(x, m);
     });
+  /** from the wheel straight onto the car */
+  const usePrize = (prize: string) => {
+    const [kind, id] = prize.split(":");
+    setWheelOpen(false);
+    if (kind === "livery") {
+      wear(HOLIDAY_LIVERIES.find((l) => l.id === id)!);
+      return open("paint");
+    }
+    const year = id as (typeof PIECE_YEARS)[number];
+    if (kind === "car" || kind === "pack") {
+      bringCar(year);
+      return open("car");
+    }
+    const part = ({ nose: "frontWing", rearWing: "rearWing", rims: "rim" } as const)[kind as "nose"];
+    setPart(part, year);
+    if (kind === "rims") setRacks((x) => ({ ...x, tyres: "rim" }));
+    else setRacks((x) => ({ ...x, parts: part as "frontWing" }));
+    open(kind === "rims" ? "tyres" : "parts", PART_VIEW[part]);
+  };
   const yearLabel = (m: Garage["model"]) => (carLocked(m) ? t("{year}, locked: try it", { year: m }) : undefined);
 
   const photo = async () => {
@@ -536,7 +560,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
   const onKey = (e: ReactKey) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      if (inside || atAccount) leave();
+      if (inside || atAccount || wheelOpen) leave();
       else onClose();
     }
     if (e.key !== "Tab" || !root.current) return;
@@ -571,7 +595,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
         ))}
       </div>
 
-      <div className={!inside && !atAccount && !due.length && ready ? "" : "hidden"}>
+      <div className={!inside && !atAccount && !wheelOpen && !due.length && ready ? "" : "hidden"}>
         {ROOM_SPOTS.map((s) => (
           <button key={s} type="button" ref={(el) => { pins.current[s] = el; }} className="gar-pin gar-pin-room" onClick={() => onSpot.current(s)}>
             <span>{spotName[s]}</span>
@@ -587,13 +611,13 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
           </p>
         </div>
         <div className="pointer-events-auto flex gap-2">
-          {(inside || atAccount) && (
+          {(inside || atAccount || wheelOpen) && (
             <button type="button" className="gar-tool" onClick={leave} aria-label={t("Back to the whole garage")} title={t("Back to the whole garage")}>
               <ChevronLeft className="h-5 w-5" />
               <span className="hidden pr-1 text-[15px] font-semibold sm:inline">{t("Garage")}</span>
             </button>
           )}
-          {account && !inside && !atAccount && (
+          {account && !inside && !atAccount && !wheelOpen && (
             <a className="gar-tool" href={account.href} aria-label={account.label} title={account.label}>
               <Person className="h-5 w-5" />
               <span className="hidden pr-1 text-[15px] font-semibold sm:inline">{account.label}</span>
@@ -798,6 +822,8 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
         </div>
         )}
         </>
+        ) : wheelOpen ? (
+          <Wheel onWon={() => setG((x) => ({ ...x }))} onUse={usePrize} />
         ) : (
           <div className="gar-door">
             <div className="gar-years" role="group" aria-label={t("Which car")}>
@@ -811,9 +837,16 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
             {due.length ? (
               <CarBill g={g} due={due} onBack={() => setG((x) => theirs(x, due))} onWork={() => open("car")} ready={ready} />
             ) : (
-              <button type="button" className="gar-go" disabled={!ready} onClick={() => open("car")}>
-                {t("Customise")}
-              </button>
+              <div className="flex gap-2">
+                {SHOP_ON && (
+                  <button type="button" className="gar-tool gar-prizes text-[15px] font-semibold" onClick={() => setWheelOpen(true)}>
+                    {t("Prize wheel")}
+                  </button>
+                )}
+                <button type="button" className="gar-go grow" disabled={!ready} onClick={() => open("car")}>
+                  {t("Customise")}
+                </button>
+              </div>
             )}
           </div>
         )}
