@@ -1,6 +1,6 @@
 /**
- * checkout: the signed-in player asks for a pack and gets the address of Stripe's payment page. The browser says what, never
- * how much: start_order() (migrations/20270102_orders.sql) reads the price. Nothing is unlocked here; stripe-webhook does that.
+ * checkout: the signed-in player asks for a pack of coins and gets the address of Stripe's payment page. The browser says what, never
+ * how much: start_order() (migrations/20270103_coins.sql) reads the price. No coins are given here; stripe-webhook does that.
  */
 import { rpc, stripe } from "../stripe";
 
@@ -10,12 +10,7 @@ const ALLOWED = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((o) => o.
 /** Stripe's tax code for a video game streamed, not by subscription, with limited rights. To be confirmed with Stripe. */
 const TAX_CODE = "txcd_10201003";
 
-type Order = { status: "ok"; order: string; cents: number; session: string | null; whole: number; created: number; shut: string[] } | { status: "closed" | "agree" | "unknown" | "owned" | "wait" };
-
-const nameOf = (pack: string, whole: number, es: boolean) =>
-  pack === "all" ? (es ? (whole ? "Lapdle: el resto de los seis coches" : "Lapdle: los seis coches") : whole ? "Lapdle: the rest of the six cars" : "Lapdle: all six cars")
-  : pack === "christmas" ? (es ? "Lapdle: pack de Navidad 2026" : "Lapdle: Christmas 2026 pack")
-  : es ? `Lapdle: pack ${pack}` : `Lapdle: ${pack} pack`;
+type Order = { status: "ok"; order: string; cents: number; coins: number; session: string | null; created: number; shut: string[] } | { status: "closed" | "unknown" | "wait" };
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin") ?? "";
@@ -33,11 +28,11 @@ Deno.serve(async (req) => {
   // (Stripe sends the player back to this address)
   if (!known || !/^https?:\/\/[^/]+$/.test(origin)) return json(403, { error: "origin" });
 
-  const body = (await req.json().catch(() => null)) as { pack?: unknown; agreed?: unknown; lang?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { pack?: unknown; lang?: unknown } | null;
   if (typeof body?.pack !== "string") return json(400, { error: "pack" });
   const es = body.lang === "es";
   try {
-    const asked = await rpc<Order>("start_order", { p_pack: body.pack, p_agreed: body.agreed === true }, req.headers);
+    const asked = await rpc<Order>("start_order", { p_pack: body.pack }, req.headers);
     if (asked.status !== 200) return json(asked.status, { error: "account" });
     const o = asked.body;
     if (o.status !== "ok") return json(409, { error: o.status });
@@ -62,7 +57,7 @@ Deno.serve(async (req) => {
       "line_items[0][price_data][currency]": "eur",
       "line_items[0][price_data][unit_amount]": String(o.cents),
       "line_items[0][price_data][tax_behavior]": "inclusive",
-      "line_items[0][price_data][product_data][name]": nameOf(body.pack, o.whole, es),
+      "line_items[0][price_data][product_data][name]": es ? `Lapdle: ${o.coins} monedas` : `Lapdle: ${o.coins} coins`,
       "line_items[0][price_data][product_data][tax_code]": TAX_CODE,
       client_reference_id: o.order,
       "metadata[order]": o.order,

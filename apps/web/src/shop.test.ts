@@ -63,12 +63,11 @@ describe("the garage's locks", () => {
     expect(b.theirs({ ...mine, paint: "#0f5a36" }, b.dueOn(mine, true)).paint).toBe(b.loadGarage().paint);
   });
 
-  it("count whole packs only towards the price of the six cars", async () => {
-    const price = async (items: string[]) => (await browser("on", { "apex.session": "{}", "apex.items": items })).allCars()?.price;
-    expect(await price([])).toBe(19.99);
-    expect(await price(["car:1988", "nose:1992"])).toBe(19.99);
-    expect(await price(pack("2023"))).toBe(16.99);
-    expect(await price(["1988", "1992", "2004", "2009"].flatMap(pack))).toBe(7.99);
-    expect(await price(["1988", "1992", "2004", "2009", "2020"].flatMap(pack))).toBe(undefined);
+  it("charge less for the cars together, and never more than what is missing", async () => {
+    const all = async (items: string[]) => (await browser("on", { "apex.session": "{}", "apex.items": items })).thingCoins("all")?.price;
+    expect(await all([])).toBe(2000);
+    expect(await all(pack("2023"))).toBe(1700);
+    expect(await all([...["1988", "1992", "2004", "2009", "2020"].flatMap(pack), "car:2023"])).toBe(300);
+    expect(await all(["1988", "1992", "2004", "2009", "2020", "2023"].flatMap(pack))).toBe(undefined);
   });
 });

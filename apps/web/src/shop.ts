@@ -11,14 +11,23 @@ export const SHOP_ON = ACCOUNTS_ON && import.meta.env.VITE_SHOP === "on";
 type SoldCar = Exclude<CarModel, "2026">;
 export type PackId = SoldCar | "christmas";
 export const CAR_PACKS: SoldCar[] = ["1988", "1992", "2004", "2009", "2020", "2023"];
-const car = (y: SoldCar) => ({ price: 4.99, items: [`car:${y}`, `nose:${y}`, `rearWing:${y}`, `rims:${y}`] });
-/** Prices in euros, tax included: shown here, charged by the server from its own list. */
+const car = (y: SoldCar) => ({ price: 500, items: [`car:${y}`, `nose:${y}`, `rearWing:${y}`, `rims:${y}`] });
+/** What one thing costs in coins, by kind. Prices are shown from here and charged by the server from its own (20270103_coins.sql). */
+export const ITEM_COINS = { car: 250, nose: 100, rearWing: 100, rims: 100, livery: 60, colour: 40 };
+/** What money buys: coins, at the same rate whatever the size. In euros, tax included. */
+export const COIN_PACKS = [
+  { id: "300", price: 2.99, coins: 300 },
+  { id: "500", price: 4.99, coins: 500 },
+  { id: "1000", price: 9.99, coins: 1000 },
+  { id: "2000", price: 19.99, coins: 2000 },
+];
+/** In coins; a pack costs less than its things one by one. */
 export const PACKS: Record<PackId, { price: number; items: string[] }> = {
   "1988": car("1988"), "1992": car("1992"), "2004": car("2004"), "2009": car("2009"), "2020": car("2020"), "2023": car("2023"),
-  christmas: { price: 2.99, items: ["livery:evergreen", "livery:candy", "livery:frost", "livery:sweater", "livery:special", "livery:midnight", "colour:holly", "colour:snow", "colour:tinsel"] },
+  christmas: { price: 300, items: ["livery:evergreen", "livery:candy", "livery:frost", "livery:sweater", "livery:special", "livery:midnight", "colour:holly", "colour:snow", "colour:tinsel"] },
 };
-/** all six cars, by how many whole packs the player already has */
-export const ALL_CARS = [19.99, 16.99, 13.99, 10.99, 7.99, 4.99];
+/** the car packs still missing, 1 to 6 of them, bought together */
+const ALL_CARS = [500, 800, 1100, 1400, 1700, 2000];
 
 /** The wheel's chances for a player with nothing, to show a guest. The server has its own (20270101_wheel.sql): what a player sees is from there. */
 export type PrizeKind = "piece" | "christmas" | "car" | "pack";
@@ -58,11 +67,19 @@ export function locked(item: string): boolean {
   return !!list && !list.includes(item);
 }
 export const carLocked = (m: CarModel) => m !== "2026" && locked(`car:${m}`);
-/** What all six cars cost this player, and whether that is all of them or the rest (null: one or none left to get). */
-export function allCars(): { price: number; rest: boolean } | null {
-  const list = mine() ?? [];
-  const whole = CAR_PACKS.filter((p) => PACKS[p].items.every((i) => list.includes(i))).length;
-  return whole >= CAR_PACKS.length - 1 ? null : { price: ALL_CARS[whole], rest: whole > 0 };
+/** What a thing costs this player, and what it opens: an item ("nose:2009"), a pack ("pack:2009") or "all" six cars; never more than what's missing would piece by piece. Null: theirs already. */
+export function thingCoins(thing: string, owned = mine() ?? []): { price: number; items: string[] } | null {
+  const pack = (id: PackId) => {
+    const items = PACKS[id].items.filter((i) => !owned.includes(i));
+    return { price: Math.min(PACKS[id].price, items.reduce((sum, i) => sum + ITEM_COINS[i.split(":")[0] as keyof typeof ITEM_COINS], 0)), items };
+  };
+  const [kind, id] = thing.split(":");
+  if (thing === "all") {
+    const left = CAR_PACKS.map(pack).filter((p) => p.items.length);
+    return left.length ? { price: Math.min(ALL_CARS[left.length - 1], left.reduce((sum, p) => sum + p.price, 0)), items: left.flatMap((p) => p.items) } : null;
+  }
+  if (kind === "pack") return id in PACKS && pack(id as PackId).items.length ? pack(id as PackId) : null;
+  return Object.values(PACKS).some((p) => p.items.includes(thing)) && !owned.includes(thing) ? { price: ITEM_COINS[kind as keyof typeof ITEM_COINS], items: [thing] } : null;
 }
 
 /** The car a player without an account had before the shop: theirs for good once they make one (my_items() checks they had played). */

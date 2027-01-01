@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { ALL_CARS, CAR_PACKS, PACKS, type PackId } from "../../apps/web/src/shop";
+import { COIN_PACKS, ITEM_COINS, PACKS, type PackId, thingCoins } from "../../apps/web/src/shop";
 import { rpcAs } from "./db";
 
 // the whole way, over HTTP: the real functions, with Stripe stood in for (stripe.ts)
@@ -19,162 +19,210 @@ async function player() {
 }
 type Player = Awaited<ReturnType<typeof player>>;
 async function checkout(p: Player | null, pack: unknown, more: object = {}) {
-  const res = await fetch(`${SELF}/functions/v1/checkout`, { method: "POST", headers: { Origin: "http://localhost:5177", ...(p ? { Authorization: `Bearer ${p.token}` } : {}) }, body: JSON.stringify({ pack, agreed: true, ...more }) });
+  const res = await fetch(`${SELF}/functions/v1/checkout`, { method: "POST", headers: { Origin: "http://localhost:5177", ...(p ? { Authorization: `Bearer ${p.token}` } : {}) }, body: JSON.stringify({ pack, ...more }) });
   const body = (await res.json()) as { url?: string; error?: string };
   const session = s.stripe.sessions.get(body.url?.split("/").pop() ?? "")!;
   return { status: res.status, ...body, session, cents: Number(session?.params["line_items[0][price_data][unit_amount]"]) };
 }
 const items = async (p: Player) => (await rpcAs(s.db, p.id, "my_items"))[0].my_items as string[];
-const orders = async (p: Player) => (await rpcAs(s.db, p.id, "my_orders")) as { pack: string; cents: number; status: string }[];
-const buy = async (p: Player, pack: PackId | "all") => {
+type Coins = { coins: number; week: number };
+const coins = async (p: Player) => (await rpcAs(s.db, p.id, "my_coins"))[0].my_coins as Coins;
+const orders = async (p: Player) => (await rpcAs(s.db, p.id, "my_orders")) as { coins: number; cents: number; status: string }[];
+type Bought = { status: string; coins?: number; items?: string[] };
+const buy = async (p: Player, things: string[], price: number) => (await rpcAs(s.db, p.id, "buy_things", { p_things: things, p_coins: price }))[0].buy_things as Bought;
+const spin = async (p: Player) => (await rpcAs(s.db, p.id, "spin_wheel", { p_coins: true }))[0].spin_wheel as Bought;
+const pay = async (p: Player, pack: string) => {
   const { session } = await checkout(p, pack);
   expect((await s.stripe.pay(session)).status).toBe(200);
   return session;
 };
+const give = (p: Player, n: number, kind: "earned" | "bought" = "earned") => s.db.query(`insert into public.coins (user_id, reason, ref, ${kind}) values ($1, 'order', 'test', $2)`, [p.id, n]);
+const left = async (p: Player) => (await s.db.query<{ earned: number; bought: number }>("select coalesce(sum(earned), 0)::int as earned, coalesce(sum(bought), 0)::int as bought from public.coins where user_id = $1", [p.id])).rows[0];
+const play = (p: Player, days: number[]) => s.db.query("insert into public.daily_players (day, device_id) select (date_trunc('week', current_date)::date + d), a.device_id from public.accounts a, unnest($2::int[]) d where a.user_id = $1 on conflict do nothing", [p.id, days]);
+const shopFrom = (sql: string) => s.db.exec(`create or replace function public.shop_from() returns date language sql stable set search_path = '' as $$ select ${sql} $$`);
 const sorted = (x: string[]) => [...x].sort();
 
-describe("payments", () => {
-  it("has the same packs and prices as the garage shows", async () => {
-    const { rows } = await s.db.query<{ id: PackId; cents: number; items: string[] }>("select id, cents, items from public.packs");
-    expect(Object.fromEntries(rows.map((r) => [r.id, { price: r.cents / 100, items: r.items }]))).toEqual(PACKS);
+describe("buying coins", () => {
+  it("has the packs and prices the site shows", async () => {
+    const { rows } = await s.db.query<{ id: string; cents: number; coins: number }>("select * from public.coin_packs order by coins");
+    expect(rows.map((r) => ({ id: r.id, price: r.cents / 100, coins: r.coins }))).toEqual(COIN_PACKS);
   });
 
-  it("opens a pack once Stripe says it is paid, and not before", async () => {
+  it("gives them once Stripe says they are paid, and not before", async () => {
     const [a, b] = [await player(), await player()];
-    const { session, cents } = await checkout(a, "2009", { price: 1, cents: 1 });
+    const { session, cents } = await checkout(a, "500", { price: 1, coins: 9999 });
     expect(cents).toBe(499);
-    expect(session.params.success_url).toMatch(/^http:\/\/localhost:5177\/garage\?paid=/);
-    expect(await items(a)).toEqual([]);
-    expect(await orders(a)).toEqual([]);
+    expect((await coins(a)).coins).toBe(0);
     await s.stripe.pay(session);
-    expect(await items(a)).toEqual(sorted(PACKS["2009"].items));
-    expect(await orders(a)).toMatchObject([{ pack: "2009", cents: 499, status: "paid" }]);
-    // another account sees none of it
-    expect(await items(b)).toEqual([]);
+    expect((await coins(a)).coins).toBe(500);
+    expect(await orders(a)).toMatchObject([{ coins: 500, cents: 499, status: "paid" }]);
+    expect((await coins(b)).coins).toBe(0);
     expect(await orders(b)).toEqual([]);
-    expect((await checkout(a, "2009")).error).toBe("owned");
   });
 
-  it("needs an account, the consent, a pack that exists and an open shop", async () => {
+  it("needs an account, a pack that exists and an open shop", async () => {
     const p = await player();
-    expect((await checkout(null, "2009")).status).toBe(401);
-    expect((await checkout({ id: p.id, token: `${p.token}x` }, "2009")).status).toBe(401);
-    expect((await checkout(p, "2009", { agreed: "yes" })).error).toBe("agree");
-    expect((await checkout(p, "2026")).error).toBe("unknown");
+    expect((await checkout(null, "500")).status).toBe(401);
+    expect((await checkout({ id: p.id, token: `${p.token}x` }, "500")).status).toBe(401);
+    for (const pack of ["2009", "all", "501"]) expect((await checkout(p, pack)).error).toBe("unknown");
     expect((await checkout(p, 7)).status).toBe(400);
-    await s.db.exec("create or replace function public.shop_from() returns date language sql stable set search_path = '' as 'select null::date'");
-    expect((await checkout(p, "2009")).error).toBe("closed");
-    await s.db.exec("create or replace function public.shop_from() returns date language sql stable set search_path = '' as 'select current_date'");
+    await shopFrom("null::date");
+    expect((await checkout(p, "500")).error).toBe("closed");
+    expect((await buy(p, ["nose:1988"], 100)).status).toBe("closed");
+    await shopFrom("current_date");
   });
 
-  it("charges for all six by the whole packs already there, and a single piece doesn't count", async () => {
+  it("applies each message once, and takes the coins back with the money", async () => {
     const p = await player();
-    await s.db.query("insert into public.entitlements (user_id, item, source) values ($1, 'nose:1988', 'wheel')", [p.id]);
-    for (const [i, pack] of CAR_PACKS.slice(0, 5).entries()) {
-      // (the sixth is a pack like any other, at the same price)
-      expect((await checkout(p, "all")).cents).toBe(Math.round(ALL_CARS[i] * 100));
-      await buy(p, pack);
-    }
-    expect((await checkout(p, "all")).error).toBe("owned");
-
-    const q = await player();
-    await buy(q, "2023");
-    await buy(q, "all");
-    expect(await items(q)).toEqual(sorted(CAR_PACKS.flatMap((y) => PACKS[y].items)));
-    expect(await orders(q)).toMatchObject([{ pack: "all", cents: 1699 }, { pack: "2023" }]);
-  });
-
-  it("locks again what a refund pays back, and nothing else", async () => {
-    const p = await player();
-    await s.db.query("insert into public.entitlements (user_id, item, source) values ($1, 'nose:1992', 'wheel')", [p.id]);
-    const one = await buy(p, "2023");
-    const rest = await buy(p, "all");
-    await s.stripe.give(rest, "refunded");
-    expect(await items(p)).toEqual(sorted([...PACKS["2023"].items, "nose:1992"]));
-    await s.stripe.give(one, "refunded");
-    expect(await items(p)).toEqual(["nose:1992"]);
-    expect((await orders(p)).map((o) => o.status)).toEqual(["refunded", "refunded"]);
-  });
-
-  it("locks when the bank takes the money, and opens when it gives it back", async () => {
-    const p = await player();
-    const it = await buy(p, "christmas");
-    await s.stripe.give(it, "disputed");
-    expect(await items(p)).toEqual([]);
-    await s.stripe.give(it, "won");
-    expect(await items(p)).toEqual(sorted(PACKS.christmas.items));
-  });
-
-  it("applies each message once, whatever order they come in", async () => {
-    const p = await player();
-    const { session } = await checkout(p, "2004");
+    const { session } = await checkout(p, "500");
     Object.assign(session, { status: "complete", payment_status: "paid" });
     const paid = JSON.stringify(s.stripe.event("checkout.session.completed", s.stripe.view(session)));
-    expect((await Promise.all([s.stripe.deliver(paid), s.stripe.deliver(paid)])).map((r) => r.status)).toEqual([200, 200]);
-    expect(await orders(p)).toHaveLength(1);
-    await s.stripe.give(session, "refunded");
-    await s.stripe.deliver(paid);
-    // and the same payment told again under another number
+    await Promise.all([s.stripe.deliver(paid), s.stripe.deliver(paid)]);
     await s.stripe.pay(session);
-    expect(await items(p)).toEqual([]);
+    expect((await coins(p)).coins).toBe(500);
+    await s.stripe.give(session, "refunded");
+    await s.stripe.pay(session);
+    expect((await coins(p)).coins).toBe(0);
 
     // refunded before the payment itself was heard of
-    const { session: early } = await checkout(p, "2009");
+    const { session: early } = await checkout(p, "300");
     Object.assign(early, { status: "complete", payment_status: "paid" });
     await s.stripe.give(early, "refunded");
     await s.stripe.pay(early);
-    expect(await items(p)).toEqual([]);
+    expect((await coins(p)).coins).toBe(0);
+  });
+
+  it("leaves the balance below zero when spent coins are refunded, and the bank can give them back", async () => {
+    const p = await player();
+    const it = await pay(p, "500");
+    expect((await buy(p, ["pack:2009"], 500)).status).toBe("bought");
+    await s.stripe.give(it, "disputed");
+    expect((await coins(p)).coins).toBe(-500);
+    await give(p, 120);
+    expect((await buy(p, ["nose:1988"], 100)).status).toBe("short");
+    expect((await spin(p)).status).toBe("short");
+    await s.stripe.give(it, "won");
+    expect((await coins(p)).coins).toBe(120);
   });
 
   it("believes only messages signed with its own secret, just now, unchanged", async () => {
     const p = await player();
-    const { session } = await checkout(p, "2020");
+    const { session } = await checkout(p, "2000");
     const body = JSON.stringify(s.stripe.event("checkout.session.completed", { ...s.stripe.view(session), payment_status: "paid" }));
     const now = Math.floor(Date.now() / 1000);
-    for (const [text, signature] of [
-      [body, ""],
-      [body, s.stripe.sign(body, now, "whsec_other")],
-      [body, s.stripe.sign(body, now - 600)],
-      [body.replace("2020", "2023") + " ", s.stripe.sign(body)],
-    ])
+    for (const [text, signature] of [[body, ""], [body, s.stripe.sign(body, now, "whsec_other")], [body, s.stripe.sign(body, now - 600)], [`${body} `, s.stripe.sign(body)]])
       expect((await s.stripe.deliver(text, signature)).status).toBe(400);
-    const live = body.replace('"livemode":false', '"livemode":true');
-    expect((await s.stripe.deliver(live)).status).toBe(400);
-    expect(await items(p)).toEqual([]);
-    // signed, but for another price: refused, so Stripe keeps telling us and we see it
+    expect((await s.stripe.deliver(body.replace('"livemode":false', '"livemode":true'))).status).toBe(400);
     expect((await s.stripe.deliver(JSON.stringify(s.stripe.event("checkout.session.completed", { ...s.stripe.view(session), payment_status: "paid", amount_total: 1 })))).status).toBe(500);
-    // finished but not paid yet
     await s.stripe.deliver(JSON.stringify(s.stripe.event("checkout.session.completed", { ...s.stripe.view(session), payment_status: "unpaid" })));
-    expect(await items(p)).toEqual([]);
+    expect((await coins(p)).coins).toBe(0);
   });
 
   it("keeps one payment page open at a time", async () => {
     const p = await player();
-    const first = await checkout(p, "2009");
-    expect((await checkout(p, "2009", { lang: "es" })).url).toBe(first.url);
-    const second = await checkout(p, "2004");
+    const first = await checkout(p, "500");
+    expect((await checkout(p, "500", { lang: "es" })).url).toBe(first.url);
+    const second = await checkout(p, "300");
     expect(first.session.status).toBe("expired");
-    // paid, and its message not here yet: no second page
     Object.assign(second.session, { status: "complete", payment_status: "paid" });
-    expect((await checkout(p, "2004")).error).toBe("confirming");
-    expect((await checkout(p, "1988")).error).toBe("confirming");
-    expect(await orders(p)).toEqual([]);
+    expect((await checkout(p, "300")).error).toBe("confirming");
+    expect((await checkout(p, "1000")).error).toBe("confirming");
   });
 
   it("refuses a live key unless it is told to take real money", async () => {
     const key = s.env.STRIPE_SECRET_KEY;
     s.env.STRIPE_SECRET_KEY = "sk_live_x";
-    expect((await checkout(await player(), "2009")).status).toBe(502);
+    expect((await checkout(await player(), "500")).status).toBe(502);
     s.env.STRIPE_SECRET_KEY = key;
+  });
+});
+
+describe("earning coins", () => {
+  it("gives 5 a day played and 15 more for a full week, each once, from the day the shop opened", async () => {
+    await shopFrom("date_trunc('week', current_date)::date - 14");
+    const p = await player();
+    await play(p, [-14, -13, -12, -11, -10, -9, -20]);
+    expect((await coins(p)).coins).toBe(30);
+    await play(p, [-8]);
+    expect((await coins(p)).coins).toBe(50);
+    expect((await coins(p)).coins).toBe(50);
+    // seven days in a row, but not one week's
+    await play(p, [-6, -5, -4, -3, -2, -1]);
+    expect((await coins(p)).coins).toBe(80);
+    // another player's days are their own
+    expect((await coins(await player())).coins).toBe(0);
+    await shopFrom("current_date");
+  });
+});
+
+describe("spending coins", () => {
+  it("prices everything as the garage shows it", async () => {
+    const { rows } = await s.db.query<{ id: PackId; coins: number; items: string[] }>("select id, coins, items from public.packs");
+    expect(Object.fromEntries(rows.map((r) => [r.id, { price: r.coins, items: r.items }]))).toEqual(PACKS);
+    const pack = (y: string) => PACKS[y as PackId].items;
+    const things = ["all", ...Object.keys(PACKS).map((y) => `pack:${y}`), ...Object.values(PACKS).flatMap((x) => x.items), "nose:2026", "pack:x"];
+    for (const owned of [[], ["nose:2009"], ["car:2009", "nose:2009", "rims:1988"], pack("2023"), [...pack("2023"), ...pack("1988"), "car:1992"], ["1988", "1992", "2004", "2009", "2020"].flatMap(pack), Object.values(PACKS).flatMap((x) => x.items)])
+      for (const thing of things) {
+        const row = (await s.db.query<{ coins: number; items: string[] }>("select * from public.thing_coins($1, $2)", [thing, owned])).rows[0];
+        const shown = thingCoins(thing, owned);
+        expect(row ? { price: row.coins, items: sorted(row.items) } : null, `${thing} with ${owned}`).toEqual(shown && { price: shown.price, items: sorted(shown.items) });
+      }
+    expect(thingCoins("pack:2009", ["nose:2009", "rims:2009"])!.price).toBe(ITEM_COINS.car + ITEM_COINS.rearWing);
+    expect(thingCoins("all", pack("2023"))!.price).toBe(1700);
+  });
+
+  it("takes the price shown, the earned coins first, and opens just that", async () => {
+    const p = await player();
+    await give(p, 130);
+    await give(p, 300, "bought");
+    expect((await buy(p, ["nose:2009", "rims:1988"], 150)).status).toBe("price");
+    expect((await buy(p, ["car:2009", "nose:2009", "rims:1988"], 450)).status).toBe("short");
+    expect(await left(p)).toEqual({ earned: 130, bought: 300 });
+    expect(await buy(p, ["nose:2009", "rims:1988"], 200)).toEqual({ status: "bought", coins: 230, items: ["nose:2009", "rims:1988"] });
+    expect(await left(p)).toEqual({ earned: 0, bought: 230 });
+    expect((await buy(p, ["nose:2009"], 100)).status).toBe("owned");
+    expect((await buy(p, [], 0)).status).toBe("owned");
+    // the same piece twice in one bill is paid for once
+    expect(await buy(p, ["livery:frost", "livery:frost"], 60)).toMatchObject({ status: "bought", coins: 170 });
+  });
+
+  it("can't spend the same coins twice", async () => {
+    const p = await player();
+    await give(p, 150);
+    const both = await Promise.all([buy(p, ["nose:2009"], 100), buy(p, ["rims:1988"], 100)]);
+    expect(both.map((r) => r.status).sort()).toEqual(["bought", "short"]);
+  });
+
+  it("turns the wheel for 100, at most four times a month", async () => {
+    const p = await player();
+    await give(p, 99);
+    expect((await spin(p)).status).toBe("short");
+    await give(p, 401);
+    for (let i = 4; i > 0; i--) {
+      expect((await spin(p)).status).toBe("won");
+      expect((await coins(p)).coins).toBe(i * 100);
+    }
+    expect((await spin(p)).status).toBe("limit");
+    expect((await coins(p)).coins).toBe(100);
+  });
+
+  it("can keep the wheel to earned coins", async () => {
+    await s.db.exec("create or replace function public.wheel_takes_bought() returns boolean language sql immutable set search_path = '' as 'select false'");
+    const p = await player();
+    await give(p, 500, "bought");
+    expect((await spin(p)).status).toBe("short");
+    await give(p, 100);
+    expect((await spin(p)).status).toBe("won");
+    expect(await left(p)).toEqual({ earned: 0, bought: 500 });
+    await s.db.exec("create or replace function public.wheel_takes_bought() returns boolean language sql immutable set search_path = '' as 'select true'");
   });
 
   it("is closed to browsers, and keeps the payment when the account goes", async () => {
     const p = await player();
-    await buy(p, "2009");
-    for (const table of ["packs", "orders", "payment_events"])
-      await expect(s.db.transaction(async (tx) => { await tx.exec("set local role authenticated"); await tx.query(`select * from public.${table}`); })).rejects.toThrow(/permission denied/);
-    await expect(rpcAs(s.db, p.id, "pay_order", { p_event: "e", p_type: "t", p_order: p.id, p_session: "", p_intent: "", p_cents: 1, p_currency: "eur" })).rejects.toThrow(/permission denied/);
-    await expect(rpcAs(s.db, null, "my_orders")).rejects.toThrow(/permission denied/);
+    await pay(p, "500");
+    for (const sql of ["select * from public.coins", "select * from public.coin_packs", "select * from public.orders", "select public.wheel_page()", `select public.coin_balance('${p.id}')`, `select public.spend_coins('${p.id}', 'item', 'x', -500)`, `insert into public.coins (user_id, reason, ref, earned) values ('${p.id}', 'day', 'x', 500)`])
+      await expect(s.db.transaction(async (tx) => { await tx.exec("set local role authenticated"); await tx.query(sql); }), sql).rejects.toThrow(/permission denied/);
+    for (const fn of ["my_coins", "my_coin_log", "my_orders"]) await expect(rpcAs(s.db, null, fn)).rejects.toThrow(/permission denied/);
     await rpcAs(s.db, p.id, "delete_account");
     const { rows } = await s.db.query<{ n: number }>("select count(*)::int as n from public.orders where user_id is null and status = 'paid'");
     expect(rows[0].n).toBe(1);

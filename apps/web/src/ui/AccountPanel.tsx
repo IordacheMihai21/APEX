@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
-import { type Order, type Profile, changeEmail, confirmEmail, deleteAccount, fetchProfile, myEmail, myOrders, signOut } from "../account";
+import { type CoinMove, type Order, type Profile, changeEmail, confirmEmail, deleteAccount, fetchProfile, myCoinLog, myEmail, myOrders, signOut } from "../account";
 import { cleanNickname } from "../games/nickname";
 import { currentRun } from "../games/profile";
 import { LANG, t, tn, withLang } from "../i18n";
@@ -7,7 +7,8 @@ import { dateKey } from "../modes/schedule";
 import { existingDeviceId, myNickname, setNickname } from "../online";
 import { SHOP_ON } from "../shop";
 import { input, link, reload, wrong } from "./Account";
-import { euro, soldName } from "./PackOffer";
+import { euro } from "./PackOffer";
+import { thingOf } from "./Wheel";
 import { copy } from "./Restore";
 import { primaryBtn, secondaryBtn } from "./styles";
 
@@ -270,9 +271,13 @@ function EmailTab({ email, onChanged }: { email: string | null; onChanged: (emai
 const onDay = (d: Date) => d.toLocaleDateString(LANG === "es" ? "es" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
 function PurchasesTab() {
   const [orders, setOrders] = useState<Order[] | "loading" | null>("loading");
+  const [log, setLog] = useState<CoinMove[]>([]);
   const load = () => {
     setOrders("loading");
-    void myOrders().then(setOrders);
+    void Promise.all([myOrders(), myCoinLog()]).then(([o, l]) => {
+      setOrders(l && o);
+      setLog(l ?? []);
+    });
   };
   useEffect(load, []);
   return (
@@ -286,28 +291,40 @@ function PurchasesTab() {
           <button type="button" className={`${secondaryBtn} mt-4`} onClick={load}>{t("Try again")}</button>
         </>
       ) : !orders.length ? (
-        <p className="mt-2">{t("No purchases yet. What you buy in the garage is listed here with its date and price.")}</p>
+        <p className="mt-2">{t("You haven't bought any coins.")}</p>
       ) : (
         <ul className="mt-3 border-t border-line">
           {orders.map((o) => {
-            const day = new Date(o.paid_at);
-            const until = new Date(day);
-            until.setFullYear(day.getFullYear() + 2);
             return (
               <li key={o.id} className="border-b border-line py-3">
                 <p className="flex items-baseline justify-between gap-4 text-paint">
-                  <span className="font-semibold">{soldName(o.pack, o.cents / 100)}</span>
+                  <span className="font-semibold">{t("{n} coins", { n: o.coins })}</span>
                   <span className="num">{euro(o.cents / 100)}</span>
                 </p>
-                <p className="text-[14px]">{t("Paid on {date}", { date: onDay(day) })}</p>
-                <p className="text-[14px]">
-                  {o.status === "refunded" ? t("Refunded, and locked again") : o.status === "disputed" ? t("Taken back through your bank, and locked again") : t("Yours until at least {date}", { date: onDay(until) })}
-                </p>
+                <p className="text-[14px]">{t("Paid on {date}", { date: onDay(new Date(o.paid_at)) })}</p>
+                {o.status === "refunded" && <p className="text-[14px]">{t("Refunded, and the coins taken back")}</p>}
+                {o.status === "disputed" && <p className="text-[14px]">{t("Taken back through your bank, and the coins with it")}</p>}
                 <p className="num mt-1 text-[12px] break-all">{t("Order {id}", { id: o.id })}</p>
               </li>
             );
           })}
         </ul>
+      )}
+      {log.length > 0 && (
+        <div className="mt-6">
+          <Heading>{t("Coins in and out")}</Heading>
+          <ul className="mt-3 border-t border-line">
+            {log.map((m) => (
+              <li key={m.id} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-[14px]">
+                <span>
+                  {m.reason === "day" ? t("Played") : m.reason === "week" ? t("A full week") : m.reason === "order" ? (m.coins > 0 ? t("Bought") : t("Refunded")) : m.reason === "spin" ? `${t("Prize wheel")}: ${thingOf(m.ref).name}` : thingOf(m.ref).name}
+                  <span className="text-steel"> · {onDay(new Date(m.reason === "day" ? `${m.ref}T12:00` : m.created_at))}</span>
+                </span>
+                <b className="num text-paint">{m.coins > 0 ? `+${m.coins}` : m.coins}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </>
   );
@@ -354,7 +371,7 @@ function Settings({ days }: { days: number | null }) {
       <div className="mt-6 border-t border-line pt-5">
         <Heading>{t("Delete the account")}</Heading>
         <p className="mt-2">{t("Deletes your email, racing name, days played, results and car for good. This can't be undone.")}</p>
-        {SHOP_ON && <p className="mt-2">{t("What you bought is lost with it. We keep a record of the payments, without your name or email.")}</p>}
+        {SHOP_ON && <p className="mt-2">{t("What you bought is lost with it, and so are your coins. We keep a record of the payments, without your name or email.")}</p>}
         {sure ? (
           <div className="mt-3 border border-kerb p-4">
             <p className="text-paint">{days === null ? t("Delete the account") : tn(days, "Delete the account and {n} day played?", "Delete the account and {n} days played?")}</p>

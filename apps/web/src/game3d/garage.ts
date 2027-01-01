@@ -217,7 +217,7 @@ function savedGarage(): Garage {
 
 // ---- trying: anything goes on the car in the garage, and only what is theirs is saved or raced
 /** the parts that come in a pack, and what each is called there */
-const PIECES = { frontWing: "nose", rearWing: "rearWing", rim: "rims" } as const;
+export const PIECES = { frontWing: "nose", rearWing: "rearWing", rim: "rims" } as const;
 type PieceKey = keyof typeof PIECES;
 /** something on the car that isn't theirs, and the pack it comes in */
 export interface Due {

@@ -8,7 +8,7 @@ import { type Garage, loadGarage, saveGarage } from "./game3d/garage";
 import { playedDays } from "./games/profile";
 import { withLang } from "./i18n";
 import { SESSION_KEY, applyRestore, call, deviceId, dropDevice, existingDeviceId, myNickname, restoredDays, rpc, signedIn } from "./online";
-import { type PackId, SHOP_ON, keptCar, saveItems } from "./shop";
+import { SHOP_ON, keptCar, saveItems } from "./shop";
 
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
 const auth = new AuthClient({
@@ -40,21 +40,22 @@ export async function fetchProfile(): Promise<Profile | null> {
 
 export interface Order {
   id: string;
-  pack: PackId | "all";
+  coins: number;
   cents: number;
   status: "paid" | "won" | "refunded" | "disputed";
   paid_at: string;
 }
 /** The account's payments, newest first (null: unreachable). */
 export const myOrders = () => rpc<Order[]>("my_orders", {});
-/** Whether this payment has been confirmed; once it has, this browser knows what it opened. */
-export async function confirmed(order: string): Promise<Order | null> {
-  const found = (await myOrders())?.find((o) => o.id === order);
-  const items = found && (await rpc<string[]>("my_items", {}));
-  if (!found || !items) return null;
-  saveItems(items);
-  return found;
+/** Coins in and out, newest first. `ref`: a day, an order, or the thing they went on. */
+export interface CoinMove {
+  id: number;
+  reason: "day" | "week" | "order" | "item" | "spin";
+  ref: string;
+  coins: number;
+  created_at: string;
 }
+export const myCoinLog = () => rpc<CoinMove[]>("my_coin_log", {});
 
 // ---- signing in ----------------------------------------------------------------------------------------------------
 export type SendResult = "sent" | "invalid" | "wait" | "failed";

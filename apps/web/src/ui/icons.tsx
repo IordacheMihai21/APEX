@@ -15,6 +15,7 @@ import {
   CaretLeft,
   CaretRight,
   CloudRain,
+  Coins as PhCoins,
   CornersOut,
   FlagCheckered,
   type Icon,
@@ -71,6 +72,7 @@ export const Photo = make(Camera);
 export const OwnColour = make(Eyedropper);
 export const Locked = make(PhLock);
 export const Check = make(PhCheck);
+export const CoinMark = make(PhCoins);
 export const Rain = make(CloudRain);
 export const SoundOn = make(SpeakerHigh);
 export const SoundOff = make(SpeakerSlash);

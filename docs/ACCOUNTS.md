@@ -45,7 +45,7 @@ How a nose or a rear wing is cut from one car and fitted to another: `game3d/pie
 at `/dev/noses.html?car=2026&nose=1992&wing=2009`.
 
 To try it: the server above, and `--mode shop --port 5177`. Any new email owns nothing;
-`pack@lapdle.test` has the 2023 pack; `demo@lapdle.test` played before the shop and keeps
+`pack@lapdle.test` has the 2023 pack and 340 coins; `demo@lapdle.test` played before the shop and keeps
 its 1992 car; `wheel@lapdle.test` has friends for two spins of the prize wheel.
 
 The wheel (`ui/Wheel.tsx`, `20270101_wheel.sql`): `spin_wheel()` draws from `wheel_prizes()`, the
@@ -53,12 +53,28 @@ same list the odds on screen come from, and puts the prize in `entitlements` bef
 Friends are the `invites` on the code tied to the account's racing name who played on two days;
 a spin marks three of them `spent_at`. Closed until `shop_from()` has passed.
 
+### Coins (this branch, `feat/monede`; `feat/conturi-si-plata` sells the packs for euros instead)
+
+Money buys coins and nothing else (`CoinShop` in `ui/PackOffer.tsx`, `coin_packs`), at one rate: a coin
+is about a cent. Coins buy single pieces, packs, all six cars, or a turn of the wheel (100). Prices:
+`ITEM_COINS` and `PACKS` in `shop.ts`, and the server's own in `20270103_coins.sql`;
+`payments.test.ts` holds the two together. `thing_coins()` never asks more than what's missing would
+cost piece by piece.
+
+Every coin is a row in `public.coins`, earned and bought apart, earned ones spent first: **bought coins
+still unspent have to be refundable for 14 days**, and that right can't be waived (the EU consumer
+authorities' principles on in-game currency, 21 March 2025). Playing earns 5 a day and 15 for a whole
+week, counted by `my_coins()` from `daily_players` since `shop_from()`.
+
+`wheel_takes_bought()` says whether bought coins turn the wheel. It says yes here. **Before launch ask
+the lawyer, or make it `select false`:** a wheel turned with money is a loot box.
+
 ### Paying
 
-`Till` (`ui/PackOffer.tsx`) asks for the consent and sends **what**, never how much, to the function
-`checkout`. `start_order()` (`20270102_orders.sql`) reads the price from `packs`, writes the order, and
-the player goes to Stripe's page. Only Stripe's signed message to the function `stripe-webhook` opens
-anything; a full refund, or the bank taking the money, locks it again (pieces from the wheel stay).
+`CoinShop` sends **what**, never how much, to the function `checkout`. `start_order()` reads the price,
+writes the order, and the player goes to Stripe's page. Only Stripe's signed message to the function
+`stripe-webhook` puts the coins in (trigger `settle_coins`); a full refund, or the bank taking the
+money, takes them out. What they already bought stays, and the balance goes below zero.
 Coming back (`?paid=`) proves nothing: the garage asks `my_orders()` until the payment is there.
 
 The local server stands in for Stripe (`supabase/tests/stripe.ts`): its page pays, pays late, refuses

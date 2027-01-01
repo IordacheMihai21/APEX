@@ -4,10 +4,10 @@ import { HOLIDAY_LIVERIES } from "../game/holiday";
 import { LANG, t, withLang } from "../i18n";
 import { rpc, signedIn } from "../online";
 import { type PrizeKind, WHEEL_ODDS, saveItems } from "../shop";
-import { dots, packName } from "./PackOffer";
+import { aboutEuros, dots, packName } from "./PackOffer";
 import { sendInvite } from "./ShareDay";
 
-/** my_wheel() and spin_wheel() in supabase/migrations/20270101_wheel.sql */
+/** my_wheel() and spin_wheel() in supabase/migrations/20270103_coins.sql */
 interface State {
   open: boolean;
   named: boolean;
@@ -16,9 +16,12 @@ interface State {
   ready: number;
   once: number;
   left: number;
+  /** the coins that can turn it, and how many a turn takes */
+  coins: number;
+  cost: number;
   odds: Partial<Record<PrizeKind, number>>;
 }
-type Spin = { status: "won"; kind: PrizeKind; prize: string; items: string[] } | { status: "closed" | "limit" | "friends" | "all" };
+type Spin = { status: "won"; kind: PrizeKind; prize: string; items: string[] } | { status: "closed" | "limit" | "friends" | "short" | "all" };
 
 const FRIENDS = 3;
 const TURN_MS = 4600;
@@ -39,8 +42,8 @@ const point = (deg: number, r: number) => `${(r * Math.sin((deg * Math.PI) / 180
 // (a slice that is the whole wheel has no edges: two halves)
 const sector = (from: number, size: number): string => (size > 359 ? sector(0, 180) + sector(180, 180) : `M0 0L${point(from, 80)}A80 80 0 ${size > 180 ? 1 : 0} 1 ${point(from + size, 80)}Z`);
 
-/** what came up: its name, and its picture */
-function prizeOf(prize: string) {
+/** a thing from the wheel or the shop: its name, and its picture */
+export function thingOf(prize: string) {
   const [kind, id] = prize.split(":");
   const picture = (src: string) => <img src={`/cars/${src}.webp`} alt="" />;
   if (kind === "livery") {
@@ -51,12 +54,14 @@ function prizeOf(prize: string) {
     const c = COLOURS.find((x) => x.id === id)!;
     return { name: t("{name} line colour", { name: t(c.name) }), look: dots([c.swatch ?? c.hex]) };
   }
+  if (prize === "pack:christmas") return { name: packName("christmas"), look: null };
+  if (prize === "all") return { name: t("The six cars"), look: null };
   if (kind === "pack" || kind === "car") return { name: kind === "pack" ? packName(id as "1988") : `${t("Car")} ${id}`, look: picture(`garage-${id}`) };
   return { name: `${{ nose: t("Nose and front wing"), rearWing: t("Rear wing"), rims: t("Rims") }[kind]} ${id}`, look: picture(`pack-${kind}-${id}`) };
 }
 
 /** The prize wheel, in the garage. The server draws the prize and it is theirs before this turns: the wheel only shows it. */
-export function Wheel({ onWon, onUse }: { onWon: () => void; onUse: (prize: string) => void }) {
+export function Wheel({ onWon, onCoins, onUse }: { onWon: () => void; onCoins: () => void; onUse: (prize: string) => void }) {
   const [state, setState] = useState<State | null>(null);
   /** the odds the wheel is cut by: still those of the last spin while its prize is shown */
   const [odds, setOdds] = useState<State["odds"]>(WHEEL_ODDS);
@@ -94,13 +99,13 @@ export function Wheel({ onWon, onUse }: { onWon: () => void; onUse: (prize: stri
     };
   }, []);
 
-  const spin = async () => {
+  const spin = async (coins: boolean) => {
     const now = state!.odds;
     setPrize(null);
     setOdds(now);
     setTurning(true);
     page.current?.focus();
-    const r = await rpc<Spin>("spin_wheel", {});
+    const r = await rpc<Spin>("spin_wheel", { p_coins: coins });
     if (r?.status === "won") {
       // theirs from here on, whether or not they stay to watch
       saveItems(r.items);
@@ -135,7 +140,8 @@ export function Wheel({ onWon, onUse }: { onWon: () => void; onUse: (prize: stri
   const kindName: Record<PrizeKind, string> = { piece: t("A piece: nose, rear wing or rims"), christmas: t("A Christmas livery or line colour"), car: t("A car, without its pieces"), pack: t("A whole pack") };
   const empty = !!state && !Object.keys(state.odds).length;
   const spins = state ? Math.min(Math.floor(state.ready / FRIENDS), state.left) : 0;
-  const won = prize ? prizeOf(prize) : null;
+  const paid = !!state && !empty && state.left > 0 && state.coins >= state.cost;
+  const won = prize ? thingOf(prize) : null;
   const usable = prize && !prize.startsWith("colour:");
 
   return (
@@ -172,7 +178,7 @@ export function Wheel({ onWon, onUse }: { onWon: () => void; onUse: (prize: stri
           ) : (
             <>
               <h3 className="wide text-[22px] leading-tight text-paint">{t("Prize wheel")}</h3>
-              <p className="mt-1 max-w-[52ch]">{t("Every three friends who come in on your link and play on two days make one spin. It's free and never for sale.")}</p>
+              <p className="mt-1 max-w-[52ch]">{t("A spin is free for every three friends who come in on your link and play on two days. Or it takes {n} coins ({price}).", { n: state?.cost ?? 100, price: aboutEuros(state?.cost ?? 100) })}</p>
             </>
           )}
         </div>
@@ -190,29 +196,33 @@ export function Wheel({ onWon, onUse }: { onWon: () => void; onUse: (prize: stri
           <p className="my-4">{t("Loading…")}</p>
         ) : !state.open ? (
           <p className="my-4 text-paint">{t("The wheel isn't open yet.")}</p>
-        ) : !state.named ? (
-          <div className="gar-buys items-center">
-            <a className="gar-go" href={withLang("/profile")}>{t("Choose a racing name")}</a>
-            <p>{t("Your friends are counted on your name.")}</p>
-          </div>
         ) : (
           <>
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-paint">
-              <span className="gar-friends" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} data-on={state.ready >= n} />)}</span>
+              {state.named && <span className="gar-friends" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} data-on={state.ready >= n} />)}</span>}
               <span className="font-semibold">
                 {empty ? t("You have everything on the wheel. Your friends stay saved.")
                   : spins ? (spins === 1 ? t("You have 1 spin") : t("You have {n} spins", { n: spins }))
-                  : state.ready >= FRIENDS ? t("That's 4 spins this month. More on the 1st.")
+                  : !state.left ? t("That's 4 spins this month. More on the 1st.")
+                  : !state.named ? t("Your friends are counted on your racing name.")
                   : t("{n} of 3 friends", { n: state.ready })}
               </span>
+              <span>{t("You have {n} coins", { n: state.coins })}</span>
             </div>
             {state.once > 0 && <p className="text-[13px]">{state.once === 1 ? t("1 more has played once: they count after a second day.") : t("{n} more have played once: they count after a second day.", { n: state.once })}</p>}
             <div className="gar-buys">
               {usable && <button type="button" className="gar-go" onClick={() => onUse(prize)}>{t("Put it on the car")}</button>}
               {spins > 0 && !empty && (
-                <button type="button" className={usable ? "gar-tool text-[15px] font-semibold" : "gar-go"} disabled={turning} onClick={() => void spin()}>{prize ? t("Spin again") : t("Spin")}</button>
+                <button type="button" className={usable ? "gar-tool text-[15px] font-semibold" : "gar-go"} disabled={turning} onClick={() => void spin(false)}>{prize ? t("Spin again") : t("Spin")}</button>
               )}
-              <button type="button" className={spins || empty || prize ? "gar-tool text-[15px] font-semibold" : "gar-go"} onClick={() => void invite()}>{copied ? t("Link copied") : t("Invite friends")}</button>
+              {!spins && !empty && state.left > 0 && (
+                <button type="button" className={usable || !paid ? "gar-tool text-[15px] font-semibold" : "gar-go"} disabled={turning} onClick={() => (paid ? void spin(true) : onCoins())}>{paid ? t("Spin for {n} coins", { n: state.cost }) : t("Get coins")}</button>
+              )}
+              {state.named ? (
+                <button type="button" className={spins || paid || empty || prize ? "gar-tool text-[15px] font-semibold" : "gar-go"} onClick={() => void invite()}>{copied ? t("Link copied") : t("Invite friends")}</button>
+              ) : (
+                <a className="gar-tool text-[15px] font-semibold" href={withLang("/profile")}>{t("Choose a racing name")}</a>
+              )}
             </div>
           </>
         )}
