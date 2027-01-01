@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { yieldIfLong } from "./quiet";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type StandParts, buildCrowd } from "./grandstand";
 
@@ -90,7 +91,7 @@ export type Tuft = { x: number; y: number; z: number; tint: [number, number, num
  * The verges' grass as blades: one instanced mesh per stretch, drawn only near the camera (THREE.LOD) and shrinking into
  * the ground before it goes, over the grass photo in the same colours.
  */
-export function buildVerge(chunks: Tuft[][], ground: THREE.MeshStandardMaterial, sun?: THREE.Vector3, dunes = false): { group: THREE.Group; dispose(): void } {
+export async function buildVerge(chunks: Tuft[][], ground: THREE.MeshStandardMaterial, sun?: THREE.Vector3, dunes = false): Promise<{ group: THREE.Group; dispose(): void }> {
   const base = tuft();
   const sunny = !!sun;
   const mat = new THREE.MeshStandardMaterial({ map: ground.map, color: ground.color, roughness: 1, vertexColors: true, side: THREE.DoubleSide });
@@ -123,6 +124,7 @@ export function buildVerge(chunks: Tuft[][], ground: THREE.MeshStandardMaterial,
   const geos: THREE.BufferGeometry[] = [base];
   for (const list of chunks) {
     if (!list.length) continue;
+    await yieldIfLong();
     const c = list.reduce((a, t) => a.add(new THREE.Vector3(t.x, t.y, t.z)), new THREE.Vector3()).divideScalar(list.length);
     const g = new THREE.InstancedBufferGeometry();
     for (const k of ["position", "uv", "normal"]) g.setAttribute(k, base.getAttribute(k));

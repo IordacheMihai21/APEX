@@ -81,6 +81,20 @@ const ITEMS = new Map<string, Item>([
 ]);
 export const item = (id: string) => ITEMS.get(id)!;
 
+// looked up some hundred thousand times while the days since LINEUP_V2 are drawn, so kept ready
+const MEMBERS = new Map<Category, Set<string>>();
+const has = (c: Category, id: string) => {
+  let m = MEMBERS.get(c);
+  if (!m) MEMBERS.set(c, (m = new Set(c.members)));
+  return m.has(id);
+};
+const familyOf = (c: Category) => c.family ?? c.id;
+const FAMILIES = [1, 2, 3, 4].map((level) => {
+  const byFamily = new Map<string, Category[]>();
+  for (const c of CATEGORIES_V2) if (c.level === level) byFamily.set(familyOf(c), [...(byFamily.get(familyOf(c)) ?? []), c]);
+  return { names: [...byFamily.keys()].sort(), byFamily };
+});
+
 export interface Puzzle {
   /** the four groups, easiest first, with the four tiles of each */
   groups: { category: Category; items: string[] }[];
@@ -99,7 +113,7 @@ function shuffle<T>(xs: T[], rand: () => number): T[] {
 
 /** Every tile fits its own group and no other group of the day. */
 export function unambiguous(groups: { category: Category; items: string[] }[]): boolean {
-  return groups.every((g) => g.items.every((id) => groups.filter((h) => h.category.members.includes(id)).length === 1));
+  return groups.every((g) => g.items.every((id) => groups.filter((h) => has(h.category, id)).length === 1));
 }
 
 /** The day's puzzle: the first edition before LINEUP_V2, the second from then on. */
@@ -152,19 +166,17 @@ function dailyLineupV2(key: string, avoid: Set<string>): Puzzle {
   const day = Math.max(0, dailyNumber(key) - dailyNumber(LINEUP_V2));
   const rand = seeded(dailyNumber(key) * 48_271 + 11);
   const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
-  const families = [1, 2, 3, 4].map((level) => [...new Set(CATEGORIES_V2.filter((c) => c.level === level).map((c) => c.family ?? c.id))].sort());
   /** the n-th family in a level's rotation (a fresh shuffled order every cycle) */
   const familyAt = (l: number, n: number) => {
-    const fs = families[l];
+    const fs = FAMILIES[l].names;
     return shuffle(fs, seeded(Math.floor(n / fs.length) * 7_919 + l * 104_729 + 3))[n % fs.length];
   };
+  let turn: Category[][] = [];
   for (let attempt = 0; attempt < 5000; attempt++) {
     // today's turn first; if those four don't fit together, the next turns, each level stepping at its own pace
     const step = Math.floor(attempt / 200);
-    const cats = [1, 2, 3, 4].map((level, l) => {
-      const family = familyAt(l, day + step * [1, 2, 3, 5][l]);
-      return pick(CATEGORIES_V2.filter((c) => c.level === level && (c.family ?? c.id) === family));
-    });
+    if (attempt % 200 === 0) turn = FAMILIES.map((f, l) => f.byFamily.get(familyAt(l, day + step * [1, 2, 3, 5][l]))!);
+    const cats = turn.map(pick);
     if (new Set(cats.map((c) => c.id)).size < GROUPS) continue;
     // not a group from the last two days (unless nothing else fits)
     if (attempt < 4000 && cats.some((c) => avoid.has(c.id))) continue;
@@ -181,7 +193,7 @@ function dailyLineupV2(key: string, avoid: Set<string>): Puzzle {
 function fillApart(cats: Category[], rand: () => number): { category: Category; items: string[] }[] | null {
   const groups: { category: Category; items: string[] }[] = [];
   for (const category of cats) {
-    const own = category.members.filter((m) => cats.every((c) => c === category || !c.members.includes(m)));
+    const own = category.members.filter((m) => cats.every((c) => c === category || !has(c, m)));
     const chosen = shuffle(own, rand).slice(0, GROUP_SIZE);
     if (chosen.length < GROUP_SIZE) return null;
     groups.push({ category, items: chosen });

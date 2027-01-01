@@ -496,6 +496,9 @@ export class LapScene {
     if (this.night) {
       this.sky = buildNightSky(this.renderer, wet);
     } else this.sky = buildDaySky(this.renderer, this.sunDir, { overcast: wet || overcast, horizon: wet || overcast ? undefined : sun.horizon, street });
+    // the scene itself never moves: told so, three.js works out only the places of what does, not of the whole circuit's
+    // thousands of still parts each frame (a fifth of a slow computer's time)
+    this.scene.matrixAutoUpdate = false;
     this.scene.add(this.sky.group);
     this.disposables.push(this.sky);
     // in the rain the air is thick with spray and drizzle: the far side of the circuit greys out; at night the dark
@@ -692,6 +695,27 @@ export class LapScene {
     // the scene is drawn into the composer's buffer, not the screen, and three.js builds other shader variants for that:
     // compile and pre-draw there, or the first composed frame rebuilds every material at once
     this.renderer.setRenderTarget(this.composer?.inputBuffer ?? null);
+    // Doing it all in one task makes the setup map unresponsive; but a pause costs some 5 ms, and a scene has over a
+    // thousand parts: only when a frame's worth of work is done.
+    let since = performance.now();
+    const breathe = async () => {
+      if (performance.now() - since < 12) return;
+      await yieldToPlayer();
+      since = performance.now();
+    };
+    const split = (list: THREE.Object3D[]) => list.flatMap((o) => (o.type === "Group" && o.children.length ? o.children : [o])).filter((o) => o.visible && !(o as THREE.Light).isLight);
+    // the parts that bring a new material, one by one; the rest with the whole scene below (a part with a lamp of its own
+    // too: here it would count twice)
+    const known = new Set<unknown>();
+    for (const o of split(split(this.scene.children))) {
+      let [lamp, fresh] = [false, false];
+      o.traverse((c) => {
+        lamp ||= !!(c as THREE.Light).isLight;
+        for (const m of [(c as THREE.Mesh).material ?? []].flat()) if (!known.has(m)) (fresh = true), known.add(m);
+      });
+      if (fresh && !lamp) this.renderer.compile(o, this.camera, this.scene);
+      await breathe();
+    }
     await this.renderer.compileAsync(this.scene, this.camera);
     // the post-processing shaders too, or the first composed frame builds them all in one go (half a second on a laptop)
     for (const p of this.composer?.passes ?? []) {
@@ -706,14 +730,6 @@ export class LapScene {
         // a shader material keeps its textures in its uniforms (the tree impostors' atlases: over half a second at once)
         for (const v of [...Object.values(mat), ...Object.values((mat as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u.value)]) if (v instanceof THREE.Texture && !seen.has(v)) seen.add(v);
     });
-    // Doing it all in one task makes the setup map unresponsive; but a pause costs some 5 ms, and a scene has over a
-    // thousand parts: only when a frame's worth of work is done.
-    let since = performance.now();
-    const breathe = async () => {
-      if (performance.now() - since < 12) return;
-      await yieldToPlayer();
-      since = performance.now();
-    };
     for (const tex of seen) {
       this.renderer.initTexture(tex);
       await breathe();
@@ -722,7 +738,6 @@ export class LapScene {
     // the first draw uploads every mesh and builds the shadow shaders, about a second in one task on a laptop: draw the
     // scene a part at a time instead, a task each, so a tap on the map gets through in between
     // (two levels into the groups: the world alone is most of it; hiding a light would rebuild every shader)
-    const split = (list: THREE.Object3D[]) => list.flatMap((o) => (o.type === "Group" && o.children.length ? o.children : [o])).filter((o) => o.visible && !(o as THREE.Light).isLight);
     const parts = split(split(this.scene.children));
     for (const o of parts) o.visible = false;
     this.far?.draw(this.renderer, this.scene, [], true);
@@ -1318,7 +1333,8 @@ export class LapScene {
     this.far?.draw(this.renderer, this.scene, this.allCars());
     this.near?.update(this.renderer, this.scene, this.car.car);
     if (this.around) {
-      this.around.update(this.renderer, this.scene, this.car.car, jumped);
+      // (a computer that falls behind mirrors less often: it was over a quarter of its frame)
+      this.around.update(this.renderer, this.scene, this.car.car, jumped, this.adapt.ema > 21 ? 6 : 2);
       this.car.setSurroundings(this.around.texture);
     }
     this.updateMirror();

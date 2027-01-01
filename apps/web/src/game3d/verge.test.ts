@@ -13,8 +13,8 @@ describe("the verges", () => {
       expect(box.max.y).toBeLessThan(pose === "stand" ? 4.95 : 4.3);
     }
   });
-  it("draw a stretch's grass only near the camera", () => {
-    const { group } = buildVerge([[{ x: 0, y: 0, z: 0, tint: [1, 1, 1], dist: 9 }], []], new THREE.MeshStandardMaterial(), new THREE.Vector3(0, 1, 0));
+  it("draw a stretch's grass only near the camera", async () => {
+    const { group } = await buildVerge([[{ x: 0, y: 0, z: 0, tint: [1, 1, 1], dist: 9 }], []], new THREE.MeshStandardMaterial(), new THREE.Vector3(0, 1, 0));
     expect(group.children).toHaveLength(1);
     const lod = group.children[0] as THREE.LOD;
     lod.updateMatrixWorld(true);

@@ -386,7 +386,10 @@ export const GAMES: GameDef[] = [
       ],
     },
     today(day = dateKey()) {
-      const s = lineupState(dailyLineup(day), lineupGuesses(day));
+      const guesses = lineupGuesses(day);
+      // not started: no need to draw the puzzle (the home page asks)
+      if (!guesses.length) return { state: "new", label: t("New today") };
+      const s = lineupState(dailyLineup(day), guesses);
       if (s.over) return { state: "done", label: s.won ? tn(s.mistakes, "{n} mistake", "{n} mistakes") : t("Missed") };
       return s.found.length || s.mistakes ? { state: "playing", label: t("{n}/4 groups", { n: s.found.length }) } : { state: "new", label: t("New today") };
     },

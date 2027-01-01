@@ -148,6 +148,8 @@ export function useReminder() {
 
 /** An hour as the player's clock shows it ("09:00", or "9 AM" on a 12-hour clock). */
 export function hourLabel(hour: number): string {
-  const d = new Date(2026, 0, 1, hour, 0);
-  return d.toLocaleTimeString(LANG === "es" ? "es" : undefined, { hour: "numeric", minute: "2-digit" });
+  // (one formatter for all: the menu asks for 24 hours, and each toLocaleTimeString built its own)
+  clock ??= new Intl.DateTimeFormat(LANG === "es" ? "es" : undefined, { hour: "numeric", minute: "2-digit" });
+  return clock.format(new Date(2026, 0, 1, hour, 0));
 }
+let clock: Intl.DateTimeFormat | undefined;

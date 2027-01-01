@@ -6,6 +6,7 @@
  * to fit each car's cockpit, so from the driver's seat it looks the same size in a narrow tub as in a wide one.
  */
 import * as THREE from "three";
+import { yieldIfLong } from "./quiet";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { CarModel } from "./garage";
 
@@ -77,12 +78,12 @@ function boneField(bones: Bone[], k: number) {
 }
 
 /** the skin of a field (where it is 0) in a box, on cells of `step` metres */
-export function skin(field: (x: number, y: number, z: number) => number, min: [number, number, number], max: [number, number, number], step: number) {
+function* skinSteps(field: (x: number, y: number, z: number) => number, min: [number, number, number], max: [number, number, number], step: number): Generator<void, THREE.BufferGeometry> {
   const n = [0, 1, 2].map((a) => Math.ceil((max[a] - min[a]) / step) + 1);
   const [nx, ny, nz] = n;
   const f = new Float32Array(nx * ny * nz);
   const id = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+  for (let k = 0; k < nz; k++, yield) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const d = (f[id(i, j, k)] = field(min[0] + i * step, min[1] + j * step, min[2] + k * step));
     // far from the surface only the side of it matters: no need to ask again before it can be near
     for (let far = Math.floor((Math.abs(d) * 0.9) / step - 2); far > 0 && i + 1 < nx; far--) f[id(++i, j, k)] = d;
@@ -92,7 +93,7 @@ export function skin(field: (x: number, y: number, z: number) => number, min: [n
   const nrm: number[] = [];
   const e = step * 0.5;
   // one point per cell the surface passes through, at the mean of its crossings of the cell's edges
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+  for (let k = 0; k < nz - 1; k++, yield) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     let sx = 0, sy = 0, sz = 0, c = 0;
     for (let a = 0; a < 8; a++) for (let b = 0; b < 3; b++) {
       if (a & (1 << b)) continue;
@@ -115,7 +116,7 @@ export function skin(field: (x: number, y: number, z: number) => number, min: [n
   }
   const index: number[] = [];
   const quad = (a: number, b: number, c: number, d: number, flip: boolean) => (flip ? index.push(a, c, b, a, d, c) : index.push(a, b, c, a, c, d));
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+  for (let k = 1; k < nz - 1; k++, yield) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
     const s = f[id(i, j, k)] < 0;
     if (s !== f[id(i + 1, j, k)] < 0) quad(at[id(i, j - 1, k - 1)], at[id(i, j, k - 1)], at[id(i, j, k)], at[id(i, j - 1, k)], !s);
     if (s !== f[id(i, j + 1, k)] < 0) quad(at[id(i - 1, j, k - 1)], at[id(i - 1, j, k)], at[id(i, j, k)], at[id(i, j, k - 1)], !s);
@@ -126,6 +127,25 @@ export function skin(field: (x: number, y: number, z: number) => number, min: [n
   g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
   g.setIndex(index);
   return g;
+}
+
+/** the skin at once */
+export function skin(...a: Parameters<typeof skinSteps>) {
+  const steps = skinSteps(...a);
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+}
+
+/** the skin a slice at a time, the page free in between */
+async function skinInSlices(...a: Parameters<typeof skinSteps>) {
+  const steps = skinSteps(...a);
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+    await yieldIfLong(false);
+  }
 }
 
 /** a right hand closed round an upright grip at the origin (the driver at +z): the fingers go round the far side, the thumb over the near one */
@@ -653,7 +673,26 @@ vec3 suitColour() {
 }
 `;
 
-export function buildCockpit(model: CarModel, eye: [number, number, number], suit: { value: THREE.Color }, trim: { value: THREE.Color }, detail: "full" | "lite") {
+type Detail = "full" | "lite";
+/** the gloves and the chest, the same in every car: made once */
+const bodies: Partial<Record<Detail, Promise<{ gloveShape: THREE.BufferGeometry; torsoShape: THREE.BufferGeometry }>>> = {};
+const driverBody = (detail: Detail) =>
+  (bodies[detail] ??= (async () => ({
+    gloveShape: await skinInSlices(boneField(handBones(), 0.007), [-0.045, -0.085, -0.062], [0.07, 0.078, 0.14], detail === "full" ? 0.0028 : 0.0042),
+    torsoShape: await skinInSlices(boneField([[-0.168, -0.248, 0.082, 0.168, -0.248, 0.082, 0.078, 0.078], [0, -0.3, 0.02, 0, -0.52, -0.02, 0.14, 0.13], [0, -0.26, 0.03, 0, -0.18, 0.03, 0.06, 0.05]], 0.06), [-0.28, -0.7, -0.2], [0.28, -0.1, 0.22], 0.016),
+  }))());
+
+/** the slow half of buildCockpit, ahead of it and in slices */
+export async function cockpitParts(model: CarModel, detail: Detail) {
+  const body = await driverBody(detail);
+  await yieldIfLong(false);
+  const wheel = wheelParts(model);
+  await yieldIfLong(false);
+  return { ...body, wheel };
+}
+type CockpitParts = Awaited<ReturnType<typeof cockpitParts>>;
+
+export function buildCockpit(model: CarModel, eye: [number, number, number], suit: { value: THREE.Color }, trim: { value: THREE.Color }, { gloveShape, torsoShape, wheel: { spec, body, art, face } }: CockpitParts) {
   const group = new THREE.Group();
   group.name = "driver";
   group.position.set(...eye);
@@ -661,7 +700,6 @@ export function buildCockpit(model: CarModel, eye: [number, number, number], sui
   const own: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(o: T) => (own.push(o), o);
 
-  const { spec, body, art, face } = wheelParts(model);
   const wheel = new THREE.Group();
   const lean = new THREE.Group();
   lean.position.copy(WHEEL_AT);
@@ -749,7 +787,6 @@ export function buildCockpit(model: CarModel, eye: [number, number, number], sui
   };
   const gloveMat = cloth(0);
   const sleeveMats = { [1]: cloth(1), [-1]: cloth(1.2) };
-  const gloveShape = skin(boneField(handBones(), 0.007), [-0.045, -0.085, -0.062], [0.07, 0.078, 0.14], detail === "full" ? 0.0028 : 0.0042);
   const foreShape = sleeve(0.0305, 0.045, 0.95, 1.3);
   const upperShape = sleeve(0.046, 0.062, 0.1, 4.1);
   const elbowShape = new THREE.SphereGeometry(0.0455, 20, 14);
@@ -761,7 +798,7 @@ export function buildCockpit(model: CarModel, eye: [number, number, number], sui
     const sleeveMat = sleeveMats[side as 1 | -1];
     return { side, hand, fore: add(group, sided(foreShape, side), sleeveMat), upper: add(group, sided(upperShape, side), sleeveMat), elbow: add(group, sided(elbowShape, side), sleeveMat) };
   });
-  for (const g of [gloveShape, foreShape, upperShape, elbowShape]) g.dispose();
+  for (const g of [foreShape, upperShape, elbowShape]) g.dispose();
   // the cuff's bands are the forearm's alone
   for (const a of arms) for (const o of [a.elbow, a.upper]) {
     const rest = o.geometry.getAttribute("rest");
@@ -769,9 +806,7 @@ export function buildCockpit(model: CarModel, eye: [number, number, number], sui
   }
 
   // the shoulders and chest with the belts over them, seen from outside the car
-  const torsoShape = skin(boneField([[-0.168, -0.248, 0.082, 0.168, -0.248, 0.082, 0.078, 0.078], [0, -0.3, 0.02, 0, -0.52, -0.02, 0.14, 0.13], [0, -0.26, 0.03, 0, -0.18, 0.03, 0.06, 0.05]], 0.06), [-0.28, -0.7, -0.2], [0.28, -0.1, 0.22], 0.016);
   const torso = add(group, sided(torsoShape, 1), cloth(2));
-  torsoShape.dispose();
 
   const place = (o: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3, side: number) => {
     const d = to.clone().sub(from);

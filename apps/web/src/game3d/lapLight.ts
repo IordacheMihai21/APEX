@@ -233,22 +233,22 @@ export class Surroundings {
   private readonly rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   private readonly cube = new THREE.CubeCamera(0.5, 700, this.rt);
   private face = -1;
-  private wait = false;
+  private turn = 0;
   /** the crowds, balconies, tyres and lamps: too small to make out in a curved panel, and half the work */
   private readonly small: THREE.Object3D[] = [];
   get texture() {
     return this.rt.texture;
   }
-  /** `fresh`: the car has jumped, every face at once */
-  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, car: THREE.Object3D, fresh: boolean) {
+  /** `fresh`: the car has jumped, every face at once; `every`: a face each so many frames */
+  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, car: THREE.Object3D, fresh: boolean, every = 2) {
     if (this.face < 0) {
       this.cube.coordinateSystem = renderer.coordinateSystem;
       this.cube.updateCoordinateSystem();
       fresh = true;
       scene.traverse((o) => o instanceof THREE.InstancedMesh && this.small.push(o));
     }
-    this.wait = !this.wait;
-    if (this.wait && !fresh) return;
+    this.turn = (this.turn + 1) % every;
+    if (this.turn && !fresh) return;
     this.cube.position.copy(car.position).y += 0.8;
     this.cube.updateMatrixWorld(true);
     const { shadowMap } = renderer;

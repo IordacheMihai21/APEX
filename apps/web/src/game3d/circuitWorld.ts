@@ -1,4 +1,4 @@
-import { yieldToPlayer } from "./quiet";
+import { yieldIfLong, yieldToPlayer } from "./quiet";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -423,14 +423,6 @@ export interface CircuitWorld {
 const near2 = (ax: number, ay: number, bx: number, by: number) => (ax - bx) ** 2 + (ay - by) ** 2;
 
 const yieldToPage = yieldToPlayer;
-// a tap waits for whatever holds the page: let it through every 40 ms or so of building (one second blocks on a laptop
-// were several on a phone)
-let sliceFrom = 0;
-const yieldIfLong = async () => {
-  if (performance.now() - sliceFrom < 40) return;
-  await yieldToPage();
-  sliceFrom = performance.now();
-};
 
 export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround | null, osm: SceneryData | null, photo: Surfaces, o: CircuitWorldOptions): Promise<CircuitWorld> {
   const mark = (stage: string) => {
@@ -928,6 +920,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       g.setIndex(idx.concat(garden));
       g.computeVertexNormals();
       g.setIndex(idx);
+    await yieldIfLong();
       if (garden.length) {
         const lawnGeo = g.clone();
         lawnGeo.setIndex(garden);
@@ -942,10 +935,12 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     await land(fineStep, (x, y) => nearTrack(x, y, NEAR) || nearRock(x, y, 59), () => 0);
     // (left out by the track, not only sunk: on a steep hillside its long triangles came up through the fine ones)
     await land(coarseStep, (x, y) => !nearTrack(x, y, NEAR - 3 * coarseStep), (x, y) => (nearTrack(x, y, NEAR - 2 * coarseStep) || nearRock(x, y, 20) ? 5 : 0));
+    await yieldIfLong();
     if (quay) {
       mesh(quay.walls(), keep(new THREE.MeshStandardMaterial({ map: photo.architecture.concrete, vertexColors: true, color: "#d8d0c0", roughness: 0.9, side: THREE.DoubleSide })));
       mesh(quay.deck(), keep(new THREE.MeshStandardMaterial({ map: tex.paving, color: riviera ? "#d9d4ca" : new THREE.Color(2.3, 2.2, 2), roughness: 0.9, side: THREE.DoubleSide })));
     }
+    await yieldIfLong();
     if (riviera) {
       const [map, normalMap] = await Promise.all([cliffColour, cliffNormal].map(async (url) => {
         const t = keep(await (early.get(url) ?? loadPicture(url)));
@@ -955,6 +950,8 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       }));
       map.colorSpace = THREE.SRGBColorSpace;
       const cliffMat = keep(new THREE.MeshStandardMaterial({ map, normalMap, color: "#d9dbd8", vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
+    await yieldIfLong();
+      await yieldIfLong();
       for (const g of rockFaces(o.detail === "full")) mesh(g, cliffMat, { cast: true });
     }
   }
@@ -1258,6 +1255,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
           return { tarmac: (k - from > 2 ? from : k) * laid.pitch, to: k * laid.pitch, fence: fence < laid.rows ? fence * laid.pitch : 0 };
         })
       : null;
+    await yieldIfLong();
     const beds = (BEDS[track.id] ?? []).filter((b) => b.sign === sd.sign);
     const trap = Array.from({ length: N }, (_, i): [number, number] | null => {
       const bed = beds.find((b) => i >= b.from && i <= b.to);
@@ -1290,7 +1288,9 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         if (seen[i].to) [seen[i].tarmac, seen[i].to] = trap[i]!;
       });
     }
+    await yieldIfLong();
     const escape = ESCAPES[track.id];
+    await yieldIfLong();
     const target = smooth(
       Array.from({ length: N }, (_, i) => (escape && sd.sign === escape.sign && i >= escape.from && i <= escape.to ? escape.out : seen && (seen[i].fence || seen[i].to > 3) ? Math.min(60, Math.max(seen[i].to + 1.5, seen[i].fence ? seen[i].fence - 1.2 : 0)) : riviera ? (outside(i) ? MONACO_ROOM.find(([a, b]) => sAt(i) >= a && sAt(i) <= b)?.[2] ?? 1.3 : 1.1) : o.street ? (outside(i) ? 9 : 1.1) : trap[i] ? trap[i]![1] + 2.5 : outside(i) ? 28 : turn[i] ? 9 : 13)),
       // (the photo's own line is followed closely: averaged over 80 m, the wide end of a hairpin's run-off was cut off)
@@ -1301,7 +1301,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     const starred = (i: number) => drawn.some((z) => z.sign === sd.sign && i >= z.from && i <= z.to);
     /** and turn 1's fence is where it was measured, up the bank or not */
     const fenced = (i: number) => drawn.some((z) => z.yard && z.sign === sd.sign && i >= z.from && i <= z.to);
-    const clear = Array.from({ length: N }, (_, i) => {
+    const clearAt = (i: number) => {
       if (fly && (lapGap(i, fly.over) <= DECK + 12 || lapGap(i, fly.under) <= DECK + 8)) return 1;
       for (let d = 1; d <= target[i]; d += 1) {
         const [x, y] = at(sd, i, d);
@@ -1315,7 +1315,12 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         if (riviera && groundAt(...at(sd, i, d + 5)) - groundAt(...at(sd, i, 0)) > 0.6) return Math.max(1, d - 1);
       }
       return target[i];
-    });
+    };
+    const clear: number[] = [];
+    for (let i = 0; i < N; i++) {
+      clear.push(clearAt(i));
+      if (i % 4 === 0) await yieldIfLong();
+    }
     const barrier = smooth(
       // (along the foot of the bank, not up and down it where the slope eases for a few metres)
       target.map((t, i) => Math.min(t, clear[i], ...Array.from({ length: fenced(i) ? 1 : starred(i) ? 5 : 25 }, (_, k, w = fenced(i) ? 0 : starred(i) ? 2 : 12) => bank[(i + k - w + N) % N]))),
@@ -1333,6 +1338,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     }
     // the pit wall
     if (pits && sd.sign === 1) for (let i = Math.ceil(pits.from / step); i <= pits.to / step; i++) barrier[(i + N) % N] = pits.wall;
+    await yieldIfLong();
     // a paved circuit (Spa) runs asphalt out to the barrier on the outside of its corners, no gravel
     const tarmacTo = barrier.map((b, i) => (o.street ? b : seen && (seen[i].to || track.id === "austin") ? Math.min(Math.max(0.3, Math.min(seen[i].tarmac, trap[i]?.[0] ?? Infinity)), b - 0.4) : trap[i] ? Math.min(trap[i]![0], b - 0.4) : Math.min(outside(i) ? (o.look?.paved ? b - 1.2 : 8) : 2.5, b - 0.4)));
 
@@ -1359,12 +1365,14 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       for (let l = 0; l < 6; l++) tecproAt.push({ x: x0 + ((x1 - x0) * l) / 6, y: y0 + ((y1 - y0) * l) / 6, a: Math.atan2(y1 - y0, x1 - x0), colour: 0 });
     }
 
+    await yieldIfLong();
     mesh(strip(loop((i, k) => band_(sd, i, -0.42, -0.24, 0.033, 0.033, k))), edgeMat);
     // the joint where the road's tarmac meets the run-off's: a dark, uneven line of tar
     if (!o.street) mesh(strip(loop((i, k) => (tarmacTo[i] > 1 ? band_(sd, i, -0.05, 0.05, 0.0325, 0.0325, k) : null))), jointMat, { order: 1 });
     // (cut where the painted bands begin and end: laid as one wide strip it rose through them on uneven ground)
     const painted = (o.look?.apronTo ?? 3.2) + 1.5;
     const cuts = laid ? [...PAINT_CUTS, Infinity] : [0, ...(o.look?.bands ? [painted, ...o.look.bands.map((_, n) => painted + (n + 1) * 2.4)] : []), Infinity];
+    await yieldIfLong();
     for (let c = 0; c + 1 < cuts.length; c++)
       mesh(strip(loop((i, k) => (c === 0 || [-1, 0, 1].some((q) => tarmacTo[(i + q + N) % N] > cuts[c]) ? band_(sd, i, cuts[c], Math.max(cuts[c], Math.min(cuts[c + 1], tarmacTo[i])), 0.026, 0.026, k) : null))), runoffMat);
     const hasBed = (i: number) => !!(seen ? trap[i] : outside(i) || trap[i]) && barrier[i] - 1.2 > tarmacTo[i] + 1;
@@ -1380,6 +1388,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       const edge = Math.min(barrier[i] - 1.2, seen && trap[i] ? trap[i]![1] : Infinity);
       return [Math.max(from, tarmacTo[i]), Math.min(to, tarmacTo[i] + (edge - tarmacTo[i]) * full[i])];
     };
+    await yieldIfLong();
     if (!o.street)
       for (const [from, to] of laid ? [...PAINT_CUTS.slice(1), Infinity].map((c, n) => [PAINT_CUTS[n], c]) : [[0, Infinity]])
         mesh(
@@ -1396,6 +1405,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
           gravelMat,
         );
     // the real paint, laid over all of that in the same widths so that nothing rises through it
+    await yieldIfLong();
     const paintTo = new Float32Array(N);
     if (laid) {
       const cells = laidOn(sd.sign);
@@ -1421,6 +1431,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         }
       }
     }
+    await yieldIfLong();
     for (const z of drawn.filter((d) => d.sign === sd.sign)) {
       const metres = sAt(z.to) - sAt(z.from);
       const map = keep(new THREE.CanvasTexture(drawPaint(z, metres, (i, d) => at(sd, i, d), { red: o.look?.red ?? PAINT_COLOURS[2], white: PAINT_COLOURS[4], navy: "#262c4a", tar: "#303134" }, o.detail === "full" ? DOTS : DOTS / 2)));
@@ -1435,6 +1446,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         mesh(g, mat, { order: 2 });
       }
     }
+    await yieldIfLong();
     const stripes = (STRIPES[track.id] ?? []).filter((z) => z.sign === sd.sign);
     if (!laid) for (const z of stripes)
       z.colours.forEach((color, n) => {
@@ -1448,6 +1460,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     });
     // kerbs: on the inside of the corner, and on the outside from the apex on (the exit kerb)
     const kerbHere = (i: number) => (rail?.sign === sd.sign && i > rail.to && i < rail.to + 8) || (escape && sd.sign === escape.sign && i >= escape.from && i < escape.from + 26) || stripes.some((z) => z.kerb && i >= z.from && i <= z.to) || bites[i] === 1 && turn[i] !== 0 && (sd.sign === turn[i] || lapGap(i, exitFrom[i]) < 6 || (i - exitFrom[i] + N) % N < N / 2);
+    await yieldIfLong();
     mesh(
       strip(
         loop((i, k) => (kerbHere(i) ? band_(sd, i, -0.08, 1.15, 0.032, 0.085, k) : null)),
@@ -1456,13 +1469,16 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       kerbMat,
       { cast: true },
     );
+    await yieldIfLong();
     if (!laid && o.look?.apron !== null) mesh(strip(loop((i, k) => (kerbHere(i) && !riviera && !stripes.some((z) => z.kerb && i >= z.from && i <= z.to) && (!o.street || sd.sign !== turn[i]) ? band_(sd, i, 1.15, Math.min(o.look?.apronTo ?? 3.2, tarmacTo[i]), 0.028, 0.028, k) : null)), !!o.street), astroMat);
 
     // the barrier line, and what stands on it
+    await yieldIfLong();
     const line = loop((i) => at(sd, i, barrier[i]));
     barriers.push(line);
     const isTec = (i: number) => !o.look?.armco && outside(i) && !(fly && Math.min(lapGap(i, fly.over), lapGap(i, fly.under)) <= DECK + 12);
     // a concrete wall, not armco, where a stand or the pits stand right behind the barrier
+    await yieldIfLong();
     const walled = !o.street && osm
       ? line.map((_, k) => {
           const [x, y] = at(sd, k % N, barrier[k % N] + 6);
@@ -1479,6 +1495,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     // a W-beam rail, bulging towards the road
     const beam = (skip: (k: number) => boolean, h0: number, h1: number) =>
       beams.push(pressed([0, 0.07, 0.08, 0.015, 0.015, 0.08, 0.07, 0].map((d) => loop((i, k) => (skip(k) ? null : at(sd, i, barrier[i] - d)))), [0, 0.16, 0.34, 0.46, 0.54, 0.66, 0.84, 1].map((t) => h0 + (h1 - h0) * t)));
+    await yieldIfLong();
     if (riviera) {
       // Monaco's streets are lined with three rails of steel, one on the other, on close-set posts
       for (const h of [0.06, 0.4, 0.74]) beam(() => false, h, h + 0.32);
@@ -1526,6 +1543,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         ahead -= len;
       }
     }
+    await yieldIfLong();
     if (riviera) {
       // where the hillside climbs from the road, a stone wall holds it back, as along the whole of the real climb and
       // the way out of the tunnel: without it the ground ran up in bare slopes right behind the rails
@@ -1564,9 +1582,11 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       });
       mesh(wall(carried, -14, 0.02, true), stoneMat!, { cast: true });
     }
+    await yieldIfLong();
     const fenceLine = loop((i) => at(sd, i, barrier[i] + (isTec(i) ? 1.3 : 0.25)));
     // no catch fence inside a tunnel: its tiled wall stands right behind the barrier
     const underground = (i: number) => !!tunnel && i >= tunnel[0] && i <= tunnel[1];
+    await yieldIfLong();
     mesh(wall(fenceLine.map((p, k) => (underground(k % N) || broken.has(k % N) ? null : p)), o.street ? 1.05 : 1.0, 4.2, true), fenceMat);
     {
       let acc = 0;
@@ -1577,6 +1597,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         posts.push({ x: fenceLine[i][0], y: fenceLine[i][1], h: 4.3, up: deckLift(i % N, fenceLine[i][0], fenceLine[i][1]) });
       }
     }
+    await yieldIfLong();
     if ((!o.street || riviera || o.night) && !o.look?.armco) {
       let run: [number, number][] = [];
       let len = 0;
@@ -1605,6 +1626,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     }
   }
 
+  await yieldIfLong();
   if (fly) {
     // the bridge: its slab and the faces of its beams, and the walls that hold the banks up beside the lower road
     const deck = Array.from({ length: 2 * DECK - 1 }, (_, k) => fly.over - DECK + 1 + k);
@@ -1633,8 +1655,10 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     })), [0, 0.16, 0.34, 0.46, 0.54, 0.66, 0.84, 1].map((t) => h + 0.28 * t)));
     for (const [x, y] of run) posts.push({ x, y, h: 1.05 });
   }
+  await yieldIfLong();
   if (beams.length) mesh(mergeGeometries(beams), railMat, { cast: true });
   for (const g of beams) g.dispose();
+  await yieldIfLong();
   if (tecproAt.length) {
     const blocks = new THREE.InstancedMesh(keep(o.detail === "full" || riviera ? new RoundedBoxGeometry(1.48, 1.0, 1.0, o.detail === "full" ? 2 : 1, 0.09) : new THREE.BoxGeometry(1.48, 1.0, 1.0)), tecMat, tecproAt.length);
     const m = new THREE.Matrix4();
@@ -1694,6 +1718,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     }
   }
   // ---- the verges of a permanent circuit: blades of grass, people watching from the banks, light masts
+  await yieldIfLong();
   if (!o.street && ground) {
     let seed = 90217;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -1752,7 +1777,9 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
           }
           chunks.push(list);
         }
-      const verge = keep(buildVerge(chunks, grassMat, o.sun, o.look?.dunes));
+      await yieldIfLong();
+      await yieldIfLong();
+      const verge = keep(await buildVerge(chunks, grassMat, o.sun, o.look?.dunes));
       group.add(verge.group);
     }
     // groups of spectators on the grass outside the corners, behind the fence, where the map leaves the land free
@@ -1783,6 +1810,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       lod.addLevel(keep(buildSpectators(list, seeded(700 + k), "lite", centre, o.look?.fans)).group, o.detail === "full" ? 90 : 0);
       group.add(lod);
     }
+    await yieldIfLong();
     // light masts behind the barriers, off by day (at night the circuit has its floodlights: see floodlights.ts)
     if (!o.night) {
       const masts: { p: THREE.Vector3; yaw: number }[] = [];
@@ -1806,6 +1834,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       }
     }
   }
+  await yieldIfLong();
   if (posts.length) {
     const inst = new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.045, 0.05, 1, 6, 1, o.detail === "lite")), keep(postMat.clone()), posts.length);
     const m = new THREE.Matrix4();
@@ -1816,6 +1845,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     inst.castShadow = true;
     group.add(inst);
   }
+  await yieldIfLong();
   const boardMats = boardTextures().map((t) => {
     keep(t);
     t.repeat.set(1 / 6, 1);
@@ -1827,6 +1857,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     if (!mine.length) return;
     mesh(boardWall(mine), mat, { cast: true });
   });
+  await yieldIfLong();
   if (boardSlots.length) {
     const runs = boardSlots.flatMap((run) => [...run, null]);
     const frameMat = keep(new THREE.MeshStandardMaterial({ color: "#343b3e", metalness: 0.55, roughness: 0.48, side: THREE.DoubleSide }));
@@ -1834,6 +1865,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     mesh(wall(runs, 1.00, 1.08), frameMat, { cast: true });
   }
 
+  await yieldIfLong();
   // Larger printed boards on the outside of selected bends, fixed to steel uprights just ahead of the catch fence.
   // They follow the real circuit's barrier rather than being free-floating scenery.
   if (!o.street) {
@@ -1869,6 +1901,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
   const boards = new THREE.Group();
   boards.name = "distance-boards";
   group.add(boards);
+  await yieldIfLong();
   for (const c of track.corners) {
     const a = cl[c.startIndex];
     const b = cl[c.apexIndex];
@@ -1901,6 +1934,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
 
   await yieldToPage();
   mark("corners-ready");
+  await yieldIfLong();
   // ---- the start line and the grid: a white line across at the start, and twenty boxes behind it, staggered
   {
     const [nx, ny] = lineNormal(0);
@@ -2880,7 +2914,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
           if (e) {
             if (famous.facade !== "plain" && o.detail === "full" && trackDist(cx, cy) < 170) {
               e.walls.dispose();
-              landmarkFront(famous, flat, famousMats, bucket);
+              await landmarkFront(famous, flat, famousMats, bucket);
             } else bucket(famousMats[famous.facade], e.walls);
             if (famous.mansard) e.roof.dispose();
             else bucket(roofMat, e.roof);
@@ -3100,11 +3134,26 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     }
     for (const [m, geos] of buckets) {
       await yieldIfLong();
-      const flat = geos.map((g) => (g.index ? g.toNonIndexed() : g));
-      const merged = mergeGeometries(flat);
+      const flat: THREE.BufferGeometry[] = [];
+      for (const g of geos) {
+        flat.push(g.index ? g.toNonIndexed() : g);
+        await yieldIfLong();
+      }
+      // in meshes of up to some 150,000 points: Monaco's 1.4 million in one held the page for a third of a second on its way
+      // to the graphics card (see-through ones stay whole: their parts are blended in this order)
+      for (let i = 0; i < flat.length; ) {
+        const part: THREE.BufferGeometry[] = [];
+        for (let n = 0; i < flat.length && (m.transparent || !part.length || n + flat[i].attributes.position.count < 150000); i++) {
+          part.push(flat[i]);
+          n += flat[i].attributes.position.count;
+        }
+        const merged = mergeGeometries(part);
+        if (merged) mesh(merged, m, { cast: true });
+        await yieldIfLong();
+      }
       for (const g of geos) g.dispose();
-      for (const g of flat) if (!geos.includes(g)) g.dispose();
-      if (merged) mesh(merged, m, { cast: true });
+      const own = new Set(geos);
+      for (const g of flat) if (!own.has(g)) g.dispose();
     }
     if (eauRouge) group.add(chalet(eauRouge.x, eauRouge.y, eauRouge.a, groundAt(eauRouge.x, eauRouge.y), keep));
     for (const l of landmarks) {
@@ -3167,6 +3216,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
     {
       // ---- what the race weekend puts up beside the road, wherever there really is room for it
       await yieldIfLong();
+      await yieldIfLong();
       const solid = [...osm.buildings, ...raceStands].map((b) => b.p).filter((p) => p.some((_, i) => i % 2 === 0 && trackDist(p[i], p[i + 1]) < 120));
       solid.push(...(osm.areas.water ?? []).filter((a) => extent(a) <= SEA_FROM));
       // what stands in each 20 m square, so a spot is checked against its neighbours only
@@ -3183,6 +3233,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         for (let a = sq(Math.min(...xs)); a <= sq(Math.max(...xs)); a++) for (let b = sq(Math.min(...ys)); b <= sq(Math.max(...ys)); b++) cellOf(a, b).solid.push(p);
       }
       for (const t of trees) if (t.d < 80) for (const a of new Set([sq(t.x - 2.5), sq(t.x + 2.5)])) for (const b of new Set([sq(t.y - 2.5), sq(t.y + 2.5)])) cellOf(a, b).trees.push(t);
+      await yieldIfLong();
       const placed = taken;
       const free = (x: number, y: number) => {
         const [i, d2] = nearestIndex(x, y, 60);
@@ -3244,8 +3295,10 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
       const stand = (s: Site, turnTo = 0) => siteMatrix(s, groundAt(s.x, s.y), turnTo, way(s.i));
       const outsideOf = (c: (typeof track.corners)[number]) => sides.findIndex((x) => x.sign === (c.direction === "left" ? -1 : 1)) as 0 | 1;
       const both = (n: 0 | 1): (0 | 1)[] => [n, n ? 0 : 1];
+      await yieldIfLong();
       // the bridges over the track and the tower, where the map has them
       for (const [k, c] of crossings.entries()) {
+        await yieldIfLong();
         const [dx, dy] = [c.b[0] - c.a[0], c.b[1] - c.a[1]];
         const span = Math.hypot(dx, dy);
         // the point of the lap it stands over
@@ -3266,6 +3319,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         put(spaTower(), [new THREE.Matrix4().makeRotationY(Math.atan2(tower.face[0], -tower.face[1])).setPosition(tower.x, groundAt(tower.x, tower.y) - 0.3, -tower.y)]);
         placed.push([tower.x, tower.y, 14]);
       }
+      await yieldIfLong();
       // big screens across the road from the grandstands
       const screens: Site[] = [];
       const watched = riviera
@@ -3274,14 +3328,17 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
             const [i] = nearestIndex(p.x, -p.z, 90);
             return i < 0 ? [] : [{ mid: i, across: (p.x - cl[i][0]) * sides[0].nx[i] + (-p.z - cl[i][1]) * sides[0].ny[i] > 0 ? sides[1].sign : sides[0].sign }];
           });
+      await yieldIfLong();
       for (const { mid, across } of watched) {
         if (screens.some((q) => lapGap(q.i, mid) < (riviera ? 60 : 160))) continue;
         const s = freeSite(road, mid, [sides.findIndex((x) => x.sign === across) as 0 | 1], 9, 2.4, 24);
         if (s) screens.push(s), placed.push([s.x, s.y, 6]);
       }
       put(bigScreen(), screens.map((s) => stand(s, 0.45)));
+      await yieldIfLong();
       // the cranes, by the corners
       const cranes: Site[] = [];
+      await yieldIfLong();
       for (const c of track.corners) {
         if (cranes.some((q) => lapGap(q.i, c.apexIndex) < 70)) continue;
         // (past the corner's own advertising board)
@@ -3289,6 +3346,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         if (s) cranes.push(s), placed.push([s.x, s.y, 8]);
       }
       put(riviera ? mobileCrane() : telehandler(), cranes.map((s) => stand(s)));
+      await yieldIfLong();
       // a camera on scaffolding at every third corner (a permanent circuit has its own, with its marshal posts)
       let cameras = 0;
       track.corners.forEach((c, k) => {
@@ -3298,6 +3356,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         cameras++;
         cameraTower(s.x, s.y, s.nx, s.ny, k, 4.5);
       });
+      await yieldIfLong();
       // marshals behind the barrier before every corner, one with the flag, and the light panel on the fence
       const panels: THREE.Matrix4[] = [];
       let posts = -100;
@@ -3328,6 +3387,7 @@ export async function buildCircuitWorld(track: GameTrack, ground: CircuitGround 
         group.add(near);
       });
       put(lightPanel(), panels);
+      await yieldIfLong();
       // the squares: marquees in rows, and people about
       const tents: THREE.Matrix4[] = [];
       const strollers: Spectator[] = [];

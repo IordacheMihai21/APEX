@@ -14,11 +14,13 @@ beforeEach(() => {
 
 describe("share your day", () => {
   it("lists every game of the daily set, then the link", () => {
-    const text = dayShareText("https://lapdle.com/?ref=share-day", "2026-10-29");
+    // the set changes over time: ask for the same day's
+    const day = "2026-10-29";
+    const text = dayShareText("https://lapdle.com/?ref=share-day", day);
     const lines = text.split("\n");
     expect(lines[0]).toMatch(/^Lapdle #\d+: 0\/\d+ dailies$/);
-    expect(lines).toHaveLength(dailySet("2026-10-29").length + 2);
-    for (const g of dailySet("2026-10-29")) expect(text).toContain(`⬜ ${g.name}`);
+    expect(lines).toHaveLength(dailySet(day).length + 2);
+    for (const g of dailySet(day)) expect(text).toContain(`⬜ ${g.name}`);
     expect(lines.at(-1)).toBe("https://lapdle.com/?ref=share-day");
   });
 
