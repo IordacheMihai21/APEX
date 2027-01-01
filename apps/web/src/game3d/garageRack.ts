@@ -13,7 +13,7 @@ export type RackItem =
   | { kind: "car"; look: CarLook }
   | { kind: "wheel"; parts: CarParts }
   /** a pack's piece, drawn beforehand (dev/bake-garage.html): 480 x 300 */
-  | { kind: "picture"; src: string }
+  | { kind: "picture"; src: string; at: "frontWing" | "rearWing" }
   | { kind: "part"; part: "frontWing" | "rearWing" | "halo" | "cover" | "extra"; style: string };
 /** where the buttons are now (px on the canvas): the strip, the ledge's height on it, where the dark behind the names starts, and the first button and its width */
 export interface RackPlace {

@@ -462,6 +462,10 @@ export function buildGarage(canvas: HTMLCanvasElement, on: { spot(s: Spot | Room
     on.ready(false);
     levelTo = 0;
     const next = buildCarF1(full ? "full" : "lite", { ...l, tyreBand: SOFT_RED });
+    next.setPrepare(async (o) => {
+      if (built === next) await renderer.compileAsync(o, camera, scene);
+      renderer.shadowMap.needsUpdate = true;
+    });
     next.setMarks();
     next.setNumber(number);
     void next.ready.then(async () => {
@@ -833,10 +837,13 @@ export function buildGarage(canvas: HTMLCanvasElement, on: { spot(s: Spot | Room
         if (hub) to.copy(hub.matrixWorld);
         // (the sample's outer face looks to -x)
         if (side > 0) to.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+      } else if (item.kind === "picture") {
+        const front = item.at === "frontWing";
+        to.compose(v.set(0, front ? 0.35 : 0.75, front ? axles[0] - 0.7 : axles[1] + 0.35), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, at.az, 0)), w.setScalar(1));
       } else to.copy(built.car.matrixWorld);
       if (item.kind === "car") splash.set(0, 0.4, axles[0] - 0.8);
       wet = item.kind === "paint";
-      rack.fly(i, to, { roll: item.kind === "wheel", shrink: wet }, () => {
+      rack.fly(i, to, { roll: item.kind === "wheel", shrink: wet || item.kind === "picture" }, () => {
         const next = arriving;
         arriving = null;
         if (item.kind === "wheel") twirl = still ? 0 : 1;

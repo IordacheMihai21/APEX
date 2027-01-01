@@ -8,7 +8,7 @@
  */
 import { fetchBoard, fetchRecentBoards, myNickname } from "../online";
 import { dateKey } from "../modes/schedule";
-import { carLocked, keepCar } from "../shop";
+import { type PackId, carLocked, keepCar, locked, wanted } from "../shop";
 import { type EngineKind, ENGINES } from "./engines";
 
 export interface Garage {
@@ -41,6 +41,9 @@ export interface Garage {
 /** the cars on offer: the 2026 car (with its parts), the 1988 turbo car, the 1992 active-suspension car, the 2004 V10 car, the 2009 car, the 2020 car and the 2023 car */
 export const CAR_MODELS = ["2026", "1988", "1992", "2004", "2009", "2020", "2023"] as const;
 export type CarModel = (typeof CAR_MODELS)[number];
+/** the cars whose nose, rear wing and rims go on any other (pieceSwap.ts), in the parts by their year */
+export const PIECE_YEARS = ["1988", "1992", "2004", "2009", "2020", "2023"] as const;
+export type PieceYear = (typeof PIECE_YEARS)[number];
 
 /** the parts with a colour of their own: the line along the side (2026), the wings (2026), the halo (2026), the driver's helmet and its visor */
 export const AREAS = ["accent", "wings", "halo", "helmet", "visor"] as const;
@@ -67,12 +70,13 @@ export interface CarParts {
   halo: boolean;
   /** rim size in inches: 18 since 2022, 13 before */
   wheels: 13 | 18;
-  frontWing: (typeof FRONT_WINGS)[number];
-  rearWing: (typeof REAR_WINGS)[number];
+  /** "2026": the car's own, whichever car; a year: that car's nose and wing */
+  frontWing: (typeof FRONT_WINGS)[number] | PieceYear;
+  rearWing: (typeof REAR_WINGS)[number] | PieceYear;
   cover: (typeof COVERS)[number];
   extra: (typeof EXTRAS)[number];
   tyre: (typeof TYRES)[number];
-  rim: (typeof RIMS)[number];
+  rim: (typeof RIMS)[number] | PieceYear;
   /** none: as the car came (the 2026 car a band, the old ones lettering) */
   sidewall?: (typeof SIDEWALLS)[number];
   /** the sidewall marking's colour (none: the soft's red, the old cars' off-white) */
@@ -94,12 +98,12 @@ export function validParts(p: unknown): CarParts {
   return filled({
     halo: o.halo !== false,
     wheels: o.wheels === 13 ? 13 : 18,
-    frontWing: oneOf(FRONT_WINGS, o.frontWing) ?? "2026",
-    rearWing: oneOf(REAR_WINGS, o.rearWing) ?? "2026",
+    frontWing: oneOf([...FRONT_WINGS, ...PIECE_YEARS], o.frontWing) ?? "2026",
+    rearWing: oneOf([...REAR_WINGS, ...PIECE_YEARS], o.rearWing) ?? "2026",
     cover: oneOf(COVERS, o.cover) ?? "own",
     extra: oneOf(EXTRAS, o.extra) ?? "none",
     tyre: oneOf(TYRES, o.tyre) ?? "slick",
-    rim: oneOf(RIMS, o.rim) ?? "own",
+    rim: oneOf([...RIMS, ...PIECE_YEARS], o.rim) ?? "own",
     sidewall: oneOf(SIDEWALLS, o.sidewall),
     band: hex(o.band),
     rimColour: hex(o.rimColour),
@@ -192,13 +196,66 @@ export const DEFAULT_GARAGE: Garage = { paint: PAINTS[0], paint2: PAINTS2[0], co
 /** The player's garage. A car they don't own (shop.ts) comes back as the 2026 car, here for every game at once. */
 export function loadGarage(): Garage {
   const g = savedGarage();
-  if (!carLocked(g.model)) return g;
-  keepCar(g.model);
-  return { ...g, model: "2026" };
+  if (carLocked(g.model)) {
+    keepCar(g.model);
+    g.model = "2026";
+  }
+  return { ...g, parts: withoutPieces(g.parts, piecesDue(g)) };
 }
+/** the car they were trying when they went to sign in */
+export const wantedGarage = () => {
+  const g = wanted();
+  return g && typeof g === "object" ? checked(g) : null;
+};
 function savedGarage(): Garage {
   try {
-    const g = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Garage> | null;
+    return checked(JSON.parse(localStorage.getItem(KEY) ?? "null"));
+  } catch {
+    return checked(null);
+  }
+}
+
+// ---- trying: anything goes on the car in the garage, and only what is theirs is saved or raced
+/** the parts that come in a pack, and what each is called there */
+const PIECES = { frontWing: "nose", rearWing: "rearWing", rim: "rims" } as const;
+type PieceKey = keyof typeof PIECES;
+/** something on the car that isn't theirs, and the pack it comes in */
+export interface Due {
+  what: "car" | "livery" | PieceKey;
+  pack: PackId;
+}
+const piecesDue = (g: Garage): Due[] =>
+  (Object.keys(PIECES) as PieceKey[]).flatMap((what) => {
+    const year = PIECE_YEARS.find((y) => y === g.parts[what]);
+    // (a car's own pieces are part of it)
+    return year && year !== g.model && locked(`${PIECES[what]}:${year}`) ? [{ what, pack: year }] : [];
+  });
+const withoutPieces = (p: CarParts, due: Due[], back: CarParts = DEFAULT_PARTS): CarParts =>
+  ({ ...p, ...Object.fromEntries(due.flatMap(({ what }) => (what === "car" || what === "livery" ? [] : [[what, back[what]]]))) });
+/** What on this car is still to be bought. `livery`: it wears a Christmas one that isn't theirs (ui/Garage3D.tsx knows). */
+export const dueOn = (g: Garage, livery: boolean): Due[] => [
+  ...(carLocked(g.model) ? [{ what: "car", pack: g.model as PackId } as const] : []),
+  ...(livery ? [{ what: "livery", pack: "christmas" } as const] : []),
+  ...piecesDue(g),
+];
+/** The car without what is still to be bought: that goes back to what they had before, the rest stays as they made it. */
+export function theirs(g: Garage, due: Due[]): Garage {
+  if (!due.length) return g;
+  const had = loadGarage();
+  const { paint, paint2, paint3, pattern, ink, finish, colours, model } = had;
+  const car = due.some((d) => d.what === "car");
+  const back: Garage = {
+    ...g,
+    ...(car || due.some((d) => d.what === "livery") ? { paint, paint2, paint3, pattern, ink, finish, colours } : {}),
+    ...(car ? { model } : {}),
+  };
+  // (on their own car again, the other one's pieces are due too)
+  return { ...back, parts: withoutPieces(back.parts, piecesDue(back), had.parts) };
+}
+
+function checked(x: unknown): Garage {
+  try {
+    const g = x as Partial<Garage> | null;
     if (!g) return { ...DEFAULT_GARAGE, parts: { ...DEFAULT_PARTS }, colours: {} };
     return {
       paint: hex(g.paint) ?? DEFAULT_GARAGE.paint,

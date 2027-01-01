@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { CarParts } from "./garage";
+import type { CarParts, PieceYear } from "./garage";
 
 /**
  * The rims the garage can fit instead of a car's own, about the wheel's hub (the axle along x): our own geometry, after
@@ -7,7 +7,7 @@ import type { CarParts } from "./garage";
  * spokes of the 1980s and 90s; "ten": the thin forged pairs of the 2010s; "fan": the bladed cooling discs of the early
  * 1980s; "cover": the closed disc of 2009 and of 2022 on. The dated wheels go with the cars as they left the factory.
  */
-export type RimStyle = Exclude<CarParts["rim"], "own"> | "e1988" | "e1992" | "e2004" | "e2009" | "e2020" | "e2023" | "e2026";
+export type RimStyle = Exclude<CarParts["rim"], "own" | PieceYear> | "e1988" | "e1992" | "e2004" | "e2009" | "e2020" | "e2023" | "e2026";
 
 export interface RimGeometry {
   /** what wears the rim's colour */

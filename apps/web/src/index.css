@@ -2957,6 +2957,8 @@ canvas {
 .gar-offer {
   width: 100%;
   max-width: 760px;
+  max-height: 54vh;
+  overflow-y: auto;
   padding-left: 14px;
   font-size: 15px;
   line-height: 1.45;
@@ -2976,6 +2978,27 @@ canvas {
   flex-wrap: wrap;
   gap: 8px;
   margin: 12px 0 8px;
+}
+/* what is on the car, and what of it is still to be bought */
+.gar-bill {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 0 24px;
+  margin: 8px 0 6px;
+}
+.gar-bill li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(242, 242, 238, 0.12);
+}
+.gar-bill b {
+  margin-left: auto;
+  font-weight: 600;
+}
+.gar-bill [data-due="true"] {
+  color: var(--color-paint);
 }
 /* what a pack holds: a picture over each name */
 .gar-pack {
@@ -3125,6 +3148,12 @@ canvas {
   }
   .gar-dock {
     background: linear-gradient(180deg, transparent, rgba(8, 9, 11, 0.94) 44px);
+  }
+  /* (no room beside the others) */
+  .gar-due {
+    position: absolute;
+    top: 70px;
+    right: 16px;
   }
   .gar-tab {
     padding: 0 8px;

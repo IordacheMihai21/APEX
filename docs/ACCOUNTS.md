@@ -36,7 +36,13 @@ npm run dev -w @apex/web -- --mode accounts --port 5175
 
 Built with `VITE_SHOP=on` as well as accounts; without it every car is free. What each pack
 holds: `apps/web/src/shop.ts`. What each account owns: `public.entitlements`, read through
-`my_items()`. `loadGarage()` swaps a car that isn't owned for the 2026 car, for every game.
+`my_items()`. `loadGarage()` swaps a car that isn't owned for the 2026 car, and takes off pieces
+that aren't, for every game.
+
+In the garage anything can be tried. `dueOn()` (`game3d/garage.ts`) lists what on the car isn't
+theirs, `CarBill` shows it with its packs, and `theirs()` is the car without it: the one saved.
+How a nose or a rear wing is cut from one car and fitted to another: `game3d/pieceSwap.ts`, seen
+at `/dev/noses.html?car=2026&nose=1992&wing=2009`.
 
 To try it: the server above, and `--mode shop --port 5177`. Any new email owns nothing;
 `pack@lapdle.test` has the 2023 pack; `demo@lapdle.test` played before the shop and keeps

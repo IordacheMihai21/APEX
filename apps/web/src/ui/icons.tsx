@@ -3,6 +3,7 @@ import {
   ArrowBendUpRight,
   Camera,
   Eyedropper,
+  Check as PhCheck,
   Lock as PhLock,
   ArrowCounterClockwise,
   ArrowDown,
@@ -69,6 +70,7 @@ export const Person = make(UserCircle);
 export const Photo = make(Camera);
 export const OwnColour = make(Eyedropper);
 export const Locked = make(PhLock);
+export const Check = make(PhCheck);
 export const Rain = make(CloudRain);
 export const SoundOn = make(SpeakerHigh);
 export const SoundOff = make(SpeakerSlash);

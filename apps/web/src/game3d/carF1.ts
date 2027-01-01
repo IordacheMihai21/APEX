@@ -23,7 +23,8 @@ import { buildExtras, buildFrontWing, buildRearWing, type Built } from "./carPar
 import { buildCockpit, cockpitParts, cutOldWheel, wordmarkTexture, type DashData } from "./cockpit";
 import { lowPoly } from "./lowPoly";
 import { yieldIfLong } from "./quiet";
-import { DARK_MARKS, type CarModel, type CarParts, type Finish, type Garage } from "./garage";
+import { DARK_MARKS, DEFAULT_PARTS, PIECE_YEARS, type CarModel, type CarParts, type Finish, type Garage, type PieceYear } from "./garage";
+import { swapNose, swapRearWing } from "./pieceSwap";
 import { type RimGeometry, type RimStyle, buildRim } from "./wheelParts";
 
 /**
@@ -117,7 +118,13 @@ export const FINISH: Record<Finish, [number, number, number, number]> = {
 };
 export const DEFAULT_LOOK: Required<Pick<CarLook, "paint" | "paint2" | "accent" | "tyreBand">> = { paint: "#ff6a13", paint2: "#141518", accent: "#f2f2ee", tyreBand: SOFT_RED };
 
-export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFAULT_LOOK) {
+/** the colour a car's bodywork has where another's nose meets it */
+const jointOf = (l: CarLook) => (l.model === "1992" ? l.paint2 : l.model === "2023" ? (l.paint3 ?? l.paint) : l.paint) ?? DEFAULT_LOOK.paint;
+
+/** What the scenes do with a car. (Written out: a car with another's nose is built from two of these.) */
+export interface CarF1 extends ReturnType<typeof makeCarF1> {}
+export const buildCarF1 = (detail: CarDetail = carDetail(), look: CarLook = DEFAULT_LOOK): CarF1 => makeCarF1(detail, look);
+function makeCarF1(detail: CarDetail, look: CarLook) {
   const car = new THREE.Group();
   const wheels: THREE.Object3D[] = [];
   /** the front wheels, which also steer */
@@ -346,6 +353,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
   /** the model's own swappable parts (by node name: halo, front-wing, rear-wing, rear-flap) and the wings fitted instead */
   const partNodes = new Map<string, THREE.Object3D>();
   const swaps = new THREE.Group();
+  swaps.userData.fitted = true;
   const fitted: Record<"front" | "rear", Built | null> = { front: null, rear: null };
   let parts: CarParts | undefined = look.parts;
   let partsKey = "";
@@ -354,7 +362,9 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
   // the fitted wings' paints: the same colours as the body's (repainting the body repaints them)
   const wingMat = new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
   const sideMat = new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
-  for (const m of [wingMat, sideMat]) {
+  /** the bodywork's colour over bare carbon on another car's nose */
+  const tipMat = new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
+  for (const m of [wingMat, sideMat, tipMat]) {
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uGloss: uniforms.uGloss, uDeep: uniforms.uDeep, uFlip: uniforms.uFlip, uAround: uniforms.uAround, uAroundOn: uniforms.uAroundOn });
       sh.fragmentShader = sh.fragmentShader
@@ -627,6 +637,7 @@ export function buildCarF1(detail: CarDetail = carDetail(), look: CarLook = DEFA
     loaded = true;
     applyParts();
     applyFinish();
+    await fitPieces();
   });
 
   /** the rubber, with the compound's band and the maker's name on its sidewalls */
@@ -765,8 +776,9 @@ return cut;
     }
   };
 /** a car's own wheels are ours too, of its year: the models' are dark plates with nothing behind */
-  const rimOf = (p?: CarParts): RimStyle => ((p?.rim ?? "own") === "own" ? `e${look.model ?? "2026"}` : p!.rim) as RimStyle;
-  const rimColourOf = (p?: CarParts) => p?.rimColour ?? ((p?.rim ?? "own") === "own" ? OWN_RIMS[look.model ?? "2026"] : "#3a3e45");
+  const rimYear = (p?: CarParts): CarModel | undefined => ((p?.rim ?? "own") === "own" ? (look.model ?? "2026") : PIECE_YEARS.find((y) => y === p!.rim));
+  const rimOf = (p?: CarParts) => (rimYear(p) ? `e${rimYear(p)}` : p!.rim) as RimStyle;
+  const rimColourOf = (p?: CarParts) => p?.rimColour ?? (rimYear(p) ? OWN_RIMS[rimYear(p)!] : "#3a3e45");
   const sideOf = (p?: CarParts) => ["band", "arcs", "letters", "wall", "plain"].indexOf(p?.sidewall ?? (!era || look.model === "2023" ? "arcs" : "letters"));
   const treadOf = (p?: CarParts) => ["slick", "grooved", "inter", "wet"].indexOf(p?.tyre ?? "slick");
   /** where a tyre starts, as a share of its radius: 18-inch wheels since 2022, 13-inch ones before */
@@ -826,10 +838,89 @@ return cut;
     }
   };
 
+  // ---- another car's nose or rear wing on this one: that car is loaded too, never drawn whole, for its piece and its paint
+  const yearOf = (style?: string): PieceYear | null => PIECE_YEARS.find((y) => y === style && y !== look.model) ?? null;
+  let now: CarLook = look;
+  let pieces: { end: "front" | "rear"; year: PieceYear; donor: CarF1; group: THREE.Group }[] = [];
+  /** this car's own shapes, before they were cut to take the pieces */
+  const whole = new Map<THREE.Mesh, THREE.BufferGeometry>();
+  let piecesKey = "";
+  let fit: Promise<void> = Promise.resolve();
+  /** compiles what is about to go on, so the picture doesn't stop for it */
+  let prepare: ((o: THREE.Object3D) => Promise<unknown>) | null = null;
+  const pieceLook = (year: PieceYear, end: "front" | "rear"): CarLook => {
+    const l: CarLook = { ...now, model: year, parts: DEFAULT_PARTS, paint3: undefined };
+    if (end === "rear") return l;
+    const joint = jointOf({ ...now, model: look.model });
+    const other = (joint === now.paint2 ? now.paint : now.paint2) ?? joint;
+    // (the 1992 car's nose is in its second colour)
+    return { ...l, paint: year === "1992" ? other : joint, paint2: year === "1992" ? joint : other };
+  };
+  const dropPieces = () => {
+    for (const { group, donor } of pieces) {
+      swaps.remove(group);
+      group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+      donor.dispose();
+    }
+    pieces = [];
+    for (const [mesh, g] of whole) {
+      mesh.geometry.dispose();
+      mesh.geometry = g;
+    }
+    whole.clear();
+  };
+  const fitPieces = (): Promise<void> => {
+    const want = ([["front", yearOf(parts?.frontWing)], ["rear", yearOf(parts?.rearWing)]] as const).flatMap(([end, year]) => (year ? [{ end, year }] : []));
+    const key = want.map((w) => w.end + w.year).join("|");
+    if (key === piecesKey) return fit;
+    piecesKey = key;
+    return (fit = (async () => {
+      const next = want.map((w) => ({ ...w, donor: buildCarF1(detail, pieceLook(w.year, w.end)) }));
+      const there = await Promise.all(next.map((n) => n.donor.ready)).then(() => true, () => false);
+      if (!there || disposed || key !== piecesKey) {
+        for (const n of next) n.donor.dispose();
+        // (offline: picking it again tries again)
+        if (!there && key === piecesKey) piecesKey = "missing";
+        return;
+      }
+      // the cuts are made with the car at rest
+      sprung.rotation.set(0, 0, 0);
+      sprung.position.y = SPRUNG_PIVOT;
+      dropPieces();
+      const model = look.model ?? "2026";
+      const was = (mesh: THREE.Mesh, g: THREE.BufferGeometry) => {
+        if (whole.has(mesh)) g.dispose();
+        else whole.set(mesh, g);
+      };
+      tipMat.color.set(jointOf({ ...now, model }));
+      for (const n of next) {
+        const group = n.end === "front" ? swapNose(car, model, n.donor.car, n.year, tipMat, was) : swapRearWing(car, model, n.donor.car, n.year, rimDark, was);
+        group.visible = false;
+        swaps.add(group);
+        pieces.push({ ...n, group });
+        for (const name of n.end === "front" ? ["front-wing"] : ["rear-wing", "rear-flap"]) {
+          const node = partNodes.get(name);
+          if (node) node.visible = false;
+        }
+        if (n.end === "rear") for (const l of endplateLights) l.visible = false;
+        n.donor.setGloss(uniforms.uGloss.value, uniforms.uDeep.value);
+        n.donor.setSurroundings(uniforms.uAround.value);
+      }
+      for (const { group } of pieces) {
+        group.visible = true;
+        await prepare?.(group).catch(() => {});
+      }
+      if (disposed || key !== piecesKey) return;
+      if (markMats) await placeMarks();
+      if (placedKey) await placeNumber();
+    })());
+  };
+
   /** fit the garage's parts: hide the model's own, build the others (only when something changed) */
   const applyParts = () => {
     if (!loaded) return;
     applyWheels();
+    void fitPieces();
     const p = parts;
     const key = p ? `${p.halo}|${p.frontWing}|${p.rearWing}|${p.cover}|${p.extra}` : "";
     if (key === partsKey) return;
@@ -846,7 +937,9 @@ return cut;
     if (halo) halo.visible = p?.halo !== false;
     for (const end of ["front", "rear"] as const) {
       const style = end === "front" ? (p?.frontWing ?? "2026") : (p?.rearWing ?? "2026");
-      const own = style === "2026";
+      // (another car's own piece takes its place once that car is in: fitPieces)
+      const own = style === "2026" || (!!yearOf(style) && !pieces.some((x) => x.end === end));
+      const built = style !== "2026" && !yearOf(style);
       for (const n of end === "front" ? ["front-wing"] : ["rear-wing", "rear-flap"]) {
         const node = partNodes.get(n);
         if (node) node.visible = own;
@@ -858,10 +951,10 @@ return cut;
         for (const g of old.geos) g.dispose();
         fitted[end] = null;
       }
-      if (own) continue;
-      const built = end === "front" ? buildFrontWing(style as Exclude<CarParts["frontWing"], "2026">, wingMat, sideMat, rimLook.steel, detail) : buildRearWing(style as Exclude<CarParts["rearWing"], "2026">, wingMat, sideMat, rimLook.steel, detail);
-      swaps.add(built.group);
-      fitted[end] = built;
+      if (!built) continue;
+      const wing = end === "front" ? buildFrontWing(style as Exclude<CarParts["frontWing"], "2026">, wingMat, sideMat, rimLook.steel, detail) : buildRearWing(style as Exclude<CarParts["rearWing"], "2026">, wingMat, sideMat, rimLook.steel, detail);
+      swaps.add(wing.group);
+      fitted[end] = wing;
     }
   };
 
@@ -870,6 +963,8 @@ return cut;
   /** the car again in other colours, for a scale model: about a tenth of the triangles, its bodywork painted as the real one's */
   const miniature = (l: CarLook): Sample => {
     if (!small) {
+      // (as it came, whatever pieces it has on)
+      const cut = [...whole].map(([m, g]) => [m, m.geometry, (m.geometry = g)] as const);
       const inv = new THREE.Matrix4().copy(car.matrixWorld).invert();
       const placeOf = (mesh: THREE.Mesh) => ({ mesh, place: inv.clone().multiply(mesh.matrixWorld) });
       car.updateMatrixWorld(true);
@@ -888,6 +983,7 @@ return cut;
         rest: lowPoly(rest.map(placeOf), 0.045),
         place: placedAs,
       };
+      for (const [m, g] of cut) m.geometry = g;
       for (const { g } of small.paint) geos.add(g);
       geos.add(small.rest);
     }
@@ -958,13 +1054,14 @@ return cut;
     const [metalness, roughness, clearcoat, clearcoatRoughness] = FINISH[finish];
     // (the body's is in its shader: a new coat spreads over it)
     uniforms.uFin.value.set(metalness, roughness, clearcoat, clearcoatRoughness);
-    for (const m of [wingMat, sideMat]) Object.assign(m, { metalness, roughness, clearcoat, clearcoatRoughness });
+    for (const m of [wingMat, sideMat, tipMat]) Object.assign(m, { metalness, roughness, clearcoat, clearcoatRoughness });
     uniforms.uFlip.value = finish === "flip" ? 1 : 0;
   };
   wingMat.color.copy(uniforms.uWing.value);
   sideMat.color.copy(uniforms.uPaint.value);
   mats.add(wingMat);
   mats.add(sideMat);
+  mats.add(tipMat);
   disposables.push({
     dispose() {
       for (const b of [...Object.values(fitted), extras, ...rims]) for (const g of b?.geos ?? []) g.dispose();
@@ -1021,6 +1118,28 @@ return cut;
     // (on a team scheme the name lies across several colours: garage.ts knows which ink reads on them)
     const scheme = uniforms.uPattern.value > 9 ? uniforms.uPattern.value : 0;
     markMats?.forEach((m, i) => m.color.set(scheme && i % 4 !== 2 ? (DARK_MARKS.includes(scheme) ? "#101114" : "#f4f4f0") : inkOf([uniforms.uPaint, uniforms.uPaint2, uniforms.uCarbon, uniforms.uPaint3][i % 4].value) ? "#101114" : "#f4f4f0"));
+  };
+
+  let markDecals: THREE.Mesh[] = [];
+  const placeMarks = async () => {
+    for (const d of markDecals) {
+      d.removeFromParent();
+      d.geometry.dispose();
+    }
+    markDecals = [];
+    const on = markMats!;
+    const key = piecesKey;
+    // (another car's rear wing wears the name where it does on that car)
+    const rear = pieces.find((p) => p.end === "rear")?.year;
+    const spots = MARKS[look.model ?? "2026"];
+    for (const sp of rear ? [...spots.filter((s) => s.from[2] !== 4), ...MARKS[rear].filter((s) => s.from[2] === 4)] : spots) {
+      await yieldIfLong(false);
+      if (disposed || key !== piecesKey) return;
+      markDecals.push(...stamp([sp], (hit, spot) => {
+        const { name } = hit.material as THREE.Material;
+        return on[(name === "carbon" ? 2 : spot.third ? 3 : name === "paint2" || spot.second ? 1 : 0) + (spot.dir[2] < -0.9 ? 4 : 0)];
+      }));
+    }
   };
 
   // ---- the race number: on the nose (read from in front) and on both sides of the engine cover, as the rules want it
@@ -1127,7 +1246,7 @@ return cut;
     const out: THREE.Mesh[] = [];
     car.updateMatrixWorld(true);
     const ray = new THREE.Raycaster();
-    const targets = [...[...bodyMeshes, ...placedMeshes].map((b) => b.mesh), ...carbonMeshes];
+    const targets = [...[...bodyMeshes, ...placedMeshes].map((b) => b.mesh), ...carbonMeshes, ...pieces.flatMap((p) => p.group.children)];
     for (const sp of spots) {
       const o = car.localToWorld(new THREE.Vector3(...sp.from));
       const d = new THREE.Vector3(...sp.dir).transformDirection(car.matrixWorld);
@@ -1181,11 +1300,13 @@ return cut;
     setGloss(gloss: number, deep: number) {
       uniforms.uGloss.value = gloss;
       uniforms.uDeep.value = deep;
+      for (const p of pieces) p.donor.setGloss(gloss, deep);
     },
     /** the scene round the car, for the lacquer to mirror (null: only the sky's light) */
     setSurroundings(t: THREE.CubeTexture | null) {
       uniforms.uAround.value = t;
       uniforms.uAroundOn.value = t ? 1 : 0;
+      for (const p of pieces) p.donor.setSurroundings(t);
     },
     /** the picture in the mirrors (looking back from behind the car; null: the plain glass) */
     setMirror(t: THREE.Texture | null) {
@@ -1211,16 +1332,9 @@ return cut;
           mats.add(m);
           return m;
         };
-        const on = (markMats = [mat(), mat(), mat(), mat(), mat(true), mat(true), mat(true), mat(true)]); // on the paint, the second colour, bare carbon, the third; then the same for the wings
+        markMats = [mat(), mat(), mat(), mat(), mat(true), mat(true), mat(true), mat(true)]; // on the paint, the second colour, bare carbon, the third; then the same for the wings
         inkMarks();
-        for (const sp of MARKS[look.model ?? "2026"]) {
-          await yieldIfLong(false);
-          if (disposed) return;
-          stamp([sp], (hit, spot) => {
-            const { name } = hit.material as THREE.Material;
-            return on[(name === "carbon" ? 2 : spot.third ? 3 : name === "paint2" || spot.second ? 1 : 0) + (spot.dir[2] < -0.9 ? 4 : 0)];
-          });
-        }
+        await placeMarks();
       });
     },
     /** the race number on the car (null: none); drawn once the model is in, when this resolves */
@@ -1295,6 +1409,10 @@ return cut;
       parts = p;
       applyParts();
     },
+    /** how the renderer gets a piece ready before it is seen (none: the first picture waits for it) */
+    setPrepare(f: (o: THREE.Object3D) => Promise<unknown>) {
+      prepare = f;
+    },
     miniature,
     wheelSample,
     partSample,
@@ -1306,13 +1424,16 @@ return cut;
       u.uWasFin.value.copy(u.uFin.value);
       u.uWasFlip.value = u.uFlip.value;
       u.uWave.value.set(-x, y, waveMid - z, 0);
+      for (const p of pieces) p.donor.startWave(x, y, z);
     },
     /** how far the new coat has spread (m) */
     wave(radius: number) {
       uniforms.uWave.value.w = radius;
+      for (const p of pieces) p.donor.wave(radius);
     },
     /** repaint the car */
     setLook(next: CarLook) {
+      now = { ...now, ...next };
       if (next.paint) uniforms.uPaint.value.set(next.paint);
       if (next.paint2) uniforms.uPaint2.value.set(next.paint2);
       if (next.wings ?? next.paint2) wingMat.color.copy(uniforms.uWing.value.set(next.wings ?? next.paint2!));
@@ -1335,6 +1456,8 @@ return cut;
         applyParts();
       }
       if (next.accent) uniforms.uAccent.value.set(next.accent);
+      for (const p of pieces) p.donor.setLook({ ...pieceLook(p.year, p.end), parts: undefined });
+      tipMat.color.set(jointOf({ ...now, model: look.model }));
       if (next.tyreBand && !era) {
         ownBand = next.tyreBand;
         tyreBand.value.set(parts?.band ?? ownBand);
@@ -1355,6 +1478,7 @@ return cut;
     },
     dispose() {
       disposed = true;
+      dropPieces();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
       rearGlowTexture?.dispose();

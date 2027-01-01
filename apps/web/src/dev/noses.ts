@@ -1,13 +1,13 @@
 /**
- * Dev page (dev/noses.html): a garage car with another's nose and front wing (noseSwap.ts).
- * ?car=1992&nose=2023 &paint=hex&paint2=hex (no #). window.view(name) sets a view.
+ * Dev page (dev/noses.html): a garage car with another's nose and front wing, or rear wing (pieceSwap.ts).
+ * ?car=1992&nose=2023&wing=2009&detail=lite &paint=hex&paint2=hex (no #). window.view(name) sets a view.
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SOFT_RED, buildCarF1 } from "../game3d/carF1";
 import { type CarModel, DEFAULT_PARTS } from "../game3d/garage";
-import { swapNose } from "./noseSwap";
+import { swapNose, swapRearWing } from "../game3d/pieceSwap";
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: true });
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -34,7 +34,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 const q = new URLSearchParams(location.search);
 const hex = (k: string, d: string) => (/^[0-9a-f]{6}$/i.test(q.get(k) ?? "") ? `#${q.get(k)}` : d);
 const PAINT = hex("paint", "#ff6a13"), PAINT2 = hex("paint2", "#1b2f6b");
-const build = (model: CarModel, paint = PAINT) => buildCarF1("full", { paint, paint2: PAINT2, accent: "#f2f2ee", tyreBand: SOFT_RED, parts: DEFAULT_PARTS, model });
+const build = (model: CarModel, paint = PAINT) => buildCarF1(q.get("detail") === "lite" ? "lite" : "full", { paint, paint2: PAINT2, accent: "#f2f2ee", tyreBand: SOFT_RED, parts: DEFAULT_PARTS, model });
 const car = (q.get("car") ?? "1992") as CarModel;
 const nose = q.get("nose") as CarModel | null;
 const built = build(car);
@@ -42,8 +42,14 @@ scene.add(built.car);
 // the nose takes the colour the bodywork has where they meet: the 1992 car's front is in the second colour
 const joint = car === "1992" ? PAINT2 : PAINT;
 const donor = nose && nose !== car ? build(nose, joint) : null;
-void Promise.all([built.ready, donor?.ready]).then(() => {
-  if (donor && nose) swapNose(built.car, car, donor.car, nose, joint);
+const wing = q.get("wing") as Exclude<CarModel, "2026"> | null;
+const rear = wing && wing !== car ? build(wing) : null;
+void Promise.all([built.ready, donor?.ready, rear?.ready]).then(() => {
+  const t = performance.now();
+  if (rear && wing && car === "2026") for (const n of ["rear-wing", "rear-flap"]) built.car.getObjectByName(n)?.removeFromParent();
+  if (rear && wing) swapRearWing(built.car, car, rear.car, wing, new THREE.MeshStandardMaterial({ color: "#2a2d32" }), () => {});
+  if (donor && nose) swapNose(built.car, car, donor.car, nose, new THREE.MeshPhysicalMaterial({ color: joint, roughness: 0.32, clearcoat: 1, side: THREE.DoubleSide }), () => {});
+  Object.assign(window, { swapMs: Math.round(performance.now() - t) });
   (window as unknown as { carReady: boolean }).carReady = true;
 });
 (document.getElementById("stats") as HTMLElement).textContent = donor ? `${car} with the ${nose} nose` : car;
@@ -53,6 +59,7 @@ const VIEWS: Record<string, [number[], number[], number]> = {
   side: [[11, 0.7, -0.3], [0, 0.45, -0.3], 27],
   top: [[0, 12, -0.31], [0, 0, -0.3], 27],
   angle: [[4.2, 1.7, -6.4], [0, 0.4, -0.9], 28],
+  rear: [[3.4, 1.5, 6.2], [0, 0.45, 0.8], 27],
   seam: [[1.9, 1.25, -3.6], [0, 0.42, -2.0], 34],
 };
 const view = (n: string) => {

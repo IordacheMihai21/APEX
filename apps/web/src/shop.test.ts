@@ -48,6 +48,21 @@ describe("the garage's locks", () => {
     expect((await browser("on", { "apex.session": "{}", "apex.garage": car("1992") })).loadGarage().model).toBe("1992");
   });
 
+  it("let anything be tried, and keep only what is theirs", async () => {
+    const b = await browser("on", { "apex.session": "{}", "apex.items": ["nose:2023"], "apex.garage": car("2026") });
+    const mine = b.loadGarage();
+    const tried = { ...mine, model: "1992" as const, paint: "#ffffff", number: 7, parts: { ...mine.parts, frontWing: "2023" as const, rearWing: "1988" as const, rim: "1992" as const, tyre: "wet" as const } };
+    const due = b.dueOn(tried, false);
+    // (the 1992 car's own rims come with it)
+    expect(due).toEqual([{ what: "car", pack: "1992" }, { what: "rearWing", pack: "1988" }]);
+    expect(b.theirs(tried, due)).toMatchObject({ model: "2026", paint: "#1e5bc6", number: 7, parts: { frontWing: "2023", rearWing: "2026", rim: "own", tyre: "wet" } });
+    // whatever was saved, no game gets a piece that isn't theirs
+    b.saveGarage({ ...tried, model: "2026" });
+    expect(b.loadGarage().parts).toMatchObject({ frontWing: "2023", rearWing: "2026", rim: "own", tyre: "wet" });
+    // and a Christmas livery goes back to the paint they had
+    expect(b.theirs({ ...mine, paint: "#0f5a36" }, b.dueOn(mine, true)).paint).toBe(b.loadGarage().paint);
+  });
+
   it("count whole packs only towards the price of the six cars", async () => {
     const price = async (items: string[]) => (await browser("on", { "apex.session": "{}", "apex.items": items })).allCars()?.price;
     expect(await price([])).toBe(19.99);

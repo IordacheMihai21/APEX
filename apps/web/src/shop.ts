@@ -48,12 +48,12 @@ export function saveItems(items: string[] | null) {
 }
 
 export const owns = (item: string) => SHOP_ON && !!mine()?.includes(item);
-/** Whether this car is still to be unlocked. Not while the player's list is unknown: their own car would be swapped out and saved over. */
-export function carLocked(m: CarModel): boolean {
-  if (!SHOP_ON || m === "2026") return false;
-  const list = mine();
-  return !!list && !list.includes(`car:${m}`);
+/** Whether this is still to be unlocked. Not while the player's list is unknown: their own car would be swapped out and saved over. */
+export function locked(item: string): boolean {
+  const list = SHOP_ON ? mine() : null;
+  return !!list && !list.includes(item);
 }
+export const carLocked = (m: CarModel) => m !== "2026" && locked(`car:${m}`);
 /** What all six cars cost this player, and whether that is all of them or the rest (null: one or none left to get). */
 export function allCars(): { price: number; rest: boolean } | null {
   const list = mine() ?? [];
@@ -71,19 +71,18 @@ export function keepCar(m: CarModel) {
   }
 }
 
-/** The pack to come back to after signing in (this tab only). */
-export function wantPack(p: PackId | null) {
+/** The car as it was being tried, to come back to after signing in (this tab only): garage.ts reads it. */
+export function want(look: object | null) {
   try {
-    if (p) sessionStorage.setItem(WANTED_KEY, p);
+    if (look) sessionStorage.setItem(WANTED_KEY, JSON.stringify(look));
     else sessionStorage.removeItem(WANTED_KEY);
   } catch {
     /* they find it again in the garage */
   }
 }
-export function wantedPack(): PackId | null {
+export function wanted(): unknown {
   try {
-    const p = sessionStorage.getItem(WANTED_KEY);
-    return SHOP_ON && p && p in PACKS ? (p as PackId) : null;
+    return SHOP_ON ? JSON.parse(sessionStorage.getItem(WANTED_KEY) ?? "null") : null;
   } catch {
     return null;
   }
