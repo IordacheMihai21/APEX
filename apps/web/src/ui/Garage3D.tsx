@@ -10,7 +10,7 @@ import { myNickname, syncGarageLook } from "../online";
 import { t } from "../i18n";
 import { CAR_PACKS, PACKS, type PackId, SHOP_ON, carLocked, locked, want } from "../shop";
 import { HOLIDAY_LIVERIES, holidaySeason, liveriesOwned } from "../game/holiday";
-import { CarBill, euro } from "./PackOffer";
+import { CarBill, PaidNote, euro, usePaid } from "./PackOffer";
 import { Wheel } from "./Wheel";
 import { canSharePicture } from "./ShareDay";
 import { ChevronLeft, Locked, Minus, OwnColour, Person, Photo, Plus, Undo } from "./icons";
@@ -101,6 +101,9 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
   // (a holiday livery already on the saved car was earned here, whatever the server knows of it)
   const [worn] = useState(() => HOLIDAY_LIVERIES.find((l) => wears(loadGarage(), l))?.id);
   if (worn) own.add(worn);
+  const paid = usePaid(() => setG((x) => ({ ...x })));
+  // (after half a minute the list is back: the server refuses a second payment for the same thing)
+  const waiting = !!paid && !paid.order && !paid.slow;
   /** what on the car isn't theirs: it can be worked on and looked at, but is neither saved nor raced */
   const due = SHOP_ON ? dueOn(g, HOLIDAY_LIVERIES.some((l) => !own.has(l.id) && wears(g, l)) || (!!g.pattern && g.pattern < 4 && !HOLIDAY_LIVERIES.some((l) => own.has(l.id) && l.pattern === g.pattern))) : [];
   const dueCost = [...new Set(due.map((d) => d.pack))].reduce((sum, p) => sum + PACKS[p].price, 0);
@@ -595,7 +598,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
         ))}
       </div>
 
-      <div className={!inside && !atAccount && !wheelOpen && !due.length && ready ? "" : "hidden"}>
+      <div className={!inside && !atAccount && !wheelOpen && !due.length && !paid && ready ? "" : "hidden"}>
         {ROOM_SPOTS.map((s) => (
           <button key={s} type="button" ref={(el) => { pins.current[s] = el; }} className="gar-pin gar-pin-room" onClick={() => onSpot.current(s)}>
             <span>{spotName[s]}</span>
@@ -834,7 +837,8 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
                 </button>
               ))}
             </div>
-            {due.length ? (
+            {paid && (!paid.order || !due.length) && <PaidNote paid={paid} />}
+            {waiting ? null : due.length ? (
               <CarBill g={g} due={due} onBack={() => setG((x) => theirs(x, due))} onWork={() => open("car")} ready={ready} />
             ) : (
               <div className="flex gap-2">

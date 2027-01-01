@@ -8,7 +8,7 @@ import { type Garage, loadGarage, saveGarage } from "./game3d/garage";
 import { playedDays } from "./games/profile";
 import { withLang } from "./i18n";
 import { SESSION_KEY, applyRestore, call, deviceId, dropDevice, existingDeviceId, myNickname, restoredDays, rpc, signedIn } from "./online";
-import { SHOP_ON, keptCar, saveItems } from "./shop";
+import { type PackId, SHOP_ON, keptCar, saveItems } from "./shop";
 
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
 const auth = new AuthClient({
@@ -36,6 +36,24 @@ export interface Profile {
 export async function fetchProfile(): Promise<Profile | null> {
   const [items, rows] = await Promise.all([SHOP_ON ? rpc<string[]>("my_items", {}) : null, rpc<Omit<Profile, "items">[]>("my_account", {})]);
   return rows?.[0] ? { ...rows[0], items } : null;
+}
+
+export interface Order {
+  id: string;
+  pack: PackId | "all";
+  cents: number;
+  status: "paid" | "won" | "refunded" | "disputed";
+  paid_at: string;
+}
+/** The account's payments, newest first (null: unreachable). */
+export const myOrders = () => rpc<Order[]>("my_orders", {});
+/** Whether this payment has been confirmed; once it has, this browser knows what it opened. */
+export async function confirmed(order: string): Promise<Order | null> {
+  const found = (await myOrders())?.find((o) => o.id === order);
+  const items = found && (await rpc<string[]>("my_items", {}));
+  if (!found || !items) return null;
+  saveItems(items);
+  return found;
 }
 
 // ---- signing in ----------------------------------------------------------------------------------------------------

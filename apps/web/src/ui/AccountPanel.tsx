@@ -1,11 +1,13 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
-import { type Profile, changeEmail, confirmEmail, deleteAccount, fetchProfile, myEmail, signOut } from "../account";
+import { type Order, type Profile, changeEmail, confirmEmail, deleteAccount, fetchProfile, myEmail, myOrders, signOut } from "../account";
 import { cleanNickname } from "../games/nickname";
 import { currentRun } from "../games/profile";
 import { LANG, t, tn, withLang } from "../i18n";
 import { dateKey } from "../modes/schedule";
 import { existingDeviceId, myNickname, setNickname } from "../online";
+import { SHOP_ON } from "../shop";
 import { input, link, reload, wrong } from "./Account";
+import { euro, soldName } from "./PackOffer";
 import { copy } from "./Restore";
 import { primaryBtn, secondaryBtn } from "./styles";
 
@@ -78,6 +80,8 @@ export function AccountPanel() {
           <ProfileTab profile={at.profile} />
         ) : tab === "email" ? (
           <EmailTab email={at.email} onChanged={(email) => setAt({ ...at, email })} />
+        ) : tab === "purchases" && SHOP_ON ? (
+          <PurchasesTab />
         ) : tab === "purchases" ? (
           <>
             <Heading>{t("Purchases")}</Heading>
@@ -263,6 +267,52 @@ function EmailTab({ email, onChanged }: { email: string | null; onChanged: (emai
   );
 }
 
+const onDay = (d: Date) => d.toLocaleDateString(LANG === "es" ? "es" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+function PurchasesTab() {
+  const [orders, setOrders] = useState<Order[] | "loading" | null>("loading");
+  const load = () => {
+    setOrders("loading");
+    void myOrders().then(setOrders);
+  };
+  useEffect(load, []);
+  return (
+    <>
+      <Heading>{t("Purchases")}</Heading>
+      {orders === "loading" ? (
+        <p className="mt-2" role="status">{t("Loading…")}</p>
+      ) : !orders ? (
+        <>
+          <p className="mt-2" role="alert">{failed()}</p>
+          <button type="button" className={`${secondaryBtn} mt-4`} onClick={load}>{t("Try again")}</button>
+        </>
+      ) : !orders.length ? (
+        <p className="mt-2">{t("No purchases yet. What you buy in the garage is listed here with its date and price.")}</p>
+      ) : (
+        <ul className="mt-3 border-t border-line">
+          {orders.map((o) => {
+            const day = new Date(o.paid_at);
+            const until = new Date(day);
+            until.setFullYear(day.getFullYear() + 2);
+            return (
+              <li key={o.id} className="border-b border-line py-3">
+                <p className="flex items-baseline justify-between gap-4 text-paint">
+                  <span className="font-semibold">{soldName(o.pack, o.cents / 100)}</span>
+                  <span className="num">{euro(o.cents / 100)}</span>
+                </p>
+                <p className="text-[14px]">{t("Paid on {date}", { date: onDay(day) })}</p>
+                <p className="text-[14px]">
+                  {o.status === "refunded" ? t("Refunded, and locked again") : o.status === "disputed" ? t("Taken back through your bank, and locked again") : t("Yours until at least {date}", { date: onDay(until) })}
+                </p>
+                <p className="num mt-1 text-[12px] break-all">{t("Order {id}", { id: o.id })}</p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
 function CodeTab({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -304,6 +354,7 @@ function Settings({ days }: { days: number | null }) {
       <div className="mt-6 border-t border-line pt-5">
         <Heading>{t("Delete the account")}</Heading>
         <p className="mt-2">{t("Deletes your email, racing name, days played, results and car for good. This can't be undone.")}</p>
+        {SHOP_ON && <p className="mt-2">{t("What you bought is lost with it. We keep a record of the payments, without your name or email.")}</p>}
         {sure ? (
           <div className="mt-3 border border-kerb p-4">
             <p className="text-paint">{days === null ? t("Delete the account") : tn(days, "Delete the account and {n} day played?", "Delete the account and {n} days played?")}</p>

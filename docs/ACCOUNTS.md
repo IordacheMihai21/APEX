@@ -53,6 +53,36 @@ same list the odds on screen come from, and puts the prize in `entitlements` bef
 Friends are the `invites` on the code tied to the account's racing name who played on two days;
 a spin marks three of them `spent_at`. Closed until `shop_from()` has passed.
 
+### Paying
+
+`Till` (`ui/PackOffer.tsx`) asks for the consent and sends **what**, never how much, to the function
+`checkout`. `start_order()` (`20270102_orders.sql`) reads the price from `packs`, writes the order, and
+the player goes to Stripe's page. Only Stripe's signed message to the function `stripe-webhook` opens
+anything; a full refund, or the bank taking the money, locks it again (pieces from the wheel stay).
+Coming back (`?paid=`) proves nothing: the garage asks `my_orders()` until the payment is there.
+
+The local server stands in for Stripe (`supabase/tests/stripe.ts`): its page pays, pays late, refuses
+or goes back, and http://127.0.0.1:54321/stripe refunds.
+
+With Stripe's own test mode, still on this computer:
+
+1. In Stripe, test mode or a sandbox: activate Managed Payments (Settings). Without it, add
+   `MANAGED_PAYMENTS=off` to the file below.
+2. Create `supabase/.env.stripe.local` (git ignores it; only test keys are accepted) with
+   `STRIPE_SECRET_KEY=` and `STRIPE_WEBHOOK_SECRET=`.
+3. Stripe CLI: `stripe listen --forward-to http://127.0.0.1:54321/functions/v1/stripe-webhook`
+   prints the webhook secret. Restart the local server. Card 4242 4242 4242 4242 pays,
+   4000 0000 0000 0002 is refused.
+
+**To check there, which the stand-in can't:** that refunds of Managed Payments send `charge.refunded`
+(their docs don't say), the tax code, and what Stripe's page itself says about the 14 days.
+
+Live, when it's decided: run the migration, deploy `checkout` and `stripe-webhook` with
+`--no-verify-jwt` (they aren't in `deploy:functions`), set the function secrets `STRIPE_SECRET_KEY`,
+`STRIPE_WEBHOOK_SECRET`, `ALLOWED_ORIGINS` and `PAYMENTS_LIVE=on` (a live key is refused without it),
+and send the webhook `checkout.session.completed`, `.async_payment_succeeded`, `.async_payment_failed`,
+`.expired`, `charge.refunded`, `charge.dispute.funds_withdrawn` and `.funds_reinstated`.
+
 Opening it, one day: set the date in `shop_from()` first (until then nobody is given their old
 car), then build with `VITE_SHOP=on`. `/privacy` must say by then what an account owns.
 

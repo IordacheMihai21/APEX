@@ -2,17 +2,24 @@
  * Supabase stood in for on this computer, to try accounts without a project (docs/ACCOUNTS.md): the real migrations and
  * the real submit-lap on an in-memory Postgres, and just enough of the sign-in API. Nothing is kept once it stops.
  * No email is sent: the code is always 123456. demo@lapdle.test already has an account, and "Google" signs in at once.
+ *
+ * Stripe is stood in for too (stripe.ts here): a page that plays its till, and the same signed messages. To use Stripe's own
+ * test mode instead, put STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in supabase/.env.stripe.local (docs/ACCOUNTS.md).
  * Usage: npx tsx supabase/tests/dev-server.ts
  */
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parseEnv } from "node:util";
 import { database, rpcAs } from "./db";
+import { standInStripe } from "./stripe";
 
-const PORT = 54321;
+const PORT = Number(process.env.SHOP_DB_PORT ?? 54321);
 const SELF = `http://127.0.0.1:${PORT}`;
 const SECRET = randomBytes(32);
 const SERVICE = randomUUID();
-const db = await database();
+export const db = await database();
 
 const demo = (await db.query<{ id: string }>("insert into auth.users (email) values ('demo@lapdle.test') returning id")).rows[0].id;
 const demoDevice = randomUUID();
@@ -24,6 +31,7 @@ await db.exec("create or replace function public.shop_from() returns date langua
 const buyer = (await db.query<{ id: string }>("insert into auth.users (email) values ('pack@lapdle.test') returning id")).rows[0].id;
 await db.query("insert into public.accounts (user_id, device_id, garage) values ($1, $2, $3)", [buyer, randomUUID(), JSON.stringify({ paint: "#e10600", paint2: "#141518", number: 8, model: "2026" })]);
 await db.query("insert into public.entitlements (user_id, item, source) select $1, x || ':2023', 'purchase' from unnest(array['car', 'nose', 'rearWing', 'rims']) x", [buyer]);
+await db.query("insert into public.orders (user_id, pack, items, cents, status, paid_at) select $1, '2023', items, cents, 'paid', now() - interval '40 days' from public.packs where id = '2023'", [buyer]);
 // wheel@ has friends for two spins, and two more who have played once
 const wheel = (await db.query<{ id: string }>("insert into auth.users (email) values ('wheel@lapdle.test') returning id")).rows[0].id;
 const wheelDevice = randomUUID();
@@ -35,10 +43,21 @@ for (const days of [2, 2, 2, 2, 2, 2, 1, 1]) {
 }
 
 // the edge function, run as it is
-let edge: (req: Request) => Response | Promise<Response> = () => new Response(null, { status: 503 });
-const env: Record<string, string> = { SUPABASE_URL: SELF, SUPABASE_SERVICE_ROLE_KEY: SERVICE };
-(globalThis as Record<string, unknown>).Deno = { env: { get: (k: string) => env[k] }, serve: (h: typeof edge) => void (edge = h) };
+type Handler = (req: Request) => Response | Promise<Response>;
+let last: Handler;
+const keys = resolve(import.meta.dirname, "../.env.stripe.local");
+const own = existsSync(keys) && !process.env.VITEST ? (parseEnv(readFileSync(keys, "utf8")) as Record<string, string>) : null;
+if (own && !/^[sr]k_test_/.test(own.STRIPE_SECRET_KEY ?? "")) throw new Error("supabase/.env.stripe.local: only a test key (sk_test_…) belongs here");
+export const stripe = standInStripe(SELF);
+export const env: Record<string, string> = { SUPABASE_URL: SELF, SUPABASE_SERVICE_ROLE_KEY: SERVICE, ...(own ?? stripe.env) };
+(globalThis as Record<string, unknown>).Deno = { env: { get: (k: string) => env[k] }, serve: (h: Handler) => void (last = h) };
+const edge: Record<string, Handler> = {};
 await import("../functions/submit-lap/src");
+edge["submit-lap"] = last!;
+await import("../functions/checkout/src");
+edge.checkout = last!;
+await import("../functions/stripe-webhook/src");
+edge["stripe-webhook"] = last!;
 
 const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
 const sign = (s: string) => createHmac("sha256", SECRET).update(s).digest("base64url");
@@ -52,7 +71,7 @@ async function session(email: string) {
   return sessionOf((await db.query<{ id: string; email: string; created_at: string }>("select id, email, created_at from auth.users where email = $1", [email])).rows[0]);
 }
 function sessionOf(user: { id: string; email: string; created_at: string }) {
-  const body = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })}`;
+  const body = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, email: user.email, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })}`;
   const refresh_token = randomUUID();
   refresh.set(refresh_token, user.id);
   return { access_token: `${body}.${sign(body)}`, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token, user: { ...user, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {} } };
@@ -73,7 +92,9 @@ async function answer(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
   const auth = req.headers.get("authorization");
-  if (url.pathname === "/functions/v1/submit-lap") return edge(req);
+  const run = edge[url.pathname.replace("/functions/v1/", "")];
+  if (run) return run(req);
+  if (url.pathname.startsWith("/stripe")) return stripe.answer(req);
   const body = (req.method === "POST" || req.method === "PUT" ? await req.json().catch(() => ({})) : {}) as Record<string, string>;
 
   const fn = /^\/rest\/v1\/rpc\/(\w+)$/.exec(url.pathname)?.[1];
@@ -144,4 +165,4 @@ createServer(async (req, res) => {
   const r = await answer(new Request(`${SELF}${req.url}`, { method: req.method, headers: req.headers as Record<string, string>, body: chunks.length ? Buffer.concat(chunks) : undefined })).catch((e: Error) => json(500, { message: e.message }));
   res.writeHead(r.status, Object.fromEntries(r.headers));
   res.end(Buffer.from(await r.arrayBuffer()));
-}).listen(PORT, "127.0.0.1", () => console.log(`accounts, on this computer only: ${SELF}, code ${CODE}`));
+}).listen(PORT, "127.0.0.1", () => console.log(`accounts, on this computer only: ${SELF}, code ${CODE}; payments: ${own ? "Stripe's test mode" : `stood in for, ${SELF}/stripe`}`));

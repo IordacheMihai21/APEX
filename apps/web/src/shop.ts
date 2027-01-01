@@ -18,7 +18,7 @@ export const PACKS: Record<PackId, { price: number; items: string[] }> = {
   christmas: { price: 2.99, items: ["livery:evergreen", "livery:candy", "livery:frost", "livery:sweater", "livery:special", "livery:midnight", "colour:holly", "colour:snow", "colour:tinsel"] },
 };
 /** all six cars, by how many whole packs the player already has */
-const ALL_CARS = [19.99, 16.99, 13.99, 10.99, 7.99, 4.99];
+export const ALL_CARS = [19.99, 16.99, 13.99, 10.99, 7.99, 4.99];
 
 /** The wheel's chances for a player with nothing, to show a guest. The server has its own (20270101_wheel.sql): what a player sees is from there. */
 export type PrizeKind = "piece" | "christmas" | "car" | "pack";
@@ -74,6 +74,9 @@ export function keepCar(m: CarModel) {
     /* private mode */
   }
 }
+
+/** The order Stripe's page sent the player back with (?paid=), until it is confirmed. Read now: App rewrites the address. */
+export const back = { paid: SHOP_ON && typeof location !== "undefined" ? new URLSearchParams(location.search).get("paid") : null };
 
 /** The car as it was being tried, to come back to after signing in (this tab only): garage.ts reads it. */
 export function want(look: object | null) {

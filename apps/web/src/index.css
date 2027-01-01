@@ -2979,6 +2979,22 @@ canvas {
   gap: 8px;
   margin: 12px 0 8px;
 }
+.gar-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 62ch;
+  margin-top: 12px;
+  padding: 10px 0;
+  color: var(--color-paint);
+  cursor: pointer;
+}
+.gar-agree input {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  accent-color: var(--color-paint);
+}
 /* what is on the car, and what of it is still to be bought */
 .gar-bill {
   display: grid;

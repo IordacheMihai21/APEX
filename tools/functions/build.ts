@@ -9,7 +9,7 @@ import { build } from "esbuild";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "../..");
-for (const name of ["submit-lap", "push"]) {
+for (const name of ["submit-lap", "push", "checkout", "stripe-webhook"]) {
   const dir = resolve(root, "supabase/functions", name);
   const out = await build({
     entryPoints: [resolve(dir, "src.ts")],
