@@ -12,6 +12,8 @@ export type RackItem =
   | { kind: "paint"; colour: string; finish: Finish }
   | { kind: "car"; look: CarLook }
   | { kind: "wheel"; parts: CarParts }
+  /** a pack's piece, drawn beforehand (dev/bake-garage.html): 480 x 300 */
+  | { kind: "picture"; src: string }
   | { kind: "part"; part: "frontWing" | "rearWing" | "halo" | "cover" | "extra"; style: string };
 /** where the buttons are now (px on the canvas): the strip, the ledge's height on it, where the dark behind the names starts, and the first button and its width */
 export interface RackPlace {
@@ -31,6 +33,7 @@ const POSE: Record<string, [turn: number, lean: number]> = {
   // (the nose to the right and a little towards the camera)
   car: [-Math.PI / 2 - 0.35, 0.22],
   wheel: [Math.PI / 2 - 0.42, 0.06],
+  picture: [0, 0],
   frontWing: [Math.PI + 0.45, 0.35],
   rearWing: [0.5, 0.2],
   halo: [Math.PI + 0.7, 0.35],
@@ -154,7 +157,13 @@ export function buildRack(scene: THREE.Scene, camera: THREE.PerspectiveCamera, s
       sample = { object: new THREE.Mesh(drop, m), dispose: () => m.dispose() };
     } else if (item.kind === "car") sample = car!.miniature(item.look);
     else if (item.kind === "wheel") sample = car!.wheelSample(item.parts);
-    else sample = car!.partSample(item.part, item.style);
+    else if (item.kind === "picture") {
+      const map = new THREE.TextureLoader().load(item.src);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, toneMapped: false });
+      const plane = new THREE.PlaneGeometry(1.6, 1);
+      sample = { object: new THREE.Mesh(plane, m), dispose: () => [map, m, plane].forEach((x) => x.dispose()) };
+    } else sample = car!.partSample(item.part, item.style);
     const holder = new THREE.Group();
     const turner = new THREE.Group();
     const inner = new THREE.Group();

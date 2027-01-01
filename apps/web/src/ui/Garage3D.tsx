@@ -8,7 +8,7 @@ import { refreshInvites, useCommunity } from "../community";
 import { type CarParts, type Finish, type Garage, CAR_MODELS, OWN_LOOKS, COMPOUNDS, COVERS, EXTRAS, FINISHES, FRONT_WINGS, LOOKS, NEON_LIVERY, NUMBER_STYLES, PATTERNS, PULSE_LIVERY, REAR_WINGS, RIM_COLOURS, RIMS, SIDEWALLS, TEAM_LOOKS, TYRES, PAINTS, engineOf, isChampion, loadGarage, lookOf, numberToday, saveGarage, validNumber } from "../game3d/garage";
 import { myNickname, syncGarageLook } from "../online";
 import { t } from "../i18n";
-import { PACKS, type PackId, SHOP_ON, carLocked, wantPack, wantedPack } from "../shop";
+import { CAR_PACKS, PACKS, type PackId, SHOP_ON, carLocked, owns, wantPack, wantedPack } from "../shop";
 import { HOLIDAY_LIVERIES, holidaySeason, liveriesOwned } from "../game/holiday";
 import { PackOffer, euro } from "./PackOffer";
 import { canSharePicture } from "./ShareDay";
@@ -45,7 +45,7 @@ interface Choice {
   mix?: (c: string) => void;
   /** not theirs yet: what to do for it, and where */
   locked?: { how: string; href: string };
-  /** in a pack they don't have (its price): it can be tried on */
+  /** in a pack they don't have (its price): picking it shows the pack */
   price?: string;
 }
 /** another year's car, in its own colours */
@@ -101,7 +101,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
   // (a holiday livery already on the saved car was earned here, whatever the server knows of it)
   const [worn] = useState(() => HOLIDAY_LIVERIES.find((l) => wears(loadGarage(), l))?.id);
   if (worn) own.add(worn);
-  /** the pack that what's on the car belongs to, when it isn't theirs: it's being tried, and neither saved nor raced */
+  /** the pack that what's on the car belongs to, when it isn't theirs: shown with its pack, and neither worked on, saved nor raced */
   const trial: PackId | null = !SHOP_ON ? null
     : carLocked(g.model) ? (g.model as PackId)
     : HOLIDAY_LIVERIES.some((l) => !own.has(l.id) && wears(g, l)) || (g.pattern && g.pattern < 4 && !HOLIDAY_LIVERIES.some((l) => own.has(l.id) && l.pattern === g.pattern)) ? "christmas"
@@ -115,6 +115,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
   const [racks, setRacks] = useState<Record<keyof typeof RACKS, RackId>>({ paint: "colour", tyres: "band", parts: "frontWing" });
 
   const open = (next: Tab, view?: GarageView) => {
+    if (trial) return;
     setTab(next);
     setInside(true);
     document.getElementById(`gar-tab-${next}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -129,6 +130,10 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
     scene.current?.look("room");
     root.current?.focus();
   };
+  // something they don't have was picked while working on the car: its pack is shown from the whole room
+  useEffect(() => {
+    if (trial && inside) leave();
+  }, [trial]);
   const onEnter = useRef(() => {});
   onEnter.current = () => void (atAccount || open("car"));
   const onSpot = useRef<(s: Spot | RoomSpot) => void>(() => {});
@@ -355,6 +360,15 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
   const options = <K extends keyof CarParts>(k: K, all: readonly CarParts[K][], now: CarParts[K], item: (v: CarParts[K]) => RackItem, name = (v: CarParts[K]) => partName[String(v)]): Choice[] =>
     all.map((v) => ({ id: String(v), name: name(v), item: item(v), on: now === v, pick: () => setPart(k, v) }));
   const partOf = (part: "frontWing" | "rearWing" | "cover" | "extra") => (v: unknown): RackItem => ({ kind: "part", part, style: String(v) });
+  /**
+   * The packs' pieces, after the ones anyone can have. One that isn't theirs shows its pack.
+   * shortcut: a piece that is theirs is only worn on its own car, which picking it brings; to change when it can be fitted to the others.
+   */
+  const sold = (part: "nose" | "rearWing" | "rims"): Choice[] =>
+    (SHOP_ON ? CAR_PACKS.filter((y) => y !== g.model) : []).map((y) => {
+      const mine = owns(`${part}:${y}`);
+      return { id: `pack-${y}`, name: mine ? t("On the {year} car", { year: y }) : y, item: { kind: "picture", src: `/cars/pack-${part}-${y}.webp` }, on: false, pick: () => bringCar(y), price: mine ? undefined : euro(PACKS[y].price) };
+    });
   const choices = (id: RackId): Choice[] => {
     switch (id) {
       case "colour": {
@@ -386,7 +400,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
       case "sidewall":
         return options("sidewall", SIDEWALLS, g.parts.sidewall ?? (modern || g.model === "2023" ? "arcs" : "letters"), (sidewall) => wheel({ sidewall }));
       case "rim":
-        return options("rim", RIMS, g.parts.rim, (rim) => wheel({ rim }));
+        return [...options("rim", RIMS, g.parts.rim, (rim) => wheel({ rim })), ...sold("rims")];
       case "rimColour":
         return [
           { id: "own", name: t("As it was"), item: wheel({ rimColour: undefined }), on: !g.parts.rimColour, pick: () => setPart("rimColour", undefined), undo: true },
@@ -398,9 +412,9 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
       case "halo":
         return [true, false].map((v) => ({ id: String(v), name: v ? t("On") : t("Off"), item: { kind: "part", part: "halo", style: v ? "own" : "none" }, on: g.parts.halo === v, pick: () => setPart("halo", v) }));
       case "frontWing":
-        return options(id, FRONT_WINGS, g.parts.frontWing, partOf(id));
+        return [...options(id, FRONT_WINGS, g.parts.frontWing, partOf(id)), ...sold("nose")];
       case "rearWing":
-        return options(id, REAR_WINGS, g.parts.rearWing, partOf(id));
+        return [...options(id, REAR_WINGS, g.parts.rearWing, partOf(id)), ...sold("rearWing")];
       case "cover":
         return options(id, COVERS, g.parts.cover, partOf(id));
       case "extra":
@@ -440,10 +454,13 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
     setRacks((x) => ({ ...x, [racked!]: id }));
     scene.current?.look(id in PART_VIEW ? PART_VIEW[id as keyof CarParts] : id === "colour" ? COLOUR_VIEW[area] : "paint");
   };
+  /** it doesn't go onto the car from here */
+  const fixed = (c: Choice) => !!c.mix || !!c.locked || !!c.price || c.item.kind === "picture";
   /** onto the car: pressed, or let go over it */
   const take = (i: number, drop?: { x: number; y: number }) => {
     const c = rack[i];
     if (c.mix || c.locked || c.on) return;
+    if (fixed(c)) return c.pick();
     scene.current?.take(i, c.item, rackId === "colour" ? area : "paint", drop);
     c.pick();
   };
@@ -462,7 +479,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
       if (!a) return;
       const [dx, dy] = [e.clientX - a.x, e.clientY - a.y];
       if (!a.how) {
-        if (dy < -10 && -dy > Math.abs(dx) && !rack[i].mix && !rack[i].locked && !rack[i].on) a.how = "carry";
+        if (dy < -10 && -dy > Math.abs(dx) && !fixed(rack[i]) && !rack[i].on) a.how = "carry";
         else if (e.pointerType === "mouse" && Math.abs(dx) > 8) a.how = "slide";
         else return;
         moved.current = true;
@@ -563,7 +580,7 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
         ))}
       </div>
 
-      <div className={!inside && !atAccount && ready ? "" : "hidden"}>
+      <div className={!inside && !atAccount && !trial && ready ? "" : "hidden"}>
         {ROOM_SPOTS.map((s) => (
           <button key={s} type="button" ref={(el) => { pins.current[s] = el; }} className="gar-pin gar-pin-room" onClick={() => onSpot.current(s)}>
             <span>{spotName[s]}</span>
@@ -606,13 +623,6 @@ export function Garage3D({ onClose, account }: { onClose: () => void; account?: 
           account!.panel
         ) : inside ? (
         <>
-        {trial && (
-          <div className="gar-trial" role="status">
-            <span>{t("Just trying: not saved.")}</span>
-            <button type="button" onClick={leave}>{t("See the pack")}</button>
-            <button type="button" onClick={() => setG(mineAgain)}>{t("Put mine back")}</button>
-          </div>
-        )}
         <div role="tablist" aria-label={t("Garage")} className="flex gap-1 overflow-x-auto px-3 sm:px-6" onKeyDown={tabKeys}>
           {TABS.map((x) => (
             <button key={x} id={`gar-tab-${x}`} type="button" role="tab" aria-selected={tab === x} aria-controls="gar-tray" tabIndex={tab === x ? 0 : -1} className="gar-tab wide" onClick={() => open(x)}>
